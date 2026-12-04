@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BASE = {
@@ -18,14 +19,18 @@ BASE = {
 
 
 def install(directory, architecture="arm64"):
+    from services.runner.runtime import retry
+
     from .distribution import tools_for
     directory.mkdir(parents=True, exist_ok=True)
-    for lang, (name, algorithm, digest) in tools_for(architecture).items():
+
+    def one(item):
+        lang, (name, algorithm, digest) = item
         path = directory / name
         if path.exists():
             with path.open("rb") as stream:
                 if hashlib.file_digest(stream, algorithm).hexdigest() == digest:
-                    continue
+                    return
         with tempfile.NamedTemporaryFile(dir=directory, delete=False) as target:
             temporary = Path(target.name)
         try:
@@ -38,6 +43,10 @@ def install(directory, architecture="arm64"):
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
+
+    items = tools_for(architecture).items()
+    with ThreadPoolExecutor(len(items)) as pool:
+        list(pool.map(lambda item: retry(one, item), items))
 
 
 if __name__ == "__main__":

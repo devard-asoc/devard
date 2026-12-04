@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LIMA = ROOT / ".local/vm-tools/bin/limactl"
 ENV = {**os.environ, "LIMA_HOME": str(ROOT / ".local/lima")}
 IMAGES = {
-    "nuclei": "docker.io/projectdiscovery/nuclei@sha256:f1c96471d38ee2d55e308dd4a20aac0cc983d4cf2e1caa3e12282bf444573c51",
-    "zap": "docker.io/zaproxy/zap-stable@sha256:0b8847b2c722b16f0964431aabcbb499560a1f17e8698d52326d82db29efac1d",
+    "nuclei": "docker.io/projectdiscovery/nuclei@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb",
+    "zap": "docker.io/zaproxy/zap-stable@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af",
     "fixture": "docker.io/library/python@sha256:218ad6ba54faeb7f1089f391c597a80c9d69ca88e561f71ebd77fb452d39249b",
 }
 

@@ -52,7 +52,8 @@ case "$DOMAIN" in *[!a-z0-9.-]*|.*|*..*|*.) echo 'Use a DNS hostname without sch
 case "$DOMAIN" in *.*) ;; *) echo 'Use a real DNS hostname.' >&2; exit 2;; esac
 DEFAULT_MEMORY=16384
 DEFAULT_CPUS=4
-DEFAULT_ACCEL=tcg
+# KVM when the host offers it; software emulation is the portable fallback.
+if [ -c /dev/kvm ]; then DEFAULT_ACCEL=kvm; else DEFAULT_ACCEL=tcg; fi
 if [ "$EXISTS" = 1 ]; then
   DEFAULT_MEMORY=$(docker inspect --format '{{index .Config.Labels "devard.vm-memory"}}' "$NAME")
   DEFAULT_CPUS=$(docker inspect --format '{{index .Config.Labels "devard.vm-cpus"}}' "$NAME")

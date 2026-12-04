@@ -63,7 +63,7 @@ All existing methods remain available. Choose from the [deployment guide](docs/d
 The appliance is an **additional method**, not a replacement for native/Compose/Helm.
 It needs Linux Docker Engine (amd64/arm64), about 20 GB RAM, 120 GB free disk,
 Internet access and a real DNS hostname with inbound 80/443. Software emulation is
-slower than native execution; KVM is optional. Guest lifecycle was tested, but full
+slower than native execution; KVM is used automatically when `/dev/kvm` exists. Guest lifecycle was tested, but full
 all-scanner acceptance in this packaging is not yet complete.
 
 ## Quick start

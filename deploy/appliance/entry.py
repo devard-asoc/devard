@@ -162,7 +162,7 @@ def qemu_args(arch, memory, cpus, accel):
         "-drive",
         "file=/state/seed.img,if=virtio,format=raw,readonly=on",
         "-netdev",
-        "user,id=net0,hostfwd=tcp:0.0.0.0:8080-:80,hostfwd=tcp:0.0.0.0:8443-:443,hostfwd=tcp:127.0.0.1:2222-:22",
+        "user,id=net0,hostfwd=tcp:127.0.0.1:18080-:80,hostfwd=tcp:127.0.0.1:18443-:443,hostfwd=tcp:127.0.0.1:2222-:22",
         "-device",
         "virtio-net-pci,netdev=net0",
         "-device",
@@ -241,6 +241,12 @@ def serve():
         flush=True,
     )
     child = subprocess.Popen(qemu_args(platform.machine(), memory, cpus, accel))
+    # slirp passes non-loopback client addresses into the guest, where they can collide
+    # with the guest's Docker subnets; relaying via loopback makes every client 10.0.2.2.
+    relays = [
+        subprocess.Popen(["socat", f"TCP-LISTEN:{port},fork,reuseaddr", f"TCP:127.0.0.1:1{port}"])
+        for port in (8080, 8443)
+    ]
     stopping = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     signal.signal(signal.SIGINT, lambda *_: stopping.set())
@@ -261,6 +267,8 @@ def serve():
                 child.wait(timeout=5)
         return child.returncode if not stopping.is_set() else 0
     finally:
+        for relay in relays:
+            relay.terminate()
         server.shutdown()
         if child.poll() is None:
             child.kill()
@@ -308,6 +316,8 @@ def install():
         ssh(
             "sudo",
             "systemd-run",
+            # A oneshot unit would otherwise hold this SSH call for the whole install.
+            "--no-block",
             "--unit=devard-install",
             "--property=Type=oneshot",
             "--property=RemainAfterExit=yes",

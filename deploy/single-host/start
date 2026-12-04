@@ -9,7 +9,7 @@ if [ "$(id -u)" != 0 ]; then
   echo 'Run: sudo ./devard up --domain YOUR_REAL_DOMAIN (installs a dedicated rootless runner).' >&2; exit 2
 fi
 . /etc/os-release
-case "$ID:$VERSION_ID" in ubuntu:24.04|debian:13) ;; *) echo 'Complete installer supports Ubuntu 24.04 and Debian 13; use a supported VM on other hosts.' >&2; exit 2;; esac
+case "$ID:$VERSION_ID" in ubuntu:24.04|debian:13) ;; *) echo 'Complete installer supports Ubuntu 24.04 and Debian 13; on other distributions use ./devard appliance up --domain DOMAIN (needs only Docker).' >&2; exit 2;; esac
 [ -d /run/systemd/system ] || { echo 'A booted systemd host is required.' >&2; exit 2; }
 
 # Fail before installing Python/packages or creating persistent state.
@@ -113,6 +113,17 @@ sh deploy/docker/devard-docker deploy "$@" --starter-profile "$STATE/starter-pre
 install -m 600 -o "$RUNNER_UID" -g "$(id -g "$RUNNER_USER")" "$STATE/starter/identities.json" "$RUNNER_HOME/.config/devard/identities.json"
 install -m 600 -o "$RUNNER_UID" -g "$(id -g "$RUNNER_USER")" "$STATE/starter/dast-identity.json" "$RUNNER_HOME/.config/devard/dast-identity.json"
 DOMAIN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["domain"])' "$STATE/public.json")
+# A non-public domain is served from Caddy's local CA; host runners must trust it.
+TRUSTED=/usr/local/share/ca-certificates/devard-local.crt
+for attempt in $(seq 30); do
+  curl -fsS -o /dev/null --max-time 5 "https://$DOMAIN/health/ready" && break
+  if docker exec devard-web-1 cat /data/caddy/pki/authorities/local/root.crt > "$TRUSTED" 2>/dev/null; then
+    update-ca-certificates > /dev/null
+  else
+    rm -f "$TRUSTED"
+  fi
+  sleep 2
+done
 cat > "$RUNNER_HOME/.config/systemd/user/devard-starter.service" <<EOF
 [Unit]
 Description=Devard built-in project-scoped rootless runner

@@ -18,7 +18,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = "docker.io/aquasec/trivy@sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad"
+IMAGE = "docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb"
 VERSION = "0.76.2"
 REVISION = "3f6334d223b52188324af3b9923b4249cd206652"
 

@@ -9,8 +9,6 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-from infra.production.package_release import sources  # noqa: E402
 
 BASES = {
     "x86_64": ("amd64", "406630c08b5e545fcc7209854b129d47e3af822db128c9f19336593b5a2d3fe0"),
@@ -18,7 +16,7 @@ BASES = {
 }
 
 
-def main():
+def base():
     architecture, expected = BASES[platform.machine()]
     url = (
         "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261105/"
@@ -35,6 +33,13 @@ def main():
     with target.open("rb") as image:
         if hashlib.file_digest(image, "sha256").hexdigest() != expected:
             raise ValueError("Guest image checksum mismatch")
+
+
+def source():
+    sys.path.insert(0, str(ROOT))
+    from infra.production.package_release import sources
+
+    architecture, expected = BASES[platform.machine()]
     with tarfile.open(ROOT / "source.tar.gz", "w:gz") as archive:
         for path in sources():
             if path.is_file():
@@ -49,4 +54,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Separate steps keep the guest download cached across source changes.
+    {"base": base, "source": source}[sys.argv[1]]()
