@@ -72,10 +72,10 @@ def prepare(directory, identity, api, listen):
     identity = json.loads(Path(identity).read_text())
     pg = json.loads((ROOT / "infra/production/images.lock.json").read_text())["postgres"]["image"]
     pg = "docker.io/" + pg.removeprefix("docker.io/")
-    for image in (SERVER, SCANNER, pg):
-        if subprocess.run(["podman", "image", "exists", image]).returncode:
-            print(f"Downloading Sonar dependency: {image}", flush=True)
-            subprocess.run(["podman", "pull", image], check=True, timeout=900)
+    from services.runner.runtime import pull
+
+    print("Downloading Sonar dependencies", flush=True)
+    pull((SERVER, SCANNER, pg))
     podman(
         "run",
         "--rm",

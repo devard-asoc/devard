@@ -12,7 +12,7 @@ from pathlib import Path
 from services.containers import process as subprocess
 
 IMAGES = {
-    "trivy": "docker.io/aquasec/trivy@sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad",
+    "trivy": "docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb",
     "osv": "ghcr.io/google/osv-scanner@sha256:bf249317dcf838cf9e47f370cfd4dd4178d875bba14e3ce74d299c5bf1b129a1",
     "checkov": "docker.io/bridgecrew/checkov@sha256:79e06cc1207eb75566f422ba3cd9eeef8f53dc45cafc1b3f7d1876a976237be6",
     "syft": "ghcr.io/anchore/syft@sha256:f0368b2eb2177250966df45efbd34aa6e9809539ebd391e99eb3bed448564ebb",
@@ -24,16 +24,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def prepare(destination):
-    from services.runner.runtime import preflight
+    from services.runner.runtime import preflight, pull
 
     architecture = {"aarch64": "arm64", "x86_64": "amd64"}.get(platform.machine())
     if not architecture:
         raise ValueError("Starter runner supports Linux amd64/arm64")
     profiles = {}
+    pull(IMAGES.values())
     for scanner, image in IMAGES.items():
         print(f"Preparing scanner: {scanner}", flush=True)
-        if subprocess.run(["podman", "image", "exists", image]).returncode:
-            subprocess.run(["podman", "pull", image], check=True, timeout=900)
         rules = (
             ROOT
             / "scanners/adapters"

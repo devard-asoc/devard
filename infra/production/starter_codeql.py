@@ -4,12 +4,51 @@ import hashlib
 import json
 import platform
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from services.codeql.distribution import BUNDLES, tools_for
 from services.codeql.install_toolchains import install
 from services.codeql.runtime import IMAGE
 from services.containers import process as subprocess
+
+
+def fetch(url, path, limit, parts=8):
+    """Ranged parallel download; one stream when the server lacks byte ranges."""
+    from services.runner.runtime import retry
+
+    with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=120) as r:
+        url, size = r.url, int(r.headers.get("Content-Length") or 0)
+        ranged = r.headers.get("Accept-Ranges") == "bytes"
+    if size > limit:
+        raise ValueError("CodeQL bundle download limit")
+    if not ranged or size < parts:
+        parts, size = 1, 0
+    step = -(-size // parts) if size else 0
+    with path.open("wb") as out:
+        out.truncate(size)
+
+    def part(start):
+        end = min(start + step, size) - 1
+        headers = {"Range": f"bytes={start}-{end}"} if size else {}
+        with (
+            urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as r,
+            path.open("r+b") as out,
+        ):
+            if size and r.status != 206:
+                raise ValueError("Byte range ignored")
+            out.seek(start)
+            written = 0
+            while block := r.read(1024 * 1024):
+                written += len(block)
+                if written > limit:
+                    raise ValueError("CodeQL bundle download limit")
+                out.write(block)
+        if size and written != end - start + 1:
+            raise ValueError("Short CodeQL bundle range")
+
+    with ThreadPoolExecutor(parts) as pool:
+        list(pool.map(lambda start: retry(part, start), range(0, size, step) if size else [0]))
 
 
 def prepare(directory):
@@ -27,20 +66,12 @@ def prepare(directory):
     if not valid:
         temporary = bundle.with_suffix(".part")
         try:
-            with (
-                urllib.request.urlopen(
-                    "https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.5/"
-                    + name,
-                    timeout=120,
-                ) as response,
-                temporary.open("wb") as out,
-            ):
-                size = 0
-                while block := response.read(1024 * 1024):
-                    size += len(block)
-                    if size > 4 * 1024**3:
-                        raise ValueError("CodeQL bundle download limit")
-                    out.write(block)
+            fetch(
+                "https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.5/"
+                + name,
+                temporary,
+                4 * 1024**3,
+            )
             with temporary.open("rb") as source:
                 if hashlib.file_digest(source, "sha256").hexdigest() != digest:
                     raise ValueError("CodeQL bundle checksum mismatch")

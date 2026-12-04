@@ -143,6 +143,13 @@ def main():
         document = executor_manifest(args.state, release)
     else:
         document = manifest(args.state, release)
+    # One builder per image: parallel builds of a shared tag collide on export.
+    built = set()
+    for service in document["services"].values():
+        if "build" in service:
+            if service["image"] in built:
+                del service["build"]
+            built.add(service["image"])
     compose_path.write_text(json.dumps(document, indent=2))
     compose_path.chmod(0o600)
     command = [*tool, "--project-name", "devard", "-f", str(compose_path)]

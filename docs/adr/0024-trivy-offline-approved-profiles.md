@@ -18,7 +18,7 @@ and build timestamp are captured in the run profile. Both runner and admission
 check the database identity and a maximum age of 72 hours.
 
 The reviewed engine is Trivy 0.76.2, image
-`docker.io/aquasec/trivy@sha256:6e878e5168fe4b209103047f6f4cc5805c3d500f12b417a28e25fa1fbdebd3ad`.
+`docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb`.
 Apache 2.0 licensing was checked against the matching source revision
 `3f6334d223b52188324af3b9923b4249cd206652`; its license text is stored beside
 the adapter. Database downloads happen in administrative provisioning, outside

@@ -6,6 +6,7 @@ import json
 import shutil
 import tarfile
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -45,6 +46,7 @@ def publish(temporary, target):
 
 def prepare_osv(profile, directory):
     from scanners.adapters.source_full import LOCKFILES, bundle_digest
+    from services.runner.runtime import retry
 
     # Reuse a recently verified immutable snapshot without pretending to refresh
     # it. Keep its original verification timestamps for the server freshness gate.
@@ -91,10 +93,11 @@ def prepare_osv(profile, directory):
             pass
     with tempfile.TemporaryDirectory(dir=directory, prefix="osv-download-") as tmp:
         root = Path(tmp) / "snapshot"
-        verification = {}
-        for ecosystem in sorted(LOCKFILES):
+
+        def fetch(ecosystem):
             dest = root / "osv-scanner" / ecosystem
-            dest.mkdir(parents=True)
+            dest.mkdir(parents=True, exist_ok=True)
+            (dest / "all.zip").unlink(missing_ok=True)
             response = requests.head(OSV_URL + ecosystem + "/all.zip", timeout=30)
             response.raise_for_status()
             expected_md5 = next(
@@ -136,11 +139,14 @@ def prepare_osv(profile, directory):
             )
             if not expected or md5 != expected or modified > now:
                 raise ValueError("OSV upstream timestamp or checksum mismatch")
-            verification[ecosystem] = {
+            return ecosystem, {
                 "sha256": digest,
                 "last_modified": modified.isoformat(),
                 "verified_at": now.isoformat(),
             }
+
+        with ThreadPoolExecutor(len(LOCKFILES)) as pool:
+            verification = dict(pool.map(lambda e: retry(fetch, e), sorted(LOCKFILES)))
         digest = bundle_digest({k: v["sha256"] for k, v in verification.items()})
         target = directory / ("osv-db-" + digest)
         if target.exists():

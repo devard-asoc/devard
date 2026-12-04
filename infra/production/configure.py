@@ -346,6 +346,11 @@ for db in temporal temporal_visibility; do
 """
     private(state / "temporal/schema.sh", script, 1000)
     caddy = """DOMAIN {
+  # Public names get ACME; names ACME rejects (e.g. a LAN-only TLD) fall back to a local CA.
+  tls {
+    issuer acme
+    issuer internal
+  }
   encode zstd gzip
   header {
     Strict-Transport-Security "max-age=31536000"

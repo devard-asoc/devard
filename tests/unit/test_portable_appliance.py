@@ -16,7 +16,9 @@ def test_guest_runs_without_hardware_or_host_engine(arch):
     args = entry.qemu_args(arch, 16384, 4, "tcg")
     assert args[0] == "qemu-system-" + arch
     assert args[args.index("-accel") + 1] == "tcg"
-    assert "hostfwd=tcp:127.0.0.1:2222-:22" in args[args.index("-netdev") + 1]
+    netdev = args[args.index("-netdev") + 1]
+    assert "hostfwd=tcp:127.0.0.1:2222-:22" in netdev
+    assert "0.0.0.0" not in netdev
     assert all("/dev/kvm" not in arg and "docker.sock" not in arg for arg in args)
     assert any("/state/system.qcow2" in arg for arg in args)
     assert arch in BASES and len(BASES[arch][1]) == 64
@@ -142,6 +144,7 @@ def test_previous_success_does_not_skip_new_install(monkeypatch):
     monkeypatch.setattr(entry.time, "sleep", lambda _: None)
     monkeypatch.setattr(entry, "status", lambda: verified.append(True))
     entry.install()
-    assert any("systemd-run" in args for args in calls)
+    run = next(args for args in calls if "systemd-run" in args)
+    assert "--no-block" in run
     assert any(args[:3] == ("sudo", "systemctl", "stop") for args in calls)
     assert verified == [True]

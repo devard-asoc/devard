@@ -33,7 +33,7 @@ This boots a persistent Linux VM inside a non-root, non-privileged Docker contai
 No Python, Podman, systemd or package manager is needed on the host.
 Host contract: Linux Docker Engine, amd64/arm64, 20 GB RAM and 120 GB free disk,
 Internet access, real DNS pointing to the host and available inbound ports 80/443.
-Software emulation is portable but slow. Opt into KVM with DEVARD_ACCEL=kvm.
+KVM is used when /dev/kvm exists, otherwise slow software emulation (DEVARD_ACCEL=kvm|tcg forces one).
 All starter engines are installed in the guest; target approvals/build settings remain project-specific.
 Credentials: docker exec devard-appliance python deploy/appliance/entry.py credentials
 Data: Docker volume devard-appliance-data. Never remove it during an update.

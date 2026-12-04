@@ -55,21 +55,14 @@ No shared passwords or developer data are included.
 
 ## Performance and isolation
 
-QEMU software emulation (**TCG**) is the default. It does not need `/dev/kvm`, nested
-virtualization, privileged Docker, host cgroup mounts or changes to SELinux. It is
-substantially slower than hardware virtualization, especially for scanner preparation,
-CodeQL builds and SonarQube. First installation can take hours; the command prints
-progress and exits nonzero if readiness cannot be established.
+KVM is used when the host has `/dev/kvm`; only that device is passed to the container
+and its group is granted to the non-root process. Without it, QEMU software emulation
+(**TCG**) is used. TCG needs no nested virtualization, privileged Docker, host cgroup
+mounts or SELinux changes, but it is substantially slower, especially for scanner
+preparation, CodeQL builds and SonarQube; first installation can take hours.
 
-On a Linux host with usable KVM, use the extracted release and:
-
-```sh
-DEVARD_ACCEL=kvm ./devard appliance up --domain security.your-company.tld
-```
-
-Only `/dev/kvm` is then passed to the container; its group is granted to the non-root
-process. Hardware/KVM availability is required for this opt-in mode. The installer
-never silently switches a requested KVM install to software emulation.
+Force a mode with `DEVARD_ACCEL=kvm` or `DEVARD_ACCEL=tcg`. A requested KVM install
+is never silently switched to software emulation.
 
 For normal server performance without a nested VM, the earlier host deployment remains:
 
