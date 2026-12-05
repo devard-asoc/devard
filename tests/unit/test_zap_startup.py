@@ -30,5 +30,3 @@ def test_zap_wait_allows_slow_start_but_remains_inside_budget(monkeypatch):
     assert clock[0] == 20
     with pytest.raises(ValueError, match="^zap_start_failed$"):
         zap_startup.wait_ready(SimpleNamespace(poll=lambda: 139), unavailable, 270)
-
-
