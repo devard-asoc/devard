@@ -772,6 +772,7 @@ def scan(lease, check=lambda: None):
         ):
             shutil.copyfile(ROOT / "services/dast/target_scope.py", workspace / "target_scope.py")
             shutil.copyfile(ROOT / "services/dast/zap_wrapper.py", workspace / "zap_wrapper.py")
+            shutil.copyfile(ROOT / "services/dast/zap_startup.py", workspace / "zap_startup.py")
             shutil.copyfile(ROOT / "services/dast/active.py", workspace / "active.py")
             shutil.copyfile(ROOT / "services/dast/operations.py", workspace / "operations.py")
             shutil.copyfile(ROOT / "services/dast/workflow.py", workspace / "workflow.py")
@@ -827,6 +828,8 @@ def scan(lease, check=lambda: None):
             health = payload["health"]
             if payload.get("status") == "failed":
                 if payload.get("diagnostic_code") not in {
+                    "zap_start_timeout",
+                    "zap_start_failed",
                     "auth_workflow_failed",
                     "auth_identity_mismatch",
                     "auth_token_missing",

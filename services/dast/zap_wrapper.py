@@ -492,6 +492,8 @@ def import_tls_exchange(boundary, path, api):
 
 
 def main():
+    from zap_startup import wait_ready
+
     config = json.loads(Path("/work/config.json").read_text())
     if config.get("mode") in {"active", "workflow"} or config.get("controlled_baseline"):
         from active import run
@@ -554,24 +556,19 @@ def main():
     )
     direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def api(path, args=None):
+    def api(path, args=None, timeout=10):
         request = urllib.request.Request(
             "http://127.0.0.1:8090/JSON/" + path + "/?" + urllib.parse.urlencode(args or {})
         )
-        with direct.open(request, timeout=10) as response:
+        with direct.open(request, timeout=timeout) as response:
             return json.loads(response.read(8 * 1024 * 1024 + 1))
 
     try:
-        for _ in range(80):
-            try:
-                api("core/view/version")
-                break
-            except Exception:
-                if proc.poll() is not None:
-                    raise ValueError("ZAP exited")
-                time.sleep(0.5)
-        else:
-            raise ValueError("ZAP start timeout")
+        wait_ready(
+            proc,
+            lambda timeout: api("core/view/version", timeout=timeout),
+            config.get("timeout_seconds", 270),
+        )
         api("pscan/action/enableAllScanners")
         for rule in api("pscan/view/scanners")["scanners"]:
             api(
@@ -654,6 +651,20 @@ if __name__ == "__main__":
     except Exception as exc:
         # Only a fixed API route/code or exception type is exposed; never HTTP bodies or secrets.
         code = str(exc)
+        from zap_startup import CODES
+
+        if code in CODES:
+            Path("/work/report.json").write_text(
+                json.dumps(
+                    {
+                        "alerts": [],
+                        "health": {},
+                        "status": "failed",
+                        "diagnostic_code": code,
+                    }
+                )
+            )
+            raise SystemExit(0) from None
         if not (
             code.startswith("zap_api_") and __import__("re").fullmatch(r"[a-zA-Z0-9_]{1,120}", code)
         ):

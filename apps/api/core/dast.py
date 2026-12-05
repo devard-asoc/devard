@@ -1337,6 +1337,8 @@ class Complete(Internal):
             "auth_identity_mismatch",
             "auth_token_missing",
             "auth_refresh_exhausted",
+            "zap_start_timeout",
+            "zap_start_failed",
             "deployment_probe_failed",
             "deployment_changed",
             "deployment_expired",

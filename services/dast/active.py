@@ -101,9 +101,17 @@ def gateway_handler(boundary, config):
                 self.deny("upstream_unavailable")
             except ValueError as error:
                 code = str(error)
-                self.deny(code if code in {
-                    "request_scope", "request_body_limit", "excluded_path", "baseline_scope",
-                } else "invalid_request")
+                self.deny(
+                    code
+                    if code
+                    in {
+                        "request_scope",
+                        "request_body_limit",
+                        "excluded_path",
+                        "baseline_scope",
+                    }
+                    else "invalid_request"
+                )
             except Exception:
                 self.deny("gateway_failure")
 
@@ -133,6 +141,8 @@ def gateway_handler(boundary, config):
 
 
 def active_zap(config, boundary):
+    from zap_startup import wait_ready
+
     deadline = time.monotonic() + config.get("timeout_seconds", 1800)
     proc = subprocess.Popen(
         [
@@ -165,11 +175,11 @@ def active_zap(config, boundary):
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def api(path, args=None):
+    def api(path, args=None, timeout=15):
         try:
             with opener.open(
                 "http://127.0.0.1:8090/JSON/" + path + "/?" + urllib.parse.urlencode(args or {}),
-                timeout=15,
+                timeout=timeout,
             ) as response:
                 value = json.loads(response.read(8 * 1024 * 1024 + 1))
                 if isinstance(value, dict) and value.get("code"):
@@ -185,16 +195,11 @@ def active_zap(config, boundary):
             raise ValueError("zap_api_" + path.replace("/", "_") + "_" + code) from None
 
     try:
-        for _ in range(100):
-            try:
-                api("core/view/version")
-                break
-            except Exception:
-                if proc.poll() is not None:
-                    raise ValueError("zap_start_failed") from None
-                time.sleep(0.5)
-        else:
-            raise ValueError("zap_start_timeout")
+        wait_ready(
+            proc,
+            lambda timeout: api("core/view/version", timeout=timeout),
+            deadline - time.monotonic(),
+        )
         api("context/action/newContext", {"contextName": "AppSecActive"})
         api(
             "context/action/includeInContext",
