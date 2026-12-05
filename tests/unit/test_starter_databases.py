@@ -348,3 +348,39 @@ def test_pinned_download_resumes_real_http_disconnect(tmp_path, monkeypatch):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+@pytest.mark.parametrize("method", ["head", "get"])
+def test_metadata_retries_read_timeout_without_losing_request_options(monkeypatch, method):
+    calls = []
+    response = db.requests.Response()
+    response.status_code = 200
+
+    def request(url, **kwargs):
+        calls.append((url, kwargs))
+        if len(calls) == 1:
+            raise db.requests.ReadTimeout("upstream metadata stalled")
+        return response
+
+    monkeypatch.setattr(db.requests, method, request)
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    assert db.request_metadata(method, "https://example.invalid/db", headers={"Accept": "test"}) is response
+    assert calls == [("https://example.invalid/db", {"timeout": 30, "headers": {"Accept": "test"}})] * 2
+
+
+@pytest.mark.parametrize("status,attempts", [(503, 3), (429, 3), (403, 1), (404, 1)])
+def test_metadata_retry_is_bounded_and_does_not_retry_permanent_errors(monkeypatch, status, attempts):
+    calls = []
+
+    def request(*args, **kwargs):
+        calls.append(1)
+        response = db.requests.Response()
+        response.status_code = status
+        response.raw = io.BytesIO()
+        return response
+
+    monkeypatch.setattr(db.requests, "head", request)
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    with pytest.raises(db.requests.HTTPError):
+        db.request_metadata("head", "https://example.invalid/db")
+    assert len(calls) == attempts

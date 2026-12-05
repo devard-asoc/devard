@@ -16,6 +16,32 @@ import requests
 
 OSV_URL = "https://osv-vulnerabilities.storage.googleapis.com/"
 TRIVY_REPO = "aquasecurity/trivy-db"
+RETRY_STATUSES = {408, 429, 500, 502, 503, 504}
+
+
+def request_metadata(method, url, **kwargs):
+    """Bound transient failures of public database metadata requests."""
+    if method not in {"head", "get"}:
+        raise ValueError("Database metadata requests must be read-only")
+    for attempt in range(3):
+        try:
+            response = getattr(requests, method)(url, timeout=30, **kwargs)
+            response.raise_for_status()
+            return response
+        except (
+            requests.Timeout,
+            requests.ConnectionError,
+            requests.exceptions.ChunkedEncodingError,
+            requests.HTTPError,
+        ) as exc:
+            if isinstance(exc, requests.HTTPError):
+                if exc.response is None or exc.response.status_code not in RETRY_STATUSES:
+                    raise
+                exc.response.close()
+            if attempt == 2:
+                raise
+            print(f"Database metadata unavailable; retrying ({attempt + 2}/3)", flush=True)
+            time.sleep(2**attempt)
 
 
 def download(url, path, *, headers=None, limit=1024**3, expected_sha256=None, expected_size=None):
@@ -93,7 +119,7 @@ def download(url, path, *, headers=None, limit=1024**3, expected_sha256=None, ex
             ) as exc:
                 if isinstance(exc, requests.HTTPError) and (
                     exc.response is None
-                    or exc.response.status_code not in {408, 429, 500, 502, 503, 504}
+                    or exc.response.status_code not in RETRY_STATUSES
                 ):
                     raise
                 if attempt == 2:
@@ -169,8 +195,7 @@ def prepare_osv(profile, directory):
         for ecosystem in sorted(LOCKFILES):
             dest = root / "osv-scanner" / ecosystem
             dest.mkdir(parents=True)
-            response = requests.head(OSV_URL + ecosystem + "/all.zip", timeout=30)
-            response.raise_for_status()
+            response = request_metadata("head", OSV_URL + ecosystem + "/all.zip")
             expected_md5 = next(
                 (
                     v.strip()[4:]
@@ -234,20 +259,18 @@ def prepare_osv(profile, directory):
 
 
 def prepare_trivy(profile, directory):
-    response = requests.get(
+    response = request_metadata(
+        "get",
         "https://ghcr.io/token",
         params={"service": "ghcr.io", "scope": "repository:" + TRIVY_REPO + ":pull"},
-        timeout=30,
     )
-    response.raise_for_status()
     headers = {
         "Authorization": "Bearer " + response.json()["token"],
         "Accept": "application/vnd.oci.image.manifest.v1+json",
     }
-    response = requests.get(
-        "https://ghcr.io/v2/" + TRIVY_REPO + "/manifests/2", headers=headers, timeout=30
+    response = request_metadata(
+        "get", "https://ghcr.io/v2/" + TRIVY_REPO + "/manifests/2", headers=headers
     )
-    response.raise_for_status()
     manifest_hash = hashlib.sha256(response.content).hexdigest()
     layers = response.json()["layers"]
     if (
