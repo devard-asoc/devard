@@ -10,5 +10,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.production.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt
+# Curated source for Docker Desktop, where sibling-container bind paths belong
+# to the daemon VM, not the macOS/Windows client filesystem.
+COPY apps /opt/devard-source/apps
+COPY services /opt/devard-source/services
+COPY scanners /opt/devard-source/scanners
+COPY integrations /opt/devard-source/integrations
+COPY packages /opt/devard-source/packages
+COPY infra /opt/devard-source/infra
+COPY deploy /opt/devard-source/deploy
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml requirements.production.txt pyproject.toml uv.lock devard .dockerignore /opt/devard-source/
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DOCKER_CONFIG=/tmp/docker-config ASOC_CONTAINER_ENGINE=docker
 ENTRYPOINT ["python", "-m", "infra.production.containers"]

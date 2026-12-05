@@ -1,7 +1,7 @@
 # Full Docker deployment (no guest VM)
 
 This additional method runs Devard services and scanner workers in containers on
-one Linux Docker host. It does not use QEMU, KVM, systemd, a nested Docker daemon,
+one local Docker daemon running Linux containers. It does not use QEMU, KVM, systemd, a nested Docker daemon,
 or host Podman. Native installation, control-plane Compose, Helm and the optional
 VM appliance remain available.
 
@@ -22,8 +22,31 @@ own full run.
 
 ## Install
 
-Install Docker Engine first, extract the repository/release on that Linux host,
-point a real DNS hostname at it, and allow inbound TCP 80/443. Run:
+Install Docker first, extract the repository/release and enter its directory.
+For local use, run one command:
+
+```sh
+./devard docker up
+```
+
+A fresh installation without a domain uses **https://devard.localhost**. Ports
+80/443 bind only to loopback; no public DNS or public certificate is required.
+TLS verification and secure cookies remain enabled. Trust the installation's
+public CA once in your browser/OS before signing in:
+
+```sh
+./devard docker ca > devard-ca.crt
+./devard docker credentials
+```
+
+Import only this certificate from your own installation as a trusted CA (on macOS,
+Keychain Access; on Windows, the current user's Trusted Root store; on Linux, your
+browser/system certificate manager). Firefox may use its own certificate store.
+The installer never exports the CA private key and never disables TLS validation.
+This explicit trust step cannot safely be performed silently for every browser.
+
+For a server accessible to other users, point a real DNS hostname at it, allow
+inbound TCP 80/443 and run:
 
 ```sh
 ./devard docker up --domain security.your-company.tld
@@ -38,7 +61,7 @@ DAST destinations still require approval; installation does not authorize target
 
 Requirements:
 
-- Native Linux Docker host with a local Unix socket and cgroup v2. CPU, memory,
+- A local Linux-container Docker daemon with a Unix socket and cgroup v2. CPU, memory,
   PID limits and seccomp must be supported. Remote Docker contexts are not supported.
 - Recommended: at least 8 CPU cores, 20 GiB RAM and 120 GiB free disk for the full
   stack and concurrent analyses. Installation needs internet access.
@@ -51,7 +74,7 @@ Requirements:
   currently supported. The installation refuses to take over another method's
   existing state directory.
 
-The source directory must remain at its installation path: workers mount it
+On native Linux the source directory must remain at its installation path: workers mount it
 read-only. Scanner bind paths exist at the same absolute paths on the host and
 inside workers. Do not move the source/state directories while services run.
 
@@ -123,3 +146,46 @@ need their own enrollment and, for Sonar, project/token binding.
 
 For a multi-node control plane, use the existing Helm documentation and plan
 persistent storage, ingress, backups and executor network zones separately.
+
+## Docker Desktop and portable state
+
+The launcher supports a portable storage path for macOS Docker Desktop and Docker
+Desktop from a WSL2/Linux shell. Run the same `./devard docker up` command; select
+Linux containers and allocate the resources listed above. Docker Desktop provides
+its own Linux VM; Devard does **not** launch another guest VM inside a container.
+Native PowerShell, Windows containers, remote Docker daemons and rootless Docker
+are not supported by this method.
+
+Portable mode stores state in the `devard-state` Docker volume and an immutable
+source snapshot in a version-specific `devard-source-*` volume. Nested scanner
+mounts use paths belonging to the Docker daemon, not macOS/Windows client paths.
+Use `DEVARD_STATE_VOLUME=my-devard-state` on every command to change the volume
+name. Do not use `DEVARD_STATE` in portable mode. On native Linux,
+`DEVARD_PORTABLE=1 ./devard docker up` opts into the same volume-backed path.
+
+The watchdog retains volume references while the installation runs. After stopping
+or removing containers, protect these volumes from manual deletion and volume
+pruning; Docker Desktop reset/uninstall can destroy them. Back up the state and all
+service volumes before maintenance. Never run `docker system prune --volumes` as
+an installation troubleshooting step.
+
+**Evidence:** portable storage and local HTTPS were exercised on native Debian
+ARM64. Actual Docker Desktop/WSL2 acceptance and native AMD64 full acceptance are
+still required. Support in the launcher is not a claim that these hosts passed.
+
+## Native release acceptance
+
+`.github/workflows/docker-acceptance.yml` runs on dedicated ephemeral Linux hosts
+with labels `devard-acceptance` plus `x64` or `arm64`. Configure the protected
+`docker-acceptance` environment and both runners before publishing images. These
+hosts need Docker administrator access, the above resources/kernel settings and
+internet access. Never attach this workflow to untrusted pull requests or use a
+shared production Docker engine.
+
+The workflow checks the real host architecture, installs without a domain, tests
+HTTPS password login, all eight static engines, vulnerable/clean Gate decisions,
+Sonar's exact revision, isolated ZAP/Nuclei/Nikto execution, and restart/worker
+health. Nikto's bounded smoke may explicitly report partial coverage. This does
+not replace GitLab, SSO, browser, authorization or full active DAST acceptance.
+Image publication depends on both native jobs. Without these runners, publication
+waits; an emulated image build does not count as native runtime acceptance.

@@ -35,7 +35,12 @@ def validate_runtime(env):
     if env.get("APPSEC_AUTH_MODE") not in {"local", "oidc"}:
         raise ValueError("Production requires a supported authentication mode")
     sso = bool(env.get("APPSEC_OIDC_ISSUER")) or env["APPSEC_AUTH_MODE"] == "oidc"
-    origin = stable_https(env.get("APPSEC_FRONTEND_URL", ""), origin=True)
+    if env.get("DEVARD_LOCAL_INSTALLATION", "0") == "1":
+        origin = env.get("APPSEC_FRONTEND_URL", "")
+        if origin != "https://devard.localhost":
+            raise ValueError("Local installation requires https://devard.localhost")
+    else:
+        origin = stable_https(env.get("APPSEC_FRONTEND_URL", ""), origin=True)
     if sso:
         stable_https(env.get("APPSEC_OIDC_ISSUER", ""))
         for key in ("APPSEC_OIDC_CLIENT_ID", "APPSEC_OIDC_CLIENT_SECRET"):

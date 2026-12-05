@@ -25,7 +25,16 @@ def check_identity(config):
 
 def deployment_config(args):
     """Resolve first-install input without writing credentials into the source tree."""
-    if args.domain:
+    if getattr(args, "local", False):
+        if args.domain or args.config.exists():
+            raise ValueError("Use --local without --domain or config.json/--config")
+        config = {
+            "domain": "devard.localhost",
+            "local_installation": True,
+            "admin_username": args.admin_username or "devard-admin",
+            "auth_mode": "local",
+        }
+    elif args.domain:
         if args.config.exists():
             raise ValueError("Use either --domain or config.json/--config, not both")
         config = {
@@ -53,6 +62,12 @@ def deployment_config(args):
 def ensure_deployment_state(args):
     runtime = args.state / "runtime/runtime.json"
     if runtime.is_file():
+        if getattr(args, "local", False):
+            stored = json.loads(runtime.read_text())
+            if stored.get("DEVARD_LOCAL_INSTALLATION") != "1":
+                raise ValueError(
+                    "Existing server deployment cannot be changed to --local implicitly"
+                )
         if args.domain:
             stored = json.loads(runtime.read_text())
             if stored.get("APPSEC_FRONTEND_URL") != "https://" + args.domain:

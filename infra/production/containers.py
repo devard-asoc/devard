@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -120,6 +121,13 @@ def executor_manifest(state, release=None):
         "logging": {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}},
     }
     url = json.loads((state / "runtime/runtime.json").read_text())["APPSEC_FRONTEND_URL"]
+    if (home / "api-ca-bundle.pem").is_file():
+        base["environment"].update(
+            {
+                "SSL_CERT_FILE": str(home / "api-ca-bundle.pem"),
+                "REQUESTS_CA_BUNDLE": str(home / "api-ca-bundle.pem"),
+            }
+        )
     watchdog = {
         **base,
         "command": ["services.containers.watchdog"],
@@ -141,6 +149,18 @@ def executor_manifest(state, release=None):
         f"{socket}:/var/run/docker.sock",
     ]
     watchdog["environment"] = {**base["environment"], "TMPDIR": "/tmp"}
+    volume_file = state / "docker-volumes.json"
+    if volume_file.is_file():
+        # The trusted watchdog already has Docker-administrator authority. Keep
+        # volume references here so ordinary volume pruning cannot erase state
+        # used through sibling-container bind mounts. Application services do
+        # not receive the deployment root or Docker socket.
+        for kind, volume in json.loads(volume_file.read_text()).items():
+            if kind not in {"state", "source"} or not re.fullmatch(r"[a-zA-Z0-9_.-]+", volume):
+                raise ValueError("Invalid portable volume metadata")
+            key = "deployment-" + kind
+            doc.setdefault("volumes", {})[key] = {"external": True, "name": volume}
+            watchdog["volumes"].append(f"{key}:/devard-{kind}-anchor:ro")
     doc["services"]["executor-watchdog"] = watchdog
     dependencies = {"executor-watchdog": {"condition": "service_healthy"}}
     doc["services"]["static-runner"] = {
@@ -217,9 +237,15 @@ def stop_executors(compose, state):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["up", "status", "logs", "stop", "credentials", "check"])
+    parser.add_argument(
+        "action", choices=["up", "status", "logs", "stop", "credentials", "ca", "check"]
+    )
     parser.add_argument("--state", type=Path, default=Path("/var/lib/devard"))
-    parser.add_argument("--domain")
+    address = parser.add_mutually_exclusive_group()
+    address.add_argument("--domain")
+    address.add_argument(
+        "--local", action="store_true", help="Loopback-only HTTPS without public DNS"
+    )
     parser.add_argument("--admin-username")
     parser.add_argument("--config", type=Path, default=Path("config.json"))
     args = parser.parse_args()
@@ -234,7 +260,12 @@ def main():
             parser.error("No Docker executor installation exists in this state directory")
         if not (state / "compose.json").exists():
             compose[-1] = str(state / "watchdog-compose.json")
-        if args.action == "credentials":
+        if args.action == "ca":
+            runtime = json.loads((state / "runtime/runtime.json").read_text())
+            if runtime.get("DEVARD_LOCAL_INSTALLATION") != "1":
+                parser.error("CA export is only available for the local installation")
+            print((state / "ca/ca.crt").read_text(), end="")
+        elif args.action == "credentials":
             print((state / "initial-access.txt").read_text())
         elif args.action == "check":
             subprocess.run(
@@ -261,24 +292,49 @@ def main():
         return
     if (state / "runtime/runtime.json").exists() and not marker.exists():
         parser.error("Existing deployment: use a fresh DEVARD_STATE or an explicit migration")
+    if os.environ.get("DEVARD_STATE_VOLUME"):
+        volumes = {
+            kind: os.environ.get("DEVARD_" + kind.upper() + "_VOLUME", "")
+            for kind in ("state", "source")
+        }
+        if any(not re.fullmatch(r"[a-zA-Z0-9_.-]+", value) for value in volumes.values()):
+            parser.error("Invalid portable volume names")
+        (state / "docker-volumes.json").write_text(json.dumps(volumes))
     try:
         check_engine_ownership(state)
     except ValueError as exc:
         parser.error(str(exc))
     info = json.loads(subprocess.check_output(["docker", "info", "--format", "{{json .}}"]))
-    if info.get("OSType") != "linux" or info.get("CgroupVersion") != "2":
-        parser.error("Linux Docker Engine with cgroup v2 is required")
-    if int(Path("/proc/sys/vm/max_map_count").read_text()) < 524288:
-        parser.error(
-            "SonarQube requires host vm.max_map_count >= 524288; set it before installation"
-        )
+    from infra.production.host_checks import check
+
+    try:
+        for warning in check(info):
+            print(warning, file=sys.stderr)
+    except ValueError as exc:
+        parser.error(str(exc))
     from infra.production.cli import ensure_deployment_state
 
+    if (
+        not args.domain
+        and not args.config.exists()
+        and not (state / "runtime/runtime.json").exists()
+    ):
+        args.local = True
     args.action = "deploy"
     ensure_deployment_state(args)
     marker.touch(mode=0o600)
     home = state / "executor"
     home.mkdir(exist_ok=True)
+    runtime = json.loads((state / "runtime/runtime.json").read_text())
+    if runtime.get("DEVARD_LOCAL_INSTALLATION") == "1":
+        import certifi
+
+        # Trust the local installation CA alongside public roots; never disable TLS verification.
+        bundle = home / "api-ca-bundle.pem"
+        bundle.write_text(
+            Path(certifi.where()).read_text() + "\n" + (state / "ca/ca.crt").read_text()
+        )
+        bundle.chmod(0o444)
     for child in ("tmp", "watchdog", "jobs"):
         (home / child).mkdir(exist_ok=True)
     ownership(home)
@@ -311,6 +367,11 @@ def main():
     watchdog_doc = {
         "services": {"executor-watchdog": doc["services"]["executor-watchdog"]},
         "networks": {"outbound": {}},
+        "volumes": {
+            key: value
+            for key, value in doc.get("volumes", {}).items()
+            if key.startswith("deployment-")
+        },
     }
     watchdog_file = state / "watchdog-compose.json"
     watchdog_file.write_text(json.dumps(watchdog_doc))
@@ -399,6 +460,11 @@ def main():
 
     url = json.loads((state / "runtime/runtime.json").read_text())["APPSEC_FRONTEND_URL"]
     prepare(home / "sonar", home / "sonar-identity.json", url, "0.0.0.0")
+    if (home / "api-ca-bundle.pem").is_file():
+        worker_path = home / "sonar/worker.json"
+        worker = json.loads(worker_path.read_text())
+        worker["ca_file"] = str(home / "api-ca-bundle.pem")
+        worker_path.write_text(json.dumps(worker))
     for source, destination in [("binding.json", "sonar.json"), ("ca.pem", "sonar-ca.pem")]:
         target = state / "integrations" / destination
         shutil.copyfile(home / "sonar" / source, target)

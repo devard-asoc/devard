@@ -20,6 +20,11 @@ def private(path, value, uid=10001):
 
 
 def validate(config):
+    local = config.get("local_installation", False)
+    if not isinstance(local, bool):
+        raise ValueError("local_installation must be a boolean")
+    if local and config.get("domain") != "devard.localhost":
+        raise ValueError("Local installation requires devard.localhost")
     mode = config.get("auth_mode", "local")
     if mode not in {"local", "oidc"}:
         raise ValueError("auth_mode must be local or oidc")
@@ -46,7 +51,8 @@ def validate(config):
         raise ValueError("Set a real DNS domain without scheme, port or path")
     from infra.ops.preflight import stable_https
 
-    stable_https("https://" + config["domain"], origin=True)
+    if not local:
+        stable_https("https://" + config["domain"], origin=True)
     if sso:
         issuer = urlsplit(config["oidc_issuer"])
         if (
@@ -147,7 +153,8 @@ def configure(state, config):
     for name, target, uid in [
         ("postgres", state / "postgres", 999),
         ("objects", state / "objects", 10001),
-    ]:
+    ] + ([("devard.localhost", state / "web-tls", 0)] if config.get("local_installation") else []):
+        target.mkdir(exist_ok=True, mode=0o700)
         ext = ca / (name + ".ext")
         ext.write_text(
             "subjectAltName=DNS:"
@@ -207,6 +214,7 @@ def configure(state, config):
         "APPSEC_SECRET_KEY": secrets.token_urlsafe(64),
         "APPSEC_SECRETS_HMAC_KEY": secrets.token_urlsafe(64),
         "APPSEC_AUTH_MODE": config.get("auth_mode", "local"),
+        "DEVARD_LOCAL_INSTALLATION": "1" if config.get("local_installation") else "0",
         "APPSEC_OIDC_ISSUER": config.get("oidc_issuer", "").rstrip("/"),
         "APPSEC_OIDC_CLIENT_ID": config.get("oidc_client_id", ""),
         "APPSEC_OIDC_CLIENT_SECRET": config.get("oidc_client_secret", ""),
@@ -372,8 +380,20 @@ for db in temporal temporal_visibility; do
   }
 }
 """.replace("DOMAIN", config["domain"])
+    if config.get("local_installation"):
+        caddy = caddy.replace(
+            "devard.localhost {",
+            "devard.localhost {\n  tls /web-tls/tls.crt /web-tls/tls.key",
+        )
     private(state / "Caddyfile", caddy, 0)
-    private(state / "public.json", {"domain": config["domain"]}, 0)
+    private(
+        state / "public.json",
+        {
+            "domain": config["domain"],
+            "local_installation": config.get("local_installation", False),
+        },
+        0,
+    )
     private(state / "runtime/runtime.json", env)
     print(
         "Fresh deployment configuration generated. Keep this state directory and CA key out of the release archive."

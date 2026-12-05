@@ -142,7 +142,17 @@ def test_executor_manifest_keeps_socket_out_of_application(tmp_path, monkeypatch
             else original(path, *a, **kw)
         ),
     )
+    (tmp_path / "docker-volumes.json").write_text(
+        json.dumps({"state": "devard-state", "source": "devard-source-abc"})
+    )
     doc = containers.executor_manifest(tmp_path)
+    assert doc["volumes"]["deployment-state"] == {"external": True, "name": "devard-state"}
+    assert (
+        "deployment-source:/devard-source-anchor:ro"
+        in doc["services"]["executor-watchdog"]["volumes"]
+    )
+    for name in ("api", "web", "static-runner", "dast-runner", "sonar-runner"):
+        assert "anchor" not in json.dumps(doc["services"][name])
     for name in ("api", "web"):
         assert "docker.sock" not in json.dumps(doc["services"][name])
     for name in ("static-runner", "dast-runner", "sonar-runner"):

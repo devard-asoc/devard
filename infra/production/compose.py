@@ -9,6 +9,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def manifest(state, release="candidate"):
     state = Path(state).resolve()
+    public_file = state / "public.json"
+    local = (
+        public_file.is_file()
+        and json.loads(public_file.read_text()).get("local_installation") is True
+    )
     images = {
         key: value["image"]
         for key, value in json.loads(
@@ -233,13 +238,22 @@ def manifest(state, release="candidate"):
             },
             "cap_add": ["NET_BIND_SERVICE"],
             "mem_limit": "256m",
-            "ports": ["80:80", "443:443", "443:443/udp"],
-            "networks": ["backend", "outbound"],
+            "ports": (
+                ["127.0.0.1:80:80", "127.0.0.1:443:443"]
+                if local
+                else ["80:80", "443:443", "443:443/udp"]
+            ),
+            "networks": (
+                {"backend": {}, "outbound": {"aliases": ["devard.localhost"]}}
+                if local
+                else ["backend", "outbound"]
+            ),
             "volumes": [
                 bind("Caddyfile", "/etc/caddy/Caddyfile"),
                 "caddy-data:/data",
                 "caddy-config:/config",
-            ],
+            ]
+            + ([bind("web-tls", "/web-tls")] if local else []),
             "depends_on": {"api": {"condition": "service_healthy"}},
         },
         "metrics": {

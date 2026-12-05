@@ -69,8 +69,16 @@ all-scanner acceptance in this packaging is not yet complete.
 ## Quick start
 
 For the full application and starter scanners **in Docker, without a guest VM**,
-install Docker Engine on a Linux server, extract the source/release and enter its directory.
-Point your DNS hostname at the server and allow inbound TCP 80/443, then run:
+install Docker, extract the source/release and enter its directory. For local use:
+
+```sh
+./devard docker up
+```
+
+Open `https://devard.localhost` after bootstrap. Export and trust the local public
+CA once in your browser/OS with `./devard docker ca > devard-ca.crt`.
+Local mode exposes web ports only on loopback. For a shared server, point your DNS
+hostname at it, allow inbound TCP 80/443, then run:
 
 ```sh
 ./devard docker up --domain security.your-company.tld
@@ -88,7 +96,7 @@ Password login is the default; SSO is optional and GitLab is not installed.
 The starter prepares the first project and its workers. Repository connections,
 application build settings and DAST target approvals remain project-specific.
 
-**Host requirements:** native Linux Docker Engine with a local Unix socket and cgroup v2;
+**Host requirements:** a Linux-container Docker daemon with a local Unix socket and cgroup v2;
 recommended 8 CPU cores, 20 GiB RAM and 120 GiB free disk. SonarQube needs
 `vm.max_map_count >= 524288`; ARM64 also needs amd64 binfmt support for SonarScanner.
 The operator needs permission to use Docker. This is not a guarantee of compatibility
@@ -103,7 +111,8 @@ with every Linux distribution or host configuration. See the
 ```
 
 Run the same `docker up` command to resume. Keep the installation directory in place
-and preserve `/var/lib/devard`; see the guide before changing paths or upgrading.
+and preserve `/var/lib/devard` (portable mode uses Docker volumes); see the guide
+for Docker Desktop/WSL2 support, validation limits, paths and upgrades.
 Do not start multiple deployment methods on the same ports or state directory.
 
 The existing native command remains `sudo ./devard up --domain DOMAIN`.

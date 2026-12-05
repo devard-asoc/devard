@@ -1,25 +1,65 @@
 #!/bin/sh
-# Additional full-stack method. Requires only a local Linux Docker Engine.
+# Full stack on a local Linux-container Docker daemon; no nested daemon or VM.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-case "$ROOT" in *:*) echo "Repository path must not contain colons" >&2; exit 2;; esac
-[ "$(uname -s)" = Linux ] || { echo 'Run on the Linux Docker host.' >&2; exit 2; }
-STATE=${DEVARD_STATE:-/var/lib/devard}
-case "$STATE" in /*) ;; *) echo 'DEVARD_STATE must be absolute' >&2; exit 2;; esac
-case "$STATE" in *[!a-zA-Z0-9/_.-]*|/|/etc|/usr|/var|/home|/root) echo 'Use a dedicated state directory.' >&2; exit 2;; esac
-SOCKET=${DEVARD_DOCKER_SOCKET:-/var/run/docker.sock}
-[ -S "$SOCKET" ] || { echo 'Start Docker Engine first.' >&2; exit 2; }
-unset DOCKER_CONTEXT
-export DOCKER_HOST="unix://$SOCKET"
-docker info >/dev/null
-IMAGE=devard-executor:local
+command -v docker >/dev/null 2>&1 || { echo 'Install Docker Engine or Docker Desktop first.' >&2; exit 2; }
 if [ "$#" -eq 0 ]; then set -- up; fi
+case "${1:-}" in -h|--help)
+  echo './devard docker up [--domain YOUR_DOMAIN] [--admin-username NAME]'
+  echo 'Without a domain: loopback-only https://devard.localhost (one-time browser CA trust required).'
+  echo './devard docker status|logs|check|credentials|ca|stop'
+  exit 0;;
+esac
+if [ -n "${DEVARD_DOCKER_SOCKET:-}" ]; then
+  ENDPOINT="unix://$DEVARD_DOCKER_SOCKET"
+else
+  ENDPOINT=${DOCKER_HOST:-$(docker context inspect --format '{{(index .Endpoints "docker").Host}}')}
+fi
+case "$ENDPOINT" in unix:///*) SOCKET=${ENDPOINT#unix://};; *) echo 'Use a local Unix-socket Docker context, not a remote daemon.' >&2; exit 2;; esac
+unset DOCKER_CONTEXT
+export DOCKER_HOST="$ENDPOINT"
+[ "$(docker info --format '{{.OSType}}')" = linux ] || { echo 'Switch Docker Desktop to Linux containers.' >&2; exit 2; }
+PORTABLE=${DEVARD_PORTABLE:-0}
+case "$(uname -s):$(docker info --format '{{.OperatingSystem}}')" in Linux:*Docker\ Desktop*|Darwin:*) PORTABLE=1;; Linux:*) ;; *) echo 'Use macOS, Linux or a WSL2 shell with Docker Linux containers.' >&2; exit 2;; esac
+IMAGE=devard-executor:local
 if [ "$1" = up ]; then
   docker build --pull -t "$IMAGE" -f "$ROOT/deploy/containers/Dockerfile" "$ROOT"
 fi
+MOUNT_SOCKET=$SOCKET
+if [ "$PORTABLE" = 1 ]; then
+  [ -z "${DEVARD_STATE:-}" ] || { echo 'Portable mode uses DEVARD_STATE_VOLUME, not a client filesystem path.' >&2; exit 2; }
+  STATE_VOLUME=${DEVARD_STATE_VOLUME:-devard-state}
+  case "$STATE_VOLUME" in ''|*[!a-zA-Z0-9_.-]*) echo 'Invalid DEVARD_STATE_VOLUME.' >&2; exit 2;; esac
+  if ! docker volume inspect "$STATE_VOLUME" >/dev/null 2>&1; then
+    [ "$1" = up ] || { echo 'No installation state volume exists.' >&2; exit 2; }
+    docker volume create --label com.devard.role=state "$STATE_VOLUME" >/dev/null
+  fi
+  [ "$(docker volume inspect --format '{{index .Labels "com.devard.role"}}' "$STATE_VOLUME")" = state ] || { echo 'Refusing an unmanaged state volume.' >&2; exit 2; }
+  STATE=$(docker volume inspect --format '{{.Mountpoint}}' "$STATE_VOLUME")
+  IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$IMAGE")
+  DEVARD_RELEASE_JSON=''
+  if [ -f "$ROOT/RELEASE.json" ]; then DEVARD_RELEASE_JSON=$(cat "$ROOT/RELEASE.json"); fi
+  export DEVARD_RELEASE_JSON
+  RELEASE_SUM=$(printf '%s' "$DEVARD_RELEASE_JSON" | cksum | cut -d ' ' -f 1)
+  SOURCE_VOLUME="devard-source-$(printf '%s' "$IMAGE_ID" | cut -c 8-23)-$RELEASE_SUM"
+  docker volume create --label com.devard.role=source "$SOURCE_VOLUME" >/dev/null
+  [ "$(docker volume inspect --format '{{index .Labels "com.devard.role"}}' "$SOURCE_VOLUME")" = source ] || { echo 'Refusing an unmanaged source volume.' >&2; exit 2; }
+  SOURCE=$(docker volume inspect --format '{{.Mountpoint}}' "$SOURCE_VOLUME")
+  docker run --rm --mount "type=volume,src=$SOURCE_VOLUME,dst=$SOURCE" --env DEVARD_RELEASE_JSON \
+    --entrypoint python "$IMAGE" /opt/devard-source/infra/production/stage_source.py "$SOURCE"
+  ROOT=$SOURCE
+  export DEVARD_STATE_VOLUME="$STATE_VOLUME" DEVARD_SOURCE_VOLUME="$SOURCE_VOLUME"
+  MOUNT_SOCKET=/var/run/docker.sock
+else
+  STATE=${DEVARD_STATE:-/var/lib/devard}
+  case "$ROOT" in *:*) echo 'Repository path must not contain colons.' >&2; exit 2;; esac
+fi
+case "$STATE" in /*) ;; *) echo 'State path must be absolute.' >&2; exit 2;; esac
+case "$STATE" in *[!a-zA-Z0-9/_.-]*|/|/etc|/usr|/var|/home|/root) echo 'Use a dedicated state directory.' >&2; exit 2;; esac
 exec docker run --rm --init \
-  --mount "type=bind,src=$SOCKET,dst=/var/run/docker.sock" \
+  --mount "type=bind,src=$MOUNT_SOCKET,dst=/var/run/docker.sock" \
   --mount "type=bind,src=$ROOT,dst=$ROOT,readonly" \
   --volume "$STATE:$STATE" --workdir "$ROOT" \
-  --env "DEVARD_HOST_SOCKET=$SOCKET" \
+  --env "DEVARD_HOST_SOCKET=$MOUNT_SOCKET" \
+  --env DEVARD_STATE_VOLUME --env DEVARD_SOURCE_VOLUME \
   "$IMAGE" "$@" --state "$STATE"
