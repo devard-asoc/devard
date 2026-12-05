@@ -12,6 +12,13 @@ complete coverage. Browser and role/isolation checks also passed. Real GitLab CI
 verified. Public ACME and the target-host compatibility matrix remain outside this acceptance.
 Treat this method as a deployment candidate; see
 [verification evidence](../../infra/production/VERIFICATION.md).
+The separate [host compatibility record](compatibility.md) distinguishes completed
+checks from the Debian ARM64/AMD64 installation matrix and documents
+architecture-pinning fixes found by those real runs. Debian ARM64 completed the
+functional checks recorded there (Nikto coverage was partial). The emulated
+AMD64 run did **not** pass full acceptance: SonarQube JVM crashes, a CodeQL failure
+and a ZAP startup timeout remain blockers to that claim. Native AMD64 needs its
+own full run.
 
 ## Install
 
