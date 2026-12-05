@@ -265,3 +265,86 @@ def test_database_download_recovers_from_real_http_disconnect(tmp_path, monkeypa
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+@pytest.mark.parametrize("mode", ["resume", "restart", "bad_range", "corrupt"])
+def test_pinned_download_validates_resumed_content(tmp_path, monkeypatch, mode):
+    payload = b"abcdef"
+    partial = DownloadResponse([b"abc", db.requests.ConnectionError()])
+    follow = DownloadResponse(
+        [payload] if mode == "restart" else [b"xxx" if mode == "corrupt" else b"def"],
+        status=200 if mode == "restart" else 206,
+    )
+    follow.headers = {"Content-Range": "bytes 0-5/6" if mode == "bad_range" else "bytes 3-5/6"}
+    replies = iter([partial, follow])
+    calls = []
+
+    def get(*args, **kwargs):
+        calls.append(kwargs["headers"])
+        return next(replies)
+
+    monkeypatch.setattr(db.requests, "get", get)
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    target = tmp_path / "archive"
+    options = {
+        "expected_sha256": hashlib.sha256(payload).hexdigest(),
+        "expected_size": len(payload),
+    }
+    if mode in {"bad_range", "corrupt"}:
+        with pytest.raises(ValueError):
+            db.download("https://example.test/archive", target, **options)
+        assert not target.exists()
+    else:
+        db.download("https://example.test/archive", target, **options)
+        assert target.read_bytes() == payload
+    assert "Range" not in calls[0]
+    assert calls[1]["Range"] == "bytes=3-"
+
+
+def test_pinned_download_resumes_real_http_disconnect(tmp_path, monkeypatch):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    payload = b"x" * (2 * 1024 * 1024)
+    ranges = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            offset = 1024 * 1024
+            ranges.append(self.headers.get("Range"))
+            if len(ranges) == 1:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload[: offset + 3])
+            else:
+                self.send_response(206)
+                self.send_header("Content-Length", str(len(payload) - offset))
+                self.send_header(
+                    "Content-Range", f"bytes {offset}-{len(payload) - 1}/{len(payload)}"
+                )
+                self.end_headers()
+                self.wfile.write(payload[offset:])
+            self.close_connection = True
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    try:
+        target = tmp_path / "archive"
+        db.download(
+            f"http://127.0.0.1:{server.server_port}/archive",
+            target,
+            expected_sha256=hashlib.sha256(payload).hexdigest(),
+            expected_size=len(payload),
+        )
+        assert target.read_bytes() == payload
+        assert ranges == [None, "bytes=1048576-"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)

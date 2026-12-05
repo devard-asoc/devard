@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import re
 import shutil
 import tarfile
 import tempfile
@@ -17,51 +18,94 @@ OSV_URL = "https://osv-vulnerabilities.storage.googleapis.com/"
 TRIVY_REPO = "aquasecurity/trivy-db"
 
 
-def download(url, path, *, headers=None, limit=1024**3):
-    """Retry transient transport failures; never reuse an incomplete archive."""
-    for attempt in range(3):
-        created = False
-        complete = False
-        try:
-            with requests.get(url, headers=headers, stream=True, timeout=(20, 120)) as response:
-                response.raise_for_status()
-                digest = hashlib.sha256()
-                md5 = hashlib.md5(usedforsecurity=False)
-                size = 0
-                with path.open("xb") as out:
-                    created = True
-                    for block in response.iter_content(1024 * 1024):
-                        size += len(block)
-                        if size > limit:
-                            raise ValueError("Vulnerability archive exceeds download limit")
-                        out.write(block)
-                        digest.update(block)
-                        md5.update(block)
-                result = (
-                    digest.hexdigest(),
-                    base64.b64encode(md5.digest()).decode(),
-                    dict(response.headers),
-                )
-                complete = True
-                return result
-        except (
-            requests.Timeout,
-            requests.ConnectionError,
-            requests.exceptions.ChunkedEncodingError,
-            requests.HTTPError,
-        ) as exc:
-            if isinstance(exc, requests.HTTPError) and (
-                exc.response is None
-                or exc.response.status_code not in {408, 429, 500, 502, 503, 504}
-            ):
-                raise
-            if attempt == 2:
-                raise
-            print(f"Database download interrupted; retrying ({attempt + 2}/3)", flush=True)
-            time.sleep(2**attempt)
-        finally:
-            if created and not complete:
-                path.unlink(missing_ok=True)
+def download(url, path, *, headers=None, limit=1024**3, expected_sha256=None, expected_size=None):
+    """Retry transport failures; resume only a size- and SHA256-pinned archive."""
+    pinned = expected_sha256 is not None or expected_size is not None
+    if pinned and (
+        not isinstance(expected_sha256, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256)
+        or not isinstance(expected_size, int)
+        or not 0 < expected_size <= limit
+    ):
+        raise ValueError("Invalid pinned download metadata")
+    owned = complete = False
+    try:
+        for attempt in range(3):
+            offset = path.stat().st_size if owned and pinned else 0
+            request_headers = {**(headers or {}), "Accept-Encoding": "identity"}
+            if offset:
+                request_headers["Range"] = f"bytes={offset}-"
+            try:
+                with requests.get(
+                    url, headers=request_headers, stream=True, timeout=(20, 120)
+                ) as response:
+                    response.raise_for_status()
+                    if response.status_code == 206:
+                        span = re.fullmatch(
+                            r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", "")
+                        )
+                        if (
+                            not offset
+                            or not span
+                            or tuple(map(int, span.groups()))
+                            != (offset, expected_size - 1, expected_size)
+                        ):
+                            raise ValueError("Invalid download range response")
+                        if response.headers.get("Content-Encoding", "identity") != "identity":
+                            raise ValueError("Encoded download range response")
+                    elif response.status_code == 200:
+                        offset = 0  # Server ignored Range: safely restart our own file.
+                    else:
+                        raise ValueError("Unexpected download response")
+                    digest = hashlib.sha256()
+                    md5 = hashlib.md5(usedforsecurity=False)
+                    size = offset
+                    if offset:
+                        with path.open("rb") as previous:
+                            while block := previous.read(1024 * 1024):
+                                digest.update(block)
+                                md5.update(block)
+                    with path.open("ab" if offset else "wb" if owned else "xb") as out:
+                        owned = True
+                        for block in response.iter_content(1024 * 1024):
+                            size += len(block)
+                            if size > (expected_size if pinned else limit):
+                                raise ValueError("Vulnerability archive exceeds download limit")
+                            out.write(block)
+                            digest.update(block)
+                            md5.update(block)
+                    if pinned and size != expected_size:
+                        raise requests.ConnectionError("Incomplete pinned download")
+                    if pinned and digest.hexdigest() != expected_sha256:
+                        raise ValueError("Pinned download checksum mismatch")
+                    result = (
+                        digest.hexdigest(),
+                        base64.b64encode(md5.digest()).decode(),
+                        dict(response.headers),
+                    )
+                    complete = True
+                    return result
+            except (
+                requests.Timeout,
+                requests.ConnectionError,
+                requests.exceptions.ChunkedEncodingError,
+                requests.HTTPError,
+            ) as exc:
+                if isinstance(exc, requests.HTTPError) and (
+                    exc.response is None
+                    or exc.response.status_code not in {408, 429, 500, 502, 503, 504}
+                ):
+                    raise
+                if attempt == 2:
+                    raise
+                if owned and not pinned:
+                    path.unlink()
+                    owned = False
+                print(f"Database download interrupted; retrying ({attempt + 2}/3)", flush=True)
+                time.sleep(2**attempt)
+    finally:
+        if owned and not complete:
+            path.unlink(missing_ok=True)
 
 
 def publish(temporary, target):
@@ -232,6 +276,8 @@ def prepare_trivy(profile, directory):
             "https://ghcr.io/v2/" + TRIVY_REPO + "/blobs/" + layer["digest"],
             archive,
             headers=headers,
+            expected_sha256=layer["digest"].removeprefix("sha256:"),
+            expected_size=layer["size"],
         )
         if "sha256:" + digest != layer["digest"] or archive.stat().st_size != layer["size"]:
             raise ValueError("Trivy database layer checksum mismatch")
