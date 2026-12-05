@@ -6,6 +6,7 @@ import json
 import shutil
 import tarfile
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -17,21 +18,50 @@ TRIVY_REPO = "aquasecurity/trivy-db"
 
 
 def download(url, path, *, headers=None, limit=1024**3):
-    """Stream bounded data to a private temporary file and return verified metadata."""
-    with requests.get(url, headers=headers, stream=True, timeout=(20, 120)) as response:
-        response.raise_for_status()
-        digest = hashlib.sha256()
-        md5 = hashlib.md5(usedforsecurity=False)
-        size = 0
-        with path.open("xb") as out:
-            for block in response.iter_content(1024 * 1024):
-                size += len(block)
-                if size > limit:
-                    raise ValueError("Vulnerability archive exceeds download limit")
-                out.write(block)
-                digest.update(block)
-                md5.update(block)
-        return digest.hexdigest(), base64.b64encode(md5.digest()).decode(), dict(response.headers)
+    """Retry transient transport failures; never reuse an incomplete archive."""
+    for attempt in range(3):
+        created = False
+        complete = False
+        try:
+            with requests.get(url, headers=headers, stream=True, timeout=(20, 120)) as response:
+                response.raise_for_status()
+                digest = hashlib.sha256()
+                md5 = hashlib.md5(usedforsecurity=False)
+                size = 0
+                with path.open("xb") as out:
+                    created = True
+                    for block in response.iter_content(1024 * 1024):
+                        size += len(block)
+                        if size > limit:
+                            raise ValueError("Vulnerability archive exceeds download limit")
+                        out.write(block)
+                        digest.update(block)
+                        md5.update(block)
+                result = (
+                    digest.hexdigest(),
+                    base64.b64encode(md5.digest()).decode(),
+                    dict(response.headers),
+                )
+                complete = True
+                return result
+        except (
+            requests.Timeout,
+            requests.ConnectionError,
+            requests.exceptions.ChunkedEncodingError,
+            requests.HTTPError,
+        ) as exc:
+            if isinstance(exc, requests.HTTPError) and (
+                exc.response is None
+                or exc.response.status_code not in {408, 429, 500, 502, 503, 504}
+            ):
+                raise
+            if attempt == 2:
+                raise
+            print(f"Database download interrupted; retrying ({attempt + 2}/3)", flush=True)
+            time.sleep(2**attempt)
+        finally:
+            if created and not complete:
+                path.unlink(missing_ok=True)
 
 
 def publish(temporary, target):

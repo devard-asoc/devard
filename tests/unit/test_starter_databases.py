@@ -133,3 +133,135 @@ def test_osv_cache_keeps_verification_time_and_expires(tmp_path, monkeypatch, ag
         with pytest.raises(RuntimeError, match="refresh_required"):
             db.prepare_osv(profile, tmp_path)
         assert not profile
+
+
+class DownloadResponse:
+    headers = {"ETag": '"fixture"'}
+
+    def __init__(self, blocks=(), status=200):
+        self.blocks = blocks
+        self.status_code = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise db.requests.HTTPError(response=self)
+
+    def iter_content(self, chunk_size):
+        for block in self.blocks:
+            if isinstance(block, Exception):
+                raise block
+            yield block
+
+
+def test_database_download_restarts_after_truncated_stream(tmp_path, monkeypatch):
+    replies = iter(
+        [
+            DownloadResponse([b"incomplete", db.requests.exceptions.ChunkedEncodingError()]),
+            DownloadResponse([b"complete"]),
+        ]
+    )
+    monkeypatch.setattr(db.requests, "get", lambda *a, **kw: next(replies))
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    target = tmp_path / "archive"
+    sha, _, metadata = db.download("https://example.test/archive", target)
+    assert target.read_bytes() == b"complete"
+    assert sha == hashlib.sha256(b"complete").hexdigest()
+    assert metadata == DownloadResponse.headers
+
+
+@pytest.mark.parametrize("status,attempts", [(503, 3), (429, 3), (403, 1), (404, 1)])
+def test_database_download_http_retries_are_bounded(tmp_path, monkeypatch, status, attempts):
+    calls = []
+
+    def get(*args, **kwargs):
+        calls.append(1)
+        return DownloadResponse(status=status)
+
+    monkeypatch.setattr(db.requests, "get", get)
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    target = tmp_path / "archive"
+    with pytest.raises(db.requests.HTTPError):
+        db.download("https://example.test/archive", target)
+    assert len(calls) == attempts
+    assert not target.exists()
+
+
+def test_database_download_exhaustion_removes_partial_file(tmp_path, monkeypatch):
+    calls = []
+
+    def get(*args, **kwargs):
+        calls.append(1)
+        return DownloadResponse([b"partial", db.requests.ConnectionError()])
+
+    monkeypatch.setattr(db.requests, "get", get)
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    target = tmp_path / "archive"
+    with pytest.raises(db.requests.ConnectionError):
+        db.download("https://example.test/archive", target)
+    assert len(calls) == 3
+    assert not target.exists()
+
+
+def test_database_download_limit_is_not_retried(tmp_path, monkeypatch):
+    calls = []
+
+    def get(*args, **kwargs):
+        calls.append(1)
+        return DownloadResponse([b"too large"])
+
+    monkeypatch.setattr(db.requests, "get", get)
+    target = tmp_path / "archive"
+    with pytest.raises(ValueError, match="limit"):
+        db.download("https://example.test/archive", target, limit=2)
+    assert len(calls) == 1
+    assert not target.exists()
+
+
+def test_database_download_never_removes_existing_file(tmp_path, monkeypatch):
+    target = tmp_path / "archive"
+    target.write_bytes(b"existing")
+    monkeypatch.setattr(db.requests, "get", lambda *a, **kw: DownloadResponse([b"new"]))
+    with pytest.raises(FileExistsError):
+        db.download("https://example.test/archive", target)
+    assert target.read_bytes() == b"existing"
+
+
+def test_database_download_recovers_from_real_http_disconnect(tmp_path, monkeypatch):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    calls = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            calls.append(1)
+            payload = b"complete archive"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload[:3] if len(calls) == 1 else payload)
+            self.close_connection = True
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr(db.time, "sleep", lambda _: None)
+    try:
+        target = tmp_path / "archive"
+        digest, _, _ = db.download(f"http://127.0.0.1:{server.server_port}/archive", target)
+        assert target.read_bytes() == b"complete archive"
+        assert digest == hashlib.sha256(b"complete archive").hexdigest()
+        assert len(calls) == 2
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
