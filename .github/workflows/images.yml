@@ -10,7 +10,10 @@ permissions:
   contents: read
   packages: write
 jobs:
+  acceptance:
+    uses: ./.github/workflows/docker-acceptance.yml
   publish:
+    needs: acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -23,6 +26,8 @@ jobs:
             file: infra/production/Dockerfile.web
           - name: deployer
             file: deploy/docker/Dockerfile
+          - name: executor
+            file: deploy/containers/Dockerfile
     steps:
       - uses: actions/checkout@v4
         with:

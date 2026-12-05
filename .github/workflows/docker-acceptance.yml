@@ -1,0 +1,55 @@
+name: Native full Docker acceptance
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  native:
+    # Dedicated ephemeral hosts only. Never run untrusted PRs on these privileged runners.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            machine: x86_64
+          - arch: arm64
+            machine: aarch64
+    runs-on: [self-hosted, linux, devard-acceptance, '${{ matrix.arch }}']
+    environment: docker-acceptance
+    timeout-minutes: 150
+    env:
+      DEVARD_STATE: /var/lib/devard-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify host architecture
+        run: |
+          test "$(uname -m)" = '${{ matrix.machine }}'
+          docker info --format 'Daemon: {{.OSType}}/{{.Architecture}}, CPUs: {{.NCPU}}, RAM: {{.MemTotal}}'
+      - name: Install complete stack without a public domain
+        run: ./devard docker up --local
+      - name: Check runner registration and health
+        run: ./devard docker check
+      - name: Real static scans, HTTPS login and Gate decisions
+        run: |
+          docker run --rm --network devard_outbound --user 0 \
+            -v "$PWD:/opt/acceptance:ro" \
+            -v "$DEVARD_STATE/initial-access.txt:/acceptance/initial-access.txt:ro" \
+            -v "$DEVARD_STATE/starter/installation.json:/acceptance/installation.json:ro" \
+            -v "$DEVARD_STATE/executor/api-ca-bundle.pem:/acceptance/ca.pem:ro" \
+            --entrypoint python devard-control:candidate \
+            /opt/acceptance/infra/production/acceptance_static.py --state /acceptance --ca /acceptance/ca.pem
+      - name: Real SonarScanner and exact revision
+        run: docker exec devard-sonar-runner-1 python -m infra.production.acceptance_engines sonar
+      - name: Isolated DAST engine smoke (bounded Nikto may report partial)
+        run: docker exec devard-dast-runner-1 python -m infra.production.acceptance_engines dast
+      - name: Stop and resume with retained state
+        run: |
+          ./devard docker stop
+          ./devard docker up --local
+          ./devard docker check
+      - name: Stop disposable test installation
+        if: always()
+        run: ./devard docker stop

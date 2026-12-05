@@ -162,3 +162,40 @@ on an ARM Mac does not validate native AMD64 throughput or production capacity.
 See [the full Docker guide](containers.md) for requirements and
 [recorded acceptance evidence](../../infra/production/VERIFICATION.md) for completed
 checks and remaining release gates.
+
+## Local HTTPS / portable-volume acceptance (2026-12-05)
+
+The local bootstrap and portable storage changes were tested on a disposable
+Debian 13.7 ARM64 host: Linux 6.12.115+deb13.1-cloud-arm64, Docker
+26.1.5+dfsg1, cgroup v2, 6 CPUs, about 20 GiB RAM. The host ran under native Apple
+VZ virtualization; SonarScanner used the previously configured AMD64 binfmt
+interpreter. Devard itself started no guest VM.
+
+Command: `DEVARD_PORTABLE=1 DEVARD_STATE_VOLUME=devard-turnkey-acceptance ./devard docker up`.
+No domain/config file, credentials, projects or previous application database were
+imported. Immutable image layers and public scanner/toolchain/database caches
+were reused. This is fresh application state, not a zero-cache internet test.
+
+- Local HTTPS bootstrap completed at `https://devard.localhost`; web bindings were
+  loopback-only and workers trusted the generated CA without disabling TLS checks.
+- Password login/logout through the API passed.
+- Semgrep, Gitleaks, Syft, Grype, Trivy, OSV, Checkov and CodeQL each completed both
+  source scans with complete coverage. Vulnerable lodash fixture: Gate FAIL;
+  clean fixture: Gate PASS. This validates the fixtures, not every language.
+- SonarScanner completed and the backend analysis matched the submitted revision.
+- ZAP and Nuclei completed isolated baseline smoke scans, four findings each.
+- Nikto executed with a 60-second budget, returned two findings and explicitly
+  reported `partial` / `active_partial`; full active coverage was not achieved.
+- Stop/up/check passed with the final portable source snapshot. Bootstrap credential,
+  CA, runtime configuration and project-file hashes were unchanged. Both completed
+  runs remained available through the API, original login worked and Gate
+  re-evaluation still returned FAIL/PASS. Worker heartbeat checks and named-volume
+  retention references passed.
+
+Relevant local checks: 118 tests passed; Ruff and shell syntax checks passed;
+Helm generated-resource consistency passed; TypeScript and Vite production build
+passed (existing >500 kB chunk warning). CI workflow YAML parsed. Native AMD64
+and Docker Desktop/WSL2 acceptance have not been run; the new self-hosted native
+CI workflow must be provisioned and executed before those results can be claimed.
+GitLab, SSO, public ACME and browser trust-store installation were not repeated in
+this local-bootstrap test. Previous emulated AMD64 failures remain in this record.
