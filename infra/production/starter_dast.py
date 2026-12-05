@@ -15,9 +15,9 @@ from infra.production.starter_databases import download
 from services.containers import process as subprocess
 
 IMAGES = {
-    "nuclei": "docker.io/projectdiscovery/nuclei@sha256:f1c96471d38ee2d55e308dd4a20aac0cc983d4cf2e1caa3e12282bf444573c51",
-    "zap": "docker.io/zaproxy/zap-stable@sha256:0b8847b2c722b16f0964431aabcbb499560a1f17e8698d52326d82db29efac1d",
-    "nikto": "ghcr.io/sullo/nikto@sha256:180963f87e3cea646fb5a3d891338acaa225d52476537622626d9748c0670e3b",
+    "nuclei": "docker.io/projectdiscovery/nuclei@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb",
+    "zap": "docker.io/zaproxy/zap-stable@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af",
+    "nikto": "ghcr.io/sullo/nikto@sha256:f65dd97be358e8260d97a00e784c05c5f37d2ed69b9a9611b14d3889c2b54efa",
 }
 TEMPLATES = "1ad258956016afba455d4284539812eb24be690a"
 TEMPLATE_CACHE_SHA = "a880710197187d6541ffee5ec64265c33e1616e0fd377b87b76bdaf5ac1a20d0"
