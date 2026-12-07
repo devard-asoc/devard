@@ -1,1 +1,189 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1670 1010" role="img" aria-labelledby="diagram-title diagram-desc"><title id="diagram-title">Devard — System Architecture</title><desc id="diagram-desc">Current logical architecture. Clients connect through HTTPS to the control plane. Project-scoped workers execute static and dynamic scans. Persistent stores retain evidence, and Security Gate evaluates delivery policy.</desc><style>svg{font-family:system-ui,-apple-system,Segoe UI,sans-serif} .bg{fill:var(--canvas,#f8fafc)} .zone{fill:var(--zone,#eef3f8);stroke:var(--border,#c6d2df);stroke-dasharray:6 5}.card{fill:var(--card,#fff);stroke:var(--border,#b7c6d7);stroke-width:1.3}.title{font-size:27px;font-weight:750;fill:var(--ink,#15243b)}.sub{font-size:14px;fill:var(--muted,#52647c)}.zt{font-size:12px;font-weight:750;letter-spacing:1.7px;fill:var(--muted,#52647c)}.nt{font-size:17px;font-weight:700;fill:var(--ink,#15243b)}.nb{font-size:13px;fill:var(--muted,#52647c)}.edge{fill:none;stroke:var(--line,#58748d);stroke-width:1.6;marker-end:url(#arrow)}.edge.dash{stroke-dasharray:5 4}.label{font-size:12px;fill:var(--muted,#52647c)}.accent{fill:#238d96}.node{cursor:pointer}.node:hover .card,.node:focus .card,.node.selected .card{stroke:#238d96;stroke-width:3}.node.dim{opacity:.25}</style><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10" fill="#58748d"/></marker></defs><rect width="1670" height="1010" class="bg"/><text x="30" y="44" class="title">DEVARD / System Architecture</text><text x="30" y="72" class="sub">AS-IS logical view · 04 December 2026 · Full Docker method uses sibling containers, without a nested VM</text><rect x="20" y="105" width="250" height="490" rx="14" class="zone"/><text x="38" y="128" class="zt">01 / CLIENTS</text><rect x="275" y="105" width="230" height="490" rx="14" class="zone"/><text x="293" y="128" class="zt">02 / INGRESS</text><rect x="515" y="105" width="330" height="510" rx="14" class="zone"/><text x="533" y="128" class="zt">03 / CONTROL PLANE</text><rect x="870" y="105" width="380" height="655" rx="14" class="zone"/><text x="888" y="128" class="zt">04 / EXECUTION</text><rect x="1270" y="105" width="380" height="655" rx="14" class="zone"/><text x="1288" y="128" class="zt">05 / INTEGRATIONS</text><rect x="515" y="775" width="1135" height="160" rx="14" class="zone"/><text x="533" y="798" class="zt">06 / STATE &amp; DECISIONS</text><path d="M250 190 H270 V245 H290" class="edge "/><path d="M250 340 H270 V300 H290" class="edge "/><path d="M490 260 H510 V200 H535" class="edge "/><path d="M680 260 V320" class="edge "/><path d="M825 240 H837 V530 H825" class="edge "/><path d="M825 200 H890" class="edge "/><path d="M1060 260 V320" class="edge "/><path d="M890 240 H880 V535 H890" class="edge "/><path d="M1230 535 H1260 V405 H1290" class="edge "/><path d="M1460 460 V530" class="edge "/><path d="M1230 190 H1290" class="edge "/><path d="M825 530 H850 V860 H890" class="edge dash"/><path d="M640 580 V810" class="edge dash"/><path d="M1230 865 H1290" class="edge "/><path d="M1060 650 V590" class="edge dash"/><path d="M145 440 V415 H285 V350 H490 V280 H555 V260" class="edge dash"/><g class="node" data-node="users" id="node-users" role="button" tabindex="0" aria-label="People &amp; projects"><title>Users work in a project context. Local password login is the default. OIDC SSO is optional. Project permissions are additive and enforced by the API, not by hidden buttons.</title><rect x="40" y="140" width="210" height="100" rx="10" class="card"/><rect x="40" y="152" width="4" height="76" rx="2" class="accent"/><text x="56" y="168" class="nt">People &amp; projects</text><text x="56" y="192" class="nb">Browser UI · React / TypeScript</text><text x="56" y="211" class="nb">Org → group → project</text></g><g class="node" data-node="ci" id="node-ci" role="button" tabindex="0" aria-label="GitLab CI/CD"><title>GitLab Runner executes pipeline jobs. It is separate from a Devard scanner worker. The CI client requests a check and polls the Security Gate. GitLab-side enforcement must be configured independently.</title><rect x="40" y="290" width="210" height="100" rx="10" class="card"/><rect x="40" y="302" width="4" height="76" rx="2" class="accent"/><text x="56" y="318" class="nt">GitLab CI/CD</text><text x="56" y="342" class="nb">Existing GitLab + CI runner</text><text x="56" y="361" class="nb">Exact SHA / pipeline context</text></g><g class="node" data-node="idp" id="node-idp" role="button" tabindex="0" aria-label="Identity provider"><title>Devard validates state, nonce, issuer and ID-token claims. Identities bind to issuer + subject, never automatically to a matching email. SSO does not grant project permissions.</title><rect x="40" y="440" width="210" height="100" rx="10" class="card"/><rect x="40" y="452" width="4" height="76" rx="2" class="accent"/><text x="56" y="468" class="nt">Identity provider</text><text x="56" y="492" class="nb">Optional external OIDC</text><text x="56" y="511" class="nb">Authorization code + PKCE</text></g><g class="node" data-node="edge" id="node-edge" role="button" tabindex="0" aria-label="HTTPS ingress"><title>Public ingress serves the static web application and proxies API requests. PostgreSQL, Temporal and object storage are not published as public services.</title><rect x="290" y="220" width="200" height="110" rx="10" class="card"/><rect x="290" y="232" width="4" height="86" rx="2" class="accent"/><text x="306" y="248" class="nt">HTTPS ingress</text><text x="306" y="272" class="nb">Caddy · UI + /api</text><text x="306" y="291" class="nb">TLS · same-origin sessions</text></g><g class="node" data-node="api" id="node-api" role="button" tabindex="0" aria-label="Devard API"><title>The control plane validates permissions and revisions, captures exact source or target identity, ingests bounded reports, normalizes findings and evaluates policy. It has no Docker socket.</title><rect x="535" y="140" width="290" height="120" rx="10" class="card"/><rect x="535" y="152" width="4" height="96" rx="2" class="accent"/><text x="551" y="168" class="nt">Devard API</text><text x="551" y="192" class="nb">Django / DRF · ASGI</text><text x="551" y="211" class="nb">RBAC · audit · approval</text><text x="551" y="230" class="nb">Findings · Gate · integrations</text></g><g class="node" data-node="orchestrator" id="node-orchestrator" role="button" tabindex="0" aria-label="Orchestration"><title>Temporal executes deterministic scan workflows. Activities advance database-backed run state; scanner workers authenticate, lease jobs, heartbeat and submit results through the API.</title><rect x="535" y="320" width="290" height="100" rx="10" class="card"/><rect x="535" y="332" width="4" height="76" rx="2" class="accent"/><text x="551" y="348" class="nt">Orchestration</text><text x="551" y="372" class="nb">Temporal workflow + activities</text><text x="551" y="391" class="nb">Run IDs / states, not source code</text></g><g class="node" data-node="fetcher" id="node-fetcher" role="button" tabindex="0" aria-label="Source fetcher"><title>A dedicated fetcher retrieves approved source revisions. Import preserves exact SHA and repository context. Source credentials stay separate from scanner jobs.</title><rect x="535" y="480" width="290" height="100" rx="10" class="card"/><rect x="535" y="492" width="4" height="76" rx="2" class="accent"/><text x="551" y="508" class="nt">Source fetcher</text><text x="551" y="532" class="nb">Approved GitLab credential</text><text x="551" y="551" class="nb">Archive → immutable snapshot</text></g><g class="node" data-node="workers" id="node-workers" role="button" tabindex="0" aria-label="Project-scoped workers"><title>Workers are processes in separate containers or isolated hosts. Registration does not authorize scanning. Admission and project scope determine eligible jobs; target approval is a separate decision.</title><rect x="890" y="140" width="340" height="120" rx="10" class="card"/><rect x="890" y="152" width="4" height="96" rx="2" class="accent"/><text x="906" y="168" class="nt">Project-scoped workers</text><text x="906" y="192" class="nb">Static · DAST · Sonar</text><text x="906" y="211" class="nb">Enroll → connect → admit</text><text x="906" y="230" class="nb">Lease · heartbeat · finalize</text></g><g class="node" data-node="static" id="node-static" role="button" tabindex="0" aria-label="Static scanner containers"><title>Pinned profiles define scanner images, rules and input coverage. Static scanners run as temporary sibling containers with deadlines and resource limits. Supported build/language combinations still require appropriate toolchains.</title><rect x="890" y="320" width="340" height="110" rx="10" class="card"/><rect x="890" y="332" width="4" height="86" rx="2" class="accent"/><text x="906" y="348" class="nt">Static scanner containers</text><text x="906" y="372" class="nb">Semgrep · CodeQL · Gitleaks</text><text x="906" y="391" class="nb">Syft · Grype · Trivy · OSV · Checkov</text><text x="906" y="410" class="nb">Read-only source / no network</text></g><g class="node" data-node="dast" id="node-dast" role="button" tabindex="0" aria-label="DAST scanner containers"><title>DAST operates only against an approved target revision. The gateway enforces destination and request boundaries. Application authentication is distinct from Devard SSO. Partial coverage is not a clean scan.</title><rect x="890" y="480" width="340" height="110" rx="10" class="card"/><rect x="890" y="492" width="4" height="86" rx="2" class="accent"/><text x="906" y="508" class="nt">DAST scanner containers</text><text x="906" y="532" class="nb">ZAP · Nuclei · Nikto</text><text x="906" y="551" class="nb">Baseline · Active · API workflow</text></g><g class="node" data-node="watchdog" id="node-watchdog" role="button" tabindex="0" aria-label="Executor watchdog"><title>An independent watchdog removes overdue scanner containers for its installation scope. Worker management has Docker socket access; application/scanner containers do not. Use dedicated executor hosts for stronger isolation.</title><rect x="890" y="650" width="340" height="90" rx="10" class="card"/><rect x="890" y="662" width="4" height="66" rx="2" class="accent"/><text x="906" y="678" class="nt">Executor watchdog</text><text x="906" y="702" class="nb">Scoped deadline cleanup</text><text x="906" y="721" class="nb">Docker socket = host authority</text></g><g class="node" data-node="sonar" id="node-sonar" role="button" tabindex="0" aria-label="SonarQube subsystem"><title>SonarScanner submits source analysis to a persistent SonarQube backend. Devard retrieves results through the integration and checks analysis/revision identity. This is separate from the eight-engine static worker.</title><rect x="1290" y="140" width="340" height="110" rx="10" class="card"/><rect x="1290" y="152" width="4" height="86" rx="2" class="accent"/><text x="1306" y="168" class="nt">SonarQube subsystem</text><text x="1306" y="192" class="nb">SonarScanner → SonarQube</text><text x="1306" y="211" class="nb">Own PostgreSQL + result gateway</text></g><g class="node" data-node="gateway" id="node-gateway" role="button" tabindex="0" aria-label="Controlled target gateway"><title>For an existing environment the gateway forwards only authorized traffic. An isolated Docker environment runs the application on a dedicated network. Secrets are referenced by approved authentication profiles.</title><rect x="1290" y="350" width="340" height="110" rx="10" class="card"/><rect x="1290" y="362" width="4" height="86" rx="2" class="accent"/><text x="1306" y="378" class="nt">Controlled target gateway</text><text x="1306" y="402" class="nb">DNS / address / redirect checks</text><text x="1306" y="421" class="nb">Ports · paths · methods · RPS</text></g><g class="node" data-node="target" id="node-target" role="button" tabindex="0" aria-label="Approved application / API"><title>The requester proposes URL, scanners, authentication and scenario. The Security Approver defines network/API boundaries and approves or rejects. Scope-changing edits require a new decision; successful connectivity is required before scanning.</title><rect x="1290" y="530" width="340" height="110" rx="10" class="card"/><rect x="1290" y="542" width="4" height="86" rx="2" class="accent"/><text x="1306" y="558" class="nt">Approved application / API</text><text x="1306" y="582" class="nb">Existing QA / staging</text><text x="1306" y="601" class="nb">or isolated local Docker target</text></g><g class="node" data-node="db" id="node-db" role="button" tabindex="0" aria-label="PostgreSQL"><title>Persistent application metadata and workflow storage. Approval versions, immutable snapshot identifiers and evidence bind security decisions to the actual scan context.</title><rect x="535" y="810" width="290" height="100" rx="10" class="card"/><rect x="535" y="822" width="4" height="76" rx="2" class="accent"/><text x="551" y="838" class="nt">PostgreSQL</text><text x="551" y="862" class="nb">Projects · identities · jobs</text><text x="551" y="881" class="nb">Findings · policy · audit</text></g><g class="node" data-node="objects" id="node-objects" role="button" tabindex="0" aria-label="Object storage"><title>Immutable source archives and raw scanner artifacts live outside the relational database. Artifact access requires separate permissions and evidence hashes are checked.</title><rect x="890" y="810" width="340" height="100" rx="10" class="card"/><rect x="890" y="822" width="4" height="76" rx="2" class="accent"/><text x="906" y="838" class="nt">Object storage</text><text x="906" y="862" class="nb">SeaweedFS S3 + TLS gateway</text><text x="906" y="881" class="nb">Snapshots · reports · artifacts</text></g><g class="node" data-node="gate" id="node-gate" role="button" tabindex="0" aria-label="Findings → Security Gate"><title>Execution status, coverage and policy verdict are distinct. A completed scanner can find vulnerabilities; a failed or partial scanner cannot be silently treated as zero findings. Hold and bounded waivers influence delivery decisions.</title><rect x="1290" y="810" width="340" height="100" rx="10" class="card"/><rect x="1290" y="822" width="4" height="76" rx="2" class="accent"/><text x="1306" y="838" class="nt">Findings → Security Gate</text><text x="1306" y="862" class="nb">Coverage · severity · freshness</text><text x="1306" y="881" class="nb">Waivers · Hold · exact context</text></g><text x="30" y="665" class="zt">READING THE DIAGRAM</text><text x="30" y="695" class="nb">Solid arrows: primary hand-offs</text><text x="30" y="719" class="nb">Dashed arrows: supporting flows</text><text x="30" y="755" class="nb">Logical topology, not a port map.</text><text x="30" y="779" class="nb">Workers lease jobs through HTTPS;</text><text x="30" y="803" class="nb">scanners do not read the database.</text><text x="30" y="853" class="nb">Implemented ≠ fully accepted.</text><text x="30" y="877" class="nb">See verification evidence for limits.</text><text x="30" y="974" class="sub">Trust boundary: Docker socket access gives executor management host-level authority. API, UI and scanner jobs do not receive the socket.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1670 1010" role="img" aria-labelledby="diagram-title diagram-desc">
+<title id="diagram-title">Devard — System Architecture</title>
+<desc id="diagram-desc">Current logical architecture. Clients connect through HTTPS to the control plane. Project-scoped workers execute static and dynamic scans. Persistent stores retain evidence, and Security Gate evaluates delivery policy.</desc>
+<style>svg{font-family:system-ui,-apple-system,Segoe UI,sans-serif} .bg{fill:var(--canvas,#f8fafc)} .zone{fill:var(--zone,#eef3f8);stroke:var(--border,#c6d2df);stroke-dasharray:6 5}.card{fill:var(--card,#fff);stroke:var(--border,#b7c6d7);stroke-width:1.3}.title{font-size:27px;font-weight:750;fill:var(--ink,#15243b)}.sub{font-size:14px;fill:var(--muted,#52647c)}.zt{font-size:12px;font-weight:750;letter-spacing:1.7px;fill:var(--muted,#52647c)}.nt{font-size:17px;font-weight:700;fill:var(--ink,#15243b)}.nb{font-size:13px;fill:var(--muted,#52647c)}.edge{fill:none;stroke:var(--line,#58748d);stroke-width:1.6;marker-end:url(#arrow)}.edge.dash{stroke-dasharray:5 4}.label{font-size:12px;fill:var(--muted,#52647c)}.accent{fill:#238d96}.node{cursor:pointer}.node:hover .card,.node:focus .card,.node.selected .card{stroke:#238d96;stroke-width:3}.node.dim{opacity:.25}</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0 0 L10 5 L0 10" fill="#58748d"/>
+</marker>
+</defs>
+<rect width="1670" height="1010" class="bg"/>
+<text x="30" y="44" class="title">DEVARD / System Architecture</text>
+<text x="30" y="72" class="sub">AS-IS logical view · 06 December 2026 · Full Docker method uses sibling containers, without a nested VM</text>
+<rect x="20" y="105" width="250" height="490" rx="14" class="zone"/>
+<text x="38" y="128" class="zt">01 / CLIENTS</text>
+<rect x="275" y="105" width="230" height="490" rx="14" class="zone"/>
+<text x="293" y="128" class="zt">02 / INGRESS</text>
+<rect x="515" y="105" width="330" height="510" rx="14" class="zone"/>
+<text x="533" y="128" class="zt">03 / CONTROL PLANE</text>
+<rect x="870" y="105" width="380" height="655" rx="14" class="zone"/>
+<text x="888" y="128" class="zt">04 / EXECUTION</text>
+<rect x="1270" y="105" width="380" height="655" rx="14" class="zone"/>
+<text x="1288" y="128" class="zt">05 / INTEGRATIONS</text>
+<rect x="515" y="775" width="1135" height="160" rx="14" class="zone"/>
+<text x="533" y="798" class="zt">06 / STATE &amp; DECISIONS</text>
+<path d="M250 190 H270 V245 H290" class="edge "/>
+<path d="M250 340 H270 V300 H290" class="edge "/>
+<path d="M490 260 H510 V200 H535" class="edge "/>
+<path d="M680 260 V320" class="edge "/>
+<path d="M825 240 H837 V530 H825" class="edge "/>
+<path d="M825 200 H890" class="edge "/>
+<path d="M1060 260 V320" class="edge "/>
+<path d="M890 240 H880 V535 H890" class="edge "/>
+<path d="M1230 535 H1260 V405 H1290" class="edge "/>
+<path d="M1460 460 V530" class="edge "/>
+<path d="M1230 190 H1290" class="edge "/>
+<path d="M825 530 H850 V860 H890" class="edge dash"/>
+<path d="M640 580 V810" class="edge dash"/>
+<path d="M1230 865 H1290" class="edge "/>
+<path d="M1060 650 V590" class="edge dash"/>
+<path d="M145 440 V415 H285 V350 H490 V280 H555 V260" class="edge dash"/>
+<g class="node" data-node="users" id="node-users" role="button" tabindex="0" aria-label="People &amp; projects">
+<title>Users work in a project context. Local password login is the default. OIDC SSO is optional. Project permissions are additive and enforced by the API, not by hidden buttons.</title>
+<rect x="40" y="140" width="210" height="100" rx="10" class="card"/>
+<rect x="40" y="152" width="4" height="76" rx="2" class="accent"/>
+<text x="56" y="168" class="nt">People &amp; projects</text>
+<text x="56" y="192" class="nb">Browser UI · React / TypeScript</text>
+<text x="56" y="211" class="nb">Org → group → project</text>
+</g>
+<g class="node" data-node="ci" id="node-ci" role="button" tabindex="0" aria-label="GitLab CI/CD">
+<title>GitLab Runner executes pipeline jobs. It is separate from a Devard scanner worker. The CI client requests a check and polls the Security Gate. GitLab-side enforcement must be configured independently.</title>
+<rect x="40" y="290" width="210" height="100" rx="10" class="card"/>
+<rect x="40" y="302" width="4" height="76" rx="2" class="accent"/>
+<text x="56" y="318" class="nt">GitLab CI/CD</text>
+<text x="56" y="342" class="nb">Existing GitLab + CI runner</text>
+<text x="56" y="361" class="nb">Exact SHA / pipeline context</text>
+</g>
+<g class="node" data-node="idp" id="node-idp" role="button" tabindex="0" aria-label="Identity provider">
+<title>Devard validates state, nonce, issuer and ID-token claims. Identities bind to issuer + subject, never automatically to a matching email. SSO does not grant project permissions.</title>
+<rect x="40" y="440" width="210" height="100" rx="10" class="card"/>
+<rect x="40" y="452" width="4" height="76" rx="2" class="accent"/>
+<text x="56" y="468" class="nt">Identity provider</text>
+<text x="56" y="492" class="nb">Optional external OIDC</text>
+<text x="56" y="511" class="nb">Authorization code + PKCE</text>
+</g>
+<g class="node" data-node="edge" id="node-edge" role="button" tabindex="0" aria-label="HTTPS ingress">
+<title>Public ingress serves the static web application and proxies API requests. PostgreSQL, Temporal and object storage are not published as public services.</title>
+<rect x="290" y="220" width="200" height="110" rx="10" class="card"/>
+<rect x="290" y="232" width="4" height="86" rx="2" class="accent"/>
+<text x="306" y="248" class="nt">HTTPS ingress</text>
+<text x="306" y="272" class="nb">Caddy · UI + /api</text>
+<text x="306" y="291" class="nb">TLS · same-origin sessions</text>
+</g>
+<g class="node" data-node="api" id="node-api" role="button" tabindex="0" aria-label="Devard API">
+<title>The control plane validates permissions and revisions, captures exact source or target identity, ingests bounded reports, normalizes findings and evaluates policy. It has no Docker socket.</title>
+<rect x="535" y="140" width="290" height="120" rx="10" class="card"/>
+<rect x="535" y="152" width="4" height="96" rx="2" class="accent"/>
+<text x="551" y="168" class="nt">Devard API</text>
+<text x="551" y="192" class="nb">Django / DRF · ASGI</text>
+<text x="551" y="211" class="nb">RBAC · audit · approval</text>
+<text x="551" y="230" class="nb">Findings · Gate · integrations</text>
+</g>
+<g class="node" data-node="orchestrator" id="node-orchestrator" role="button" tabindex="0" aria-label="Orchestration">
+<title>Temporal executes deterministic scan workflows. Activities advance database-backed run state; scanner workers authenticate, lease jobs, heartbeat and submit results through the API.</title>
+<rect x="535" y="320" width="290" height="100" rx="10" class="card"/>
+<rect x="535" y="332" width="4" height="76" rx="2" class="accent"/>
+<text x="551" y="348" class="nt">Orchestration</text>
+<text x="551" y="372" class="nb">Temporal workflow + activities</text>
+<text x="551" y="391" class="nb">Run IDs / states, not source code</text>
+</g>
+<g class="node" data-node="fetcher" id="node-fetcher" role="button" tabindex="0" aria-label="Source fetcher">
+<title>A dedicated fetcher retrieves approved source revisions. Import preserves exact SHA and repository context. Source credentials stay separate from scanner jobs.</title>
+<rect x="535" y="480" width="290" height="100" rx="10" class="card"/>
+<rect x="535" y="492" width="4" height="76" rx="2" class="accent"/>
+<text x="551" y="508" class="nt">Source fetcher</text>
+<text x="551" y="532" class="nb">Approved GitLab credential</text>
+<text x="551" y="551" class="nb">Archive → immutable snapshot</text>
+</g>
+<g class="node" data-node="workers" id="node-workers" role="button" tabindex="0" aria-label="Project-scoped workers">
+<title>Workers are processes in separate containers or isolated hosts. Registration does not authorize scanning. Admission and project scope determine eligible jobs; target approval is a separate decision.</title>
+<rect x="890" y="140" width="340" height="120" rx="10" class="card"/>
+<rect x="890" y="152" width="4" height="96" rx="2" class="accent"/>
+<text x="906" y="168" class="nt">Project-scoped workers</text>
+<text x="906" y="192" class="nb">Static · DAST · Sonar</text>
+<text x="906" y="211" class="nb">Enroll → connect → admit</text>
+<text x="906" y="230" class="nb">Lease · heartbeat · finalize</text>
+</g>
+<g class="node" data-node="static" id="node-static" role="button" tabindex="0" aria-label="Static scanner containers">
+<title>Pinned profiles define scanner images, rules and input coverage. Static scanners run as temporary sibling containers with deadlines and resource limits. Supported build/language combinations still require appropriate toolchains.</title>
+<rect x="890" y="320" width="340" height="110" rx="10" class="card"/>
+<rect x="890" y="332" width="4" height="86" rx="2" class="accent"/>
+<text x="906" y="348" class="nt">Static scanner containers</text>
+<text x="906" y="372" class="nb">Semgrep · CodeQL · Gitleaks</text>
+<text x="906" y="391" class="nb">Syft · Grype · Trivy · OSV · Checkov</text>
+<text x="906" y="410" class="nb">Read-only source / no network</text>
+</g>
+<g class="node" data-node="dast" id="node-dast" role="button" tabindex="0" aria-label="DAST scanner containers">
+<title>DAST operates only against an approved target revision. The gateway enforces destination and request boundaries. Application authentication is distinct from Devard SSO. Partial coverage is not a clean scan.</title>
+<rect x="890" y="480" width="340" height="110" rx="10" class="card"/>
+<rect x="890" y="492" width="4" height="86" rx="2" class="accent"/>
+<text x="906" y="508" class="nt">DAST scanner containers</text>
+<text x="906" y="532" class="nb">ZAP · Nuclei · Nikto</text>
+<text x="906" y="551" class="nb">Baseline · Active · API workflow</text>
+</g>
+<g class="node" data-node="watchdog" id="node-watchdog" role="button" tabindex="0" aria-label="Executor watchdog">
+<title>An independent watchdog removes overdue scanner containers for its installation scope. Worker management has Docker socket access; application/scanner containers do not. Use dedicated executor hosts for stronger isolation.</title>
+<rect x="890" y="650" width="340" height="90" rx="10" class="card"/>
+<rect x="890" y="662" width="4" height="66" rx="2" class="accent"/>
+<text x="906" y="678" class="nt">Executor watchdog</text>
+<text x="906" y="702" class="nb">Scoped deadline cleanup</text>
+<text x="906" y="721" class="nb">Docker socket = host authority</text>
+</g>
+<g class="node" data-node="sonar" id="node-sonar" role="button" tabindex="0" aria-label="SonarQube subsystem">
+<title>SonarScanner submits source analysis to a persistent SonarQube backend. Devard retrieves results through the integration and checks analysis/revision identity. This is separate from the eight-engine static worker.</title>
+<rect x="1290" y="140" width="340" height="110" rx="10" class="card"/>
+<rect x="1290" y="152" width="4" height="86" rx="2" class="accent"/>
+<text x="1306" y="168" class="nt">SonarQube subsystem</text>
+<text x="1306" y="192" class="nb">SonarScanner → SonarQube</text>
+<text x="1306" y="211" class="nb">Own PostgreSQL + result gateway</text>
+</g>
+<g class="node" data-node="gateway" id="node-gateway" role="button" tabindex="0" aria-label="Controlled target gateway">
+<title>For an existing environment the gateway forwards only authorized traffic. An isolated Docker environment runs the application on a dedicated network. Secrets are referenced by approved authentication profiles.</title>
+<rect x="1290" y="350" width="340" height="110" rx="10" class="card"/>
+<rect x="1290" y="362" width="4" height="86" rx="2" class="accent"/>
+<text x="1306" y="378" class="nt">Controlled target gateway</text>
+<text x="1306" y="402" class="nb">DNS / address / redirect checks</text>
+<text x="1306" y="421" class="nb">Ports · paths · methods · RPS</text>
+</g>
+<g class="node" data-node="target" id="node-target" role="button" tabindex="0" aria-label="Approved application / API">
+<title>The requester proposes URL, scanners, authentication and scenario. The Security Approver defines network/API boundaries and approves or rejects. Scope-changing edits require a new decision; successful connectivity is required before scanning.</title>
+<rect x="1290" y="530" width="340" height="110" rx="10" class="card"/>
+<rect x="1290" y="542" width="4" height="86" rx="2" class="accent"/>
+<text x="1306" y="558" class="nt">Approved application / API</text>
+<text x="1306" y="582" class="nb">Existing QA / staging</text>
+<text x="1306" y="601" class="nb">or isolated local Docker target</text>
+</g>
+<g class="node" data-node="db" id="node-db" role="button" tabindex="0" aria-label="PostgreSQL">
+<title>Persistent application metadata and workflow storage. Approval versions, immutable snapshot identifiers and evidence bind security decisions to the actual scan context.</title>
+<rect x="535" y="810" width="290" height="100" rx="10" class="card"/>
+<rect x="535" y="822" width="4" height="76" rx="2" class="accent"/>
+<text x="551" y="838" class="nt">PostgreSQL</text>
+<text x="551" y="862" class="nb">Projects · identities · jobs</text>
+<text x="551" y="881" class="nb">Findings · policy · audit</text>
+</g>
+<g class="node" data-node="objects" id="node-objects" role="button" tabindex="0" aria-label="Object storage">
+<title>Immutable source archives and raw scanner artifacts live outside the relational database. Artifact access requires separate permissions and evidence hashes are checked.</title>
+<rect x="890" y="810" width="340" height="100" rx="10" class="card"/>
+<rect x="890" y="822" width="4" height="76" rx="2" class="accent"/>
+<text x="906" y="838" class="nt">Object storage</text>
+<text x="906" y="862" class="nb">SeaweedFS S3 + TLS gateway</text>
+<text x="906" y="881" class="nb">Snapshots · reports · artifacts</text>
+</g>
+<g class="node" data-node="gate" id="node-gate" role="button" tabindex="0" aria-label="Findings → Security Gate">
+<title>Execution status, coverage and policy verdict are distinct. A completed scanner can find vulnerabilities; a failed or partial scanner cannot be silently treated as zero findings. Hold and bounded waivers influence delivery decisions.</title>
+<rect x="1290" y="810" width="340" height="100" rx="10" class="card"/>
+<rect x="1290" y="822" width="4" height="76" rx="2" class="accent"/>
+<text x="1306" y="838" class="nt">Findings → Security Gate</text>
+<text x="1306" y="862" class="nb">Coverage · severity · freshness</text>
+<text x="1306" y="881" class="nb">Waivers · Hold · exact context</text>
+</g>
+<text x="30" y="665" class="zt">READING THE DIAGRAM</text>
+<text x="30" y="695" class="nb">Solid arrows: primary hand-offs</text>
+<text x="30" y="719" class="nb">Dashed arrows: supporting flows</text>
+<text x="30" y="755" class="nb">Logical topology, not a port map.</text>
+<text x="30" y="779" class="nb">Workers lease jobs through HTTPS;</text>
+<text x="30" y="803" class="nb">scanners do not read the database.</text>
+<text x="30" y="853" class="nb">Implemented ≠ fully accepted.</text>
+<text x="30" y="877" class="nb">See verification evidence for limits.</text>
+<text x="30" y="974" class="sub">Trust boundary: Docker socket access gives executor management host-level authority. API, UI and scanner jobs do not receive the socket.</text>
+</svg>

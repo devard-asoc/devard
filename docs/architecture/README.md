@@ -14,6 +14,21 @@ logical design, not a claim that every deployment or integration has passed acce
 - [Standalone SVG](devard-system-architecture.svg): embed in GitHub or presentations.
 - [Verification evidence and open gates](../../infra/production/VERIFICATION.md).
 
+## How to read the document
+
+Updated 06 December 2026. Start with the plain-language overview, select nodes in
+the logical diagram, then use the Docker host map and container inventory to match
+responsibilities to running services. The static and dynamic flows explain the
+request-to-result path; the glossary distinguishes run/job/attempt, findings/Gate
+and GitLab Runner/Devard Runner. The document works offline without external fonts
+or scripts. Search, keyboard selection, zoom, theme switching and print/PDF are
+available. The SVG export contains the logical diagram; print the HTML for the
+complete explanatory document.
+
+Devard is a modular core with separate executor services, not a set of independently
+owned business microservices. Container separation is distinct from a physical
+host boundary or an authorization decision.
+
 ## Component-to-code map
 
 | Component | Implementation | Responsibility |
@@ -124,15 +139,15 @@ administration. Business separation rules remain in addition to permissions.
 
 | Variant | Runtime | Scope / limitation |
 |---|---|---|
-| Full Docker | `./devard docker up --domain DOMAIN` | Sibling services, starter workers and SonarQube; no nested VM |
+| Full Docker | `./devard docker up` (local) or `--domain DOMAIN` (server) | Sibling services, starter workers and SonarQube; no nested VM |
 | Native full stack | `sudo ./devard up --domain DOMAIN` | Host preparation and existing isolated runtime path |
 | Control-plane Compose | `./devard up --control-plane-only --domain DOMAIN` | Executors configured separately |
 | Optional appliance | `./devard appliance up --domain DOMAIN` | QEMU guest inside Docker; separate acceptance status |
 | Kubernetes / Helm | Helm chart and operator configuration | Does not automatically establish multi-node execution or HA |
 
-See the [deployment matrix](../deployment/README.md) for prerequisites. A real domain,
-TLS, resource sizing, supported CPU/kernel configuration and independent recovery
-planning are required. The current single-host acceptance is not a universal Linux
+See the [deployment matrix](../deployment/README.md) for prerequisites. Local mode uses loopback HTTPS and a generated CA; shared-server mode uses a real
+domain. TLS, resource sizing, supported CPU/kernel configuration and independent
+recovery planning remain required. The current single-host acceptance is not a universal Linux
 compatibility guarantee.
 
 ## Design references

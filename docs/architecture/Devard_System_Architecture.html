@@ -1,5 +1,582 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Devard — System Architecture</title><style>*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}:root{--canvas:#f8fafc;--card:#fff;--zone:#eef3f8;--ink:#15243b;--muted:#52647c;--border:#c6d2df;--line:#58748d;--accent:#238d96;color-scheme:light}:root[data-theme=dark]{--canvas:#0c1422;--card:#152239;--zone:#101d30;--ink:#e5eefb;--muted:#a8b9ce;--border:#35465f;--line:#9aafc5;color-scheme:dark}header,main,footer{max-width:1700px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;gap:20px;align-items:center}h1{font-size:30px;margin:0}h2{font-size:23px}h3{margin-top:0}.eyebrow{color:var(--accent);font-size:12px;font-weight:750;letter-spacing:2px}.muted,footer{color:var(--muted)}.tools,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 12px}button,a{cursor:pointer}button:focus-visible,a:focus-visible,.node:focus-visible{outline:3px solid var(--accent);outline-offset:3px}a{color:var(--accent)}.viewport{overflow:auto;border:1px solid var(--border);border-radius:14px;margin-top:16px}.viewport svg{display:block;min-width:1100px;width:100%;height:auto}.panel,.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}.panel{margin-top:14px;min-height:130px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;counter-reset:flow}.flow .box{position:relative;padding-top:45px}.flow .box:before{counter-increment:flow;content:'0' counter(flow);position:absolute;top:12px;color:var(--accent);font-weight:800}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid var(--border)}th{color:var(--muted)}section{margin-top:36px;scroll-margin-top:16px}code{font-size:13px;overflow-wrap:anywhere}.badge{display:inline-block;padding:3px 10px;border:1px solid var(--border);border-radius:20px;font-size:12px}.notice{border-left:4px solid #c27d24;padding:12px 18px;background:var(--zone)}nav a{text-decoration:none;padding:6px 0;margin-right:12px}p{margin:8px 0} @media(max-width:750px){header{display:block}.grid,.flow{grid-template-columns:1fr}header,main,footer{padding:16px}.tools{margin-top:12px}h1{font-size:25px}}@media print{header .tools,main>.tools,nav,.hint{display:none}body{--canvas:#fff;--card:#fff;--zone:#f3f5f8;--ink:#15243b;--muted:#52647c;--border:#b7c6d7}.viewport{overflow:visible}.viewport svg{min-width:0!important;width:100%!important}section{break-inside:avoid}.panel{display:none}header,main,footer{padding:8px}.flow{grid-template-columns:repeat(4,1fr)}@page{size:A3 landscape;margin:12mm}</style></head><body><header><div><div class="eyebrow">DEVARD / ENGINEERING</div><h1>One workspace. Independent trust boundaries.</h1><p class="muted">System architecture · implemented design · 04 December 2026</p></div><div class="tools"><button id="theme" type="button">Dark theme</button><button id="export" type="button">Download SVG</button><button id="print" type="button">Print / PDF</button></div></header><main><nav aria-label="Document sections"><a href="#overview">Architecture</a><a href="#flows">Scan flows</a><a href="#access">Roles</a><a href="#deployment">Deployment</a><a href="#evidence">Evidence</a></nav><div class="tools"><label>Find component <input id="search" type="search" placeholder="e.g. Gate, worker, storage"></label><label>Zoom <select id="zoom"><option value="100">Fit</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label><span class="badge">Offline document · no external dependencies</span></div><div class="viewport" id="overview" tabindex="0" aria-label="Scrollable architecture diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1670 1010" role="img" aria-labelledby="diagram-title diagram-desc"><title id="diagram-title">Devard — System Architecture</title><desc id="diagram-desc">Current logical architecture. Clients connect through HTTPS to the control plane. Project-scoped workers execute static and dynamic scans. Persistent stores retain evidence, and Security Gate evaluates delivery policy.</desc><style>svg{font-family:system-ui,-apple-system,Segoe UI,sans-serif} .bg{fill:var(--canvas,#f8fafc)} .zone{fill:var(--zone,#eef3f8);stroke:var(--border,#c6d2df);stroke-dasharray:6 5}.card{fill:var(--card,#fff);stroke:var(--border,#b7c6d7);stroke-width:1.3}.title{font-size:27px;font-weight:750;fill:var(--ink,#15243b)}.sub{font-size:14px;fill:var(--muted,#52647c)}.zt{font-size:12px;font-weight:750;letter-spacing:1.7px;fill:var(--muted,#52647c)}.nt{font-size:17px;font-weight:700;fill:var(--ink,#15243b)}.nb{font-size:13px;fill:var(--muted,#52647c)}.edge{fill:none;stroke:var(--line,#58748d);stroke-width:1.6;marker-end:url(#arrow)}.edge.dash{stroke-dasharray:5 4}.label{font-size:12px;fill:var(--muted,#52647c)}.accent{fill:#238d96}.node{cursor:pointer}.node:hover .card,.node:focus .card,.node.selected .card{stroke:#238d96;stroke-width:3}.node.dim{opacity:.25}</style><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10" fill="#58748d"/></marker></defs><rect width="1670" height="1010" class="bg"/><text x="30" y="44" class="title">DEVARD / System Architecture</text><text x="30" y="72" class="sub">AS-IS logical view · 04 December 2026 · Full Docker method uses sibling containers, without a nested VM</text><rect x="20" y="105" width="250" height="490" rx="14" class="zone"/><text x="38" y="128" class="zt">01 / CLIENTS</text><rect x="275" y="105" width="230" height="490" rx="14" class="zone"/><text x="293" y="128" class="zt">02 / INGRESS</text><rect x="515" y="105" width="330" height="510" rx="14" class="zone"/><text x="533" y="128" class="zt">03 / CONTROL PLANE</text><rect x="870" y="105" width="380" height="655" rx="14" class="zone"/><text x="888" y="128" class="zt">04 / EXECUTION</text><rect x="1270" y="105" width="380" height="655" rx="14" class="zone"/><text x="1288" y="128" class="zt">05 / INTEGRATIONS</text><rect x="515" y="775" width="1135" height="160" rx="14" class="zone"/><text x="533" y="798" class="zt">06 / STATE &amp; DECISIONS</text><path d="M250 190 H270 V245 H290" class="edge "/><path d="M250 340 H270 V300 H290" class="edge "/><path d="M490 260 H510 V200 H535" class="edge "/><path d="M680 260 V320" class="edge "/><path d="M825 240 H837 V530 H825" class="edge "/><path d="M825 200 H890" class="edge "/><path d="M1060 260 V320" class="edge "/><path d="M890 240 H880 V535 H890" class="edge "/><path d="M1230 535 H1260 V405 H1290" class="edge "/><path d="M1460 460 V530" class="edge "/><path d="M1230 190 H1290" class="edge "/><path d="M825 530 H850 V860 H890" class="edge dash"/><path d="M640 580 V810" class="edge dash"/><path d="M1230 865 H1290" class="edge "/><path d="M1060 650 V590" class="edge dash"/><path d="M145 440 V415 H285 V350 H490 V280 H555 V260" class="edge dash"/><g class="node" data-node="users" id="node-users" role="button" tabindex="0" aria-label="People &amp; projects"><title>Users work in a project context. Local password login is the default. OIDC SSO is optional. Project permissions are additive and enforced by the API, not by hidden buttons.</title><rect x="40" y="140" width="210" height="100" rx="10" class="card"/><rect x="40" y="152" width="4" height="76" rx="2" class="accent"/><text x="56" y="168" class="nt">People &amp; projects</text><text x="56" y="192" class="nb">Browser UI · React / TypeScript</text><text x="56" y="211" class="nb">Org → group → project</text></g><g class="node" data-node="ci" id="node-ci" role="button" tabindex="0" aria-label="GitLab CI/CD"><title>GitLab Runner executes pipeline jobs. It is separate from a Devard scanner worker. The CI client requests a check and polls the Security Gate. GitLab-side enforcement must be configured independently.</title><rect x="40" y="290" width="210" height="100" rx="10" class="card"/><rect x="40" y="302" width="4" height="76" rx="2" class="accent"/><text x="56" y="318" class="nt">GitLab CI/CD</text><text x="56" y="342" class="nb">Existing GitLab + CI runner</text><text x="56" y="361" class="nb">Exact SHA / pipeline context</text></g><g class="node" data-node="idp" id="node-idp" role="button" tabindex="0" aria-label="Identity provider"><title>Devard validates state, nonce, issuer and ID-token claims. Identities bind to issuer + subject, never automatically to a matching email. SSO does not grant project permissions.</title><rect x="40" y="440" width="210" height="100" rx="10" class="card"/><rect x="40" y="452" width="4" height="76" rx="2" class="accent"/><text x="56" y="468" class="nt">Identity provider</text><text x="56" y="492" class="nb">Optional external OIDC</text><text x="56" y="511" class="nb">Authorization code + PKCE</text></g><g class="node" data-node="edge" id="node-edge" role="button" tabindex="0" aria-label="HTTPS ingress"><title>Public ingress serves the static web application and proxies API requests. PostgreSQL, Temporal and object storage are not published as public services.</title><rect x="290" y="220" width="200" height="110" rx="10" class="card"/><rect x="290" y="232" width="4" height="86" rx="2" class="accent"/><text x="306" y="248" class="nt">HTTPS ingress</text><text x="306" y="272" class="nb">Caddy · UI + /api</text><text x="306" y="291" class="nb">TLS · same-origin sessions</text></g><g class="node" data-node="api" id="node-api" role="button" tabindex="0" aria-label="Devard API"><title>The control plane validates permissions and revisions, captures exact source or target identity, ingests bounded reports, normalizes findings and evaluates policy. It has no Docker socket.</title><rect x="535" y="140" width="290" height="120" rx="10" class="card"/><rect x="535" y="152" width="4" height="96" rx="2" class="accent"/><text x="551" y="168" class="nt">Devard API</text><text x="551" y="192" class="nb">Django / DRF · ASGI</text><text x="551" y="211" class="nb">RBAC · audit · approval</text><text x="551" y="230" class="nb">Findings · Gate · integrations</text></g><g class="node" data-node="orchestrator" id="node-orchestrator" role="button" tabindex="0" aria-label="Orchestration"><title>Temporal executes deterministic scan workflows. Activities advance database-backed run state; scanner workers authenticate, lease jobs, heartbeat and submit results through the API.</title><rect x="535" y="320" width="290" height="100" rx="10" class="card"/><rect x="535" y="332" width="4" height="76" rx="2" class="accent"/><text x="551" y="348" class="nt">Orchestration</text><text x="551" y="372" class="nb">Temporal workflow + activities</text><text x="551" y="391" class="nb">Run IDs / states, not source code</text></g><g class="node" data-node="fetcher" id="node-fetcher" role="button" tabindex="0" aria-label="Source fetcher"><title>A dedicated fetcher retrieves approved source revisions. Import preserves exact SHA and repository context. Source credentials stay separate from scanner jobs.</title><rect x="535" y="480" width="290" height="100" rx="10" class="card"/><rect x="535" y="492" width="4" height="76" rx="2" class="accent"/><text x="551" y="508" class="nt">Source fetcher</text><text x="551" y="532" class="nb">Approved GitLab credential</text><text x="551" y="551" class="nb">Archive → immutable snapshot</text></g><g class="node" data-node="workers" id="node-workers" role="button" tabindex="0" aria-label="Project-scoped workers"><title>Workers are processes in separate containers or isolated hosts. Registration does not authorize scanning. Admission and project scope determine eligible jobs; target approval is a separate decision.</title><rect x="890" y="140" width="340" height="120" rx="10" class="card"/><rect x="890" y="152" width="4" height="96" rx="2" class="accent"/><text x="906" y="168" class="nt">Project-scoped workers</text><text x="906" y="192" class="nb">Static · DAST · Sonar</text><text x="906" y="211" class="nb">Enroll → connect → admit</text><text x="906" y="230" class="nb">Lease · heartbeat · finalize</text></g><g class="node" data-node="static" id="node-static" role="button" tabindex="0" aria-label="Static scanner containers"><title>Pinned profiles define scanner images, rules and input coverage. Static scanners run as temporary sibling containers with deadlines and resource limits. Supported build/language combinations still require appropriate toolchains.</title><rect x="890" y="320" width="340" height="110" rx="10" class="card"/><rect x="890" y="332" width="4" height="86" rx="2" class="accent"/><text x="906" y="348" class="nt">Static scanner containers</text><text x="906" y="372" class="nb">Semgrep · CodeQL · Gitleaks</text><text x="906" y="391" class="nb">Syft · Grype · Trivy · OSV · Checkov</text><text x="906" y="410" class="nb">Read-only source / no network</text></g><g class="node" data-node="dast" id="node-dast" role="button" tabindex="0" aria-label="DAST scanner containers"><title>DAST operates only against an approved target revision. The gateway enforces destination and request boundaries. Application authentication is distinct from Devard SSO. Partial coverage is not a clean scan.</title><rect x="890" y="480" width="340" height="110" rx="10" class="card"/><rect x="890" y="492" width="4" height="86" rx="2" class="accent"/><text x="906" y="508" class="nt">DAST scanner containers</text><text x="906" y="532" class="nb">ZAP · Nuclei · Nikto</text><text x="906" y="551" class="nb">Baseline · Active · API workflow</text></g><g class="node" data-node="watchdog" id="node-watchdog" role="button" tabindex="0" aria-label="Executor watchdog"><title>An independent watchdog removes overdue scanner containers for its installation scope. Worker management has Docker socket access; application/scanner containers do not. Use dedicated executor hosts for stronger isolation.</title><rect x="890" y="650" width="340" height="90" rx="10" class="card"/><rect x="890" y="662" width="4" height="66" rx="2" class="accent"/><text x="906" y="678" class="nt">Executor watchdog</text><text x="906" y="702" class="nb">Scoped deadline cleanup</text><text x="906" y="721" class="nb">Docker socket = host authority</text></g><g class="node" data-node="sonar" id="node-sonar" role="button" tabindex="0" aria-label="SonarQube subsystem"><title>SonarScanner submits source analysis to a persistent SonarQube backend. Devard retrieves results through the integration and checks analysis/revision identity. This is separate from the eight-engine static worker.</title><rect x="1290" y="140" width="340" height="110" rx="10" class="card"/><rect x="1290" y="152" width="4" height="86" rx="2" class="accent"/><text x="1306" y="168" class="nt">SonarQube subsystem</text><text x="1306" y="192" class="nb">SonarScanner → SonarQube</text><text x="1306" y="211" class="nb">Own PostgreSQL + result gateway</text></g><g class="node" data-node="gateway" id="node-gateway" role="button" tabindex="0" aria-label="Controlled target gateway"><title>For an existing environment the gateway forwards only authorized traffic. An isolated Docker environment runs the application on a dedicated network. Secrets are referenced by approved authentication profiles.</title><rect x="1290" y="350" width="340" height="110" rx="10" class="card"/><rect x="1290" y="362" width="4" height="86" rx="2" class="accent"/><text x="1306" y="378" class="nt">Controlled target gateway</text><text x="1306" y="402" class="nb">DNS / address / redirect checks</text><text x="1306" y="421" class="nb">Ports · paths · methods · RPS</text></g><g class="node" data-node="target" id="node-target" role="button" tabindex="0" aria-label="Approved application / API"><title>The requester proposes URL, scanners, authentication and scenario. The Security Approver defines network/API boundaries and approves or rejects. Scope-changing edits require a new decision; successful connectivity is required before scanning.</title><rect x="1290" y="530" width="340" height="110" rx="10" class="card"/><rect x="1290" y="542" width="4" height="86" rx="2" class="accent"/><text x="1306" y="558" class="nt">Approved application / API</text><text x="1306" y="582" class="nb">Existing QA / staging</text><text x="1306" y="601" class="nb">or isolated local Docker target</text></g><g class="node" data-node="db" id="node-db" role="button" tabindex="0" aria-label="PostgreSQL"><title>Persistent application metadata and workflow storage. Approval versions, immutable snapshot identifiers and evidence bind security decisions to the actual scan context.</title><rect x="535" y="810" width="290" height="100" rx="10" class="card"/><rect x="535" y="822" width="4" height="76" rx="2" class="accent"/><text x="551" y="838" class="nt">PostgreSQL</text><text x="551" y="862" class="nb">Projects · identities · jobs</text><text x="551" y="881" class="nb">Findings · policy · audit</text></g><g class="node" data-node="objects" id="node-objects" role="button" tabindex="0" aria-label="Object storage"><title>Immutable source archives and raw scanner artifacts live outside the relational database. Artifact access requires separate permissions and evidence hashes are checked.</title><rect x="890" y="810" width="340" height="100" rx="10" class="card"/><rect x="890" y="822" width="4" height="76" rx="2" class="accent"/><text x="906" y="838" class="nt">Object storage</text><text x="906" y="862" class="nb">SeaweedFS S3 + TLS gateway</text><text x="906" y="881" class="nb">Snapshots · reports · artifacts</text></g><g class="node" data-node="gate" id="node-gate" role="button" tabindex="0" aria-label="Findings → Security Gate"><title>Execution status, coverage and policy verdict are distinct. A completed scanner can find vulnerabilities; a failed or partial scanner cannot be silently treated as zero findings. Hold and bounded waivers influence delivery decisions.</title><rect x="1290" y="810" width="340" height="100" rx="10" class="card"/><rect x="1290" y="822" width="4" height="76" rx="2" class="accent"/><text x="1306" y="838" class="nt">Findings → Security Gate</text><text x="1306" y="862" class="nb">Coverage · severity · freshness</text><text x="1306" y="881" class="nb">Waivers · Hold · exact context</text></g><text x="30" y="665" class="zt">READING THE DIAGRAM</text><text x="30" y="695" class="nb">Solid arrows: primary hand-offs</text><text x="30" y="719" class="nb">Dashed arrows: supporting flows</text><text x="30" y="755" class="nb">Logical topology, not a port map.</text><text x="30" y="779" class="nb">Workers lease jobs through HTTPS;</text><text x="30" y="803" class="nb">scanners do not read the database.</text><text x="30" y="853" class="nb">Implemented ≠ fully accepted.</text><text x="30" y="877" class="nb">See verification evidence for limits.</text><text x="30" y="974" class="sub">Trust boundary: Docker socket access gives executor management host-level authority. API, UI and scanner jobs do not receive the socket.</text></svg></div><p class="hint muted">Select a component, or focus it with Tab and press Enter, for its responsibility and boundaries. Scroll horizontally on smaller screens.</p><aside class="panel" aria-live="polite"><h3 id="detail-title">Explore the architecture</h3><p id="detail-body">Select a component. Arrows show principal hand-offs, not every network connection. All scanner results return through the authenticated control-plane API.</p></aside><section id="flows"><h2>From input to delivery decision</h2><h3>Static analysis / CI</h3><div class="flow"><article class="box"><h3>Capture input</h3><p>Upload source or import an approved GitLab branch, resolved to an exact commit. CI supplies pipeline and repository context.</p></article><article class="box"><h3>Schedule & lease</h3><p>Persist a scan run, selected profiles and coverage requirements. Temporal advances orchestration; admitted workers lease applicable jobs.</p></article><article class="box"><h3>Execute & ingest</h3><p>Isolated engines produce bounded reports. Validate evidence, normalize findings, preserve artifacts and source context.</p></article><article class="box"><h3>Evaluate Gate</h3><p>Check coverage, freshness, risk, waivers and Hold against the exact context. CI consumes the verdict; configure GitLab enforcement separately.</p></article></div><h3>Dynamic analysis / API workflows</h3><div class="flow"><article class="box"><h3>Request target</h3><p>Initiator describes ownership, URL, selected scanners, intensity, authentication and API steps with extraction and assertions.</p></article><article class="box"><h3>Review boundaries</h3><p>Security Approver sets network and API scope, load and allowed modes; approves or rejects with a reason. Infrastructure must be compatible.</p></article><article class="box"><h3>Verify & scan</h3><p>After approval, the assigned worker checks DNS, TLS and authentication. Successful connectivity enables reusable target-based scans.</p></article><article class="box"><h3>Retain evidence</h3><p>Store HTTP evidence, coverage and diagnostics. Validate resolved variables against scope. Changes to approved configuration require renewed approval.</p></article></div><p class="notice">An approved workflow is not blanket permission for Active attacks. HTTP methods do not prove business safety; use an isolated test identity or tenant.</p></section>
-<section id="access"><h2>Roles and trust boundaries</h2><div class="table-wrap"><table><thead><tr><th>Role</th><th>Responsibility</th><th>Important boundary</th></tr></thead><tbody>
-<tr><td>ASOC Administrator</td><td>System configuration, users, integrations and global project access.</td><td>Privileged actions remain audited; workflow-specific separation rules still apply.</td></tr><tr><td>Organization / Group Owner</td><td>Namespace, groups, project creation and membership administration.</td><td>Namespace ownership alone does not grant all project source or findings permissions.</td></tr><tr><td>Viewer</td><td>Project, findings, runs, reports and Gate.</td><td>No source, raw artifacts, logs or scan execution.</td></tr><tr><td>Developer</td><td>Static scans, source, logs, comments, assignment, waiver requests and runner registration.</td><td>No DAST or triage solely from this role; runner registration is not admission.</td></tr><tr><td>Security Analyst</td><td>Developer rights plus triage, DAST, target editing and authentication-profile use.</td><td>Cannot self-authorize a target merely by submitting it.</td></tr><tr><td>Maintainer / Project Owner</td><td>Integrations, settings, runner admission, targets, DAST and delivery actions. Owner manages privileged memberships and archive permission.</td><td>These roles do not automatically include Analyst triage or authentication-profile use.</td></tr><tr><td>Security Approver</td><td>Viewer rights plus target approval, waiver decisions and delivery Hold.</td><td>Not a scanner operator or source reader solely from this role.</td></tr></tbody></table></div><p>Effective project access is the union of direct and inherited project roles. Backend authorization is authoritative.</p></section>
-<section id="deployment"><h2>Deployment and operations</h2><div class="grid"><article class="box"><h3>Single-host full Docker</h3><p><code>./devard docker up --domain DOMAIN</code></p><p>Control plane, persistent stores, starter workers, SonarQube and watchdog on a dedicated Docker Engine. Scanner containers are siblings. No nested VM or Docker-in-Docker daemon.</p><p>Requires compatible Linux, cgroup v2, adequate resources, DNS/TLS and kernel settings. ARM64 SonarScanner requires a working amd64 interpreter.</p></article><article class="box"><h3>Other supported packaging paths</h3><p>Native full-stack installation, control-plane-only Compose, optional QEMU appliance and Kubernetes / Helm are separate deployment methods. Their acceptance status differs.</p><p>Helm does not imply automatic multi-node scanner scheduling or high availability. Operators must design storage, routing, credentials and worker placement.</p></article><article class="box"><h3>Persistence and recovery</h3><p>PostgreSQL stores metadata. S3 stores snapshots and artifacts. Temporal retains workflow state. SonarQube has its own database. Runtime credentials and integration secrets require a protected, separately recoverable copy.</p><p>A graceful restart is not a backup drill. Verify isolated restore, object checksums and Gate replay before claiming recovery readiness.</p></article><article class="box"><h3>Execution isolation</h3><p>The API and scanner jobs do not mount the Docker socket. Worker management and watchdog do; socket access is host-level authority.</p><p>Use dedicated executor hosts for stronger separation. Project scope controls job admission but does not turn shared host administration into tenant isolation.</p></article></div></section>
-<section id="evidence"><h2>Evidence, not implied certification</h2><p class="notice">This is the implemented logical architecture, not a production-readiness certificate. Evidence and open checks are maintained separately.</p><div class="grid"><article class="box"><h3>Established baseline</h3><p>887 automated tests passed; one optional bundle test skipped. 136 live permission/workflow checks passed. Eight real static engines produced vulnerable FAIL and clean PASS. SonarScanner and ZAP/Nuclei Baseline executed. Graceful stop/resume retained data. Real GitLab pipelines 95/97 produced FAIL/PASS; optional Keycloak SSO, authenticated API workflows and isolated PostgreSQL recovery were also verified.</p></article><article class="box"><h3>Coverage limits</h3><p>Nikto reported partial coverage. Public ACME, cross-distribution/architecture compatibility, sustained load, crash recovery, multi-node behavior and all language/build combinations are not implied by local acceptance.</p><p><a href="../../infra/production/VERIFICATION.md">Read the current verification record</a></p></article></div></section></main><footer>Devard architecture · Source-backed documentation · See <a href="README.md">component-to-code map</a>. Inspired by the supplied SQB PULSE diagram layout and <a href="https://github.com/noahwilliamshaffer/DAST-SAST-Security-Testing-Pipeline">security pipeline reference</a>; component design and wording describe Devard.</footer><script>const nodes={"users": {"title": "People & projects", "description": "Users work in a project context. Local password login is the default. OIDC SSO is optional. Project permissions are additive and enforced by the API, not by hidden buttons."}, "ci": {"title": "GitLab CI/CD", "description": "GitLab Runner executes pipeline jobs. It is separate from a Devard scanner worker. The CI client requests a check and polls the Security Gate. GitLab-side enforcement must be configured independently."}, "idp": {"title": "Identity provider", "description": "Devard validates state, nonce, issuer and ID-token claims. Identities bind to issuer + subject, never automatically to a matching email. SSO does not grant project permissions."}, "edge": {"title": "HTTPS ingress", "description": "Public ingress serves the static web application and proxies API requests. PostgreSQL, Temporal and object storage are not published as public services."}, "api": {"title": "Devard API", "description": "The control plane validates permissions and revisions, captures exact source or target identity, ingests bounded reports, normalizes findings and evaluates policy. It has no Docker socket."}, "orchestrator": {"title": "Orchestration", "description": "Temporal executes deterministic scan workflows. Activities advance database-backed run state; scanner workers authenticate, lease jobs, heartbeat and submit results through the API."}, "fetcher": {"title": "Source fetcher", "description": "A dedicated fetcher retrieves approved source revisions. Import preserves exact SHA and repository context. Source credentials stay separate from scanner jobs."}, "workers": {"title": "Project-scoped workers", "description": "Workers are processes in separate containers or isolated hosts. Registration does not authorize scanning. Admission and project scope determine eligible jobs; target approval is a separate decision."}, "static": {"title": "Static scanner containers", "description": "Pinned profiles define scanner images, rules and input coverage. Static scanners run as temporary sibling containers with deadlines and resource limits. Supported build/language combinations still require appropriate toolchains."}, "dast": {"title": "DAST scanner containers", "description": "DAST operates only against an approved target revision. The gateway enforces destination and request boundaries. Application authentication is distinct from Devard SSO. Partial coverage is not a clean scan."}, "watchdog": {"title": "Executor watchdog", "description": "An independent watchdog removes overdue scanner containers for its installation scope. Worker management has Docker socket access; application/scanner containers do not. Use dedicated executor hosts for stronger isolation."}, "sonar": {"title": "SonarQube subsystem", "description": "SonarScanner submits source analysis to a persistent SonarQube backend. Devard retrieves results through the integration and checks analysis/revision identity. This is separate from the eight-engine static worker."}, "gateway": {"title": "Controlled target gateway", "description": "For an existing environment the gateway forwards only authorized traffic. An isolated Docker environment runs the application on a dedicated network. Secrets are referenced by approved authentication profiles."}, "target": {"title": "Approved application / API", "description": "The requester proposes URL, scanners, authentication and scenario. The Security Approver defines network/API boundaries and approves or rejects. Scope-changing edits require a new decision; successful connectivity is required before scanning."}, "db": {"title": "PostgreSQL", "description": "Persistent application metadata and workflow storage. Approval versions, immutable snapshot identifiers and evidence bind security decisions to the actual scan context."}, "objects": {"title": "Object storage", "description": "Immutable source archives and raw scanner artifacts live outside the relational database. Artifact access requires separate permissions and evidence hashes are checked."}, "gate": {"title": "Findings \u2192 Security Gate", "description": "Execution status, coverage and policy verdict are distinct. A completed scanner can find vulnerabilities; a failed or partial scanner cannot be silently treated as zero findings. Hold and bounded waivers influence delivery decisions."}};function select(id){document.querySelectorAll('.node').forEach(n=>n.classList.toggle('selected',n.dataset.node===id));document.getElementById('detail-title').textContent=nodes[id].title;document.getElementById('detail-body').textContent=nodes[id].description}document.querySelectorAll('.node').forEach(n=>{n.addEventListener('click',()=>select(n.dataset.node));n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(n.dataset.node)}});});document.getElementById('search').addEventListener('input',e=>{const q=e.target.value.toLowerCase().trim();document.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!!q&&!JSON.stringify(nodes[n.dataset.node]).toLowerCase().includes(q))) });document.getElementById('zoom').addEventListener('change',e=>document.querySelector('.viewport svg').style.width=e.target.value+'%');document.getElementById('theme').addEventListener('click',e=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';e.target.textContent=dark?'Light theme':'Dark theme'});document.getElementById('print').addEventListener('click',()=>window.print());document.getElementById('export').addEventListener('click',()=>{const svg=document.querySelector('.viewport svg').cloneNode(true);svg.removeAttribute('style');svg.querySelectorAll('.node').forEach(n=>n.classList.remove('dim','selected'));const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));const a=document.createElement('a');a.href=url;a.download='devard-system-architecture.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Devard — System Architecture</title>
+<style>*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}:root{--canvas:#f8fafc;--card:#fff;--zone:#eef3f8;--ink:#15243b;--muted:#52647c;--border:#c6d2df;--line:#58748d;--accent:#238d96;color-scheme:light}:root[data-theme=dark]{--canvas:#0c1422;--card:#152239;--zone:#101d30;--ink:#e5eefb;--muted:#a8b9ce;--border:#35465f;--line:#9aafc5;color-scheme:dark}header,main,footer{max-width:1700px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;gap:20px;align-items:center}h1{font-size:30px;margin:0}h2{font-size:23px}h3{margin-top:0}.eyebrow{color:var(--accent);font-size:12px;font-weight:750;letter-spacing:2px}.muted,footer{color:var(--muted)}.tools,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 12px}button,a{cursor:pointer}button:focus-visible,a:focus-visible,.node:focus-visible{outline:3px solid var(--accent);outline-offset:3px}a{color:var(--accent)}.viewport{overflow:auto;border:1px solid var(--border);border-radius:14px;margin-top:16px}.viewport svg{display:block;min-width:1100px;width:100%;height:auto}.panel,.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}.panel{margin-top:14px;min-height:130px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;counter-reset:flow}.flow .box{position:relative;padding-top:45px}.flow .box:before{counter-increment:flow;content:'0' counter(flow);position:absolute;top:12px;color:var(--accent);font-weight:800}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid var(--border)}th{color:var(--muted)}section{margin-top:36px;scroll-margin-top:16px}code{font-size:13px;overflow-wrap:anywhere}.badge{display:inline-block;padding:3px 10px;border:1px solid var(--border);border-radius:20px;font-size:12px}.notice{border-left:4px solid #c27d24;padding:12px 18px;background:var(--zone)}nav a{text-decoration:none;padding:6px 0;margin-right:12px}p{margin:8px 0} @media(max-width:750px){header{display:block}.grid,.flow{grid-template-columns:1fr}header,main,footer{padding:16px}.tools{margin-top:12px}h1{font-size:25px}}@media print{header .tools,main>.tools,nav,.hint{display:none}body{--canvas:#fff;--card:#fff;--zone:#f3f5f8;--ink:#15243b;--muted:#52647c;--border:#b7c6d7}.viewport{overflow:visible}.viewport svg{min-width:0!important;width:100%!important}section{break-inside:avoid}.panel{display:none}header,main,footer{padding:8px}.flow{grid-template-columns:repeat(4,1fr)}@page{size:A3 landscape;margin:12mm}.intro{margin-top:8px;margin-bottom:28px}.lead{font-size:19px;max-width:1100px}.host{border:2px solid var(--accent);border-radius:14px;margin:20px 0;background:var(--zone);padding:20px}.host-title{font-weight:800;letter-spacing:1px;margin-bottom:18px}.host-title span{display:block;font-size:13px;letter-spacing:0;color:var(--muted);font-weight:400}.host-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.host-cell{background:var(--card);padding:18px;border:1px solid var(--border);border-radius:10px}.host-cell code{display:block;margin:8px 0;font-size:12px}.host-cell p,.host-foot{font-size:13px;color:var(--muted)}.transient{border-style:dashed}.host-foot{margin-top:18px}details{padding:12px 0}summary{cursor:pointer;font-weight:650}@media(max-width:1000px){.host-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.host-grid{grid-template-columns:1fr}}@media print{.host-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.host{break-inside:avoid}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+<div>
+<div class="eyebrow">DEVARD / ENGINEERING</div>
+<h1>Devard — how the system works</h1>
+<p class="muted">Application structure, containers and scan flows · source-backed view · 06 December 2026</p>
+</div>
+<div class="tools">
+<button id="theme" type="button">Dark theme</button>
+<button id="export" type="button">Download SVG</button>
+<button id="print" type="button">Print / PDF</button>
+</div>
+</header>
+<main>
+<nav aria-label="Document sections">
+<a href="#start">Start here</a>
+<a href="#overview">Architecture</a>
+<a href="#containers">Docker containers</a>
+<a href="#concepts">Key concepts</a>
+<a href="#flows">Scan flows</a>
+<a href="#access">Roles</a>
+<a href="#deployment">Deployment</a>
+<a href="#evidence">Evidence</a>
+</nav>
+<section id="start" class="intro">
+<div class="eyebrow">READ THIS FIRST</div>
+<h2>A modular application with separate scan executors</h2>
+<p class="lead">Devard receives code or an approved application address, runs security tools, collects evidence and decides whether the result satisfies your delivery policy.</p>
+<div class="grid">
+<article class="box">
+<h3>01 · The control plane decides</h3>
+<p>The browser calls a central Python / Django API. This core owns projects, roles, target approvals, findings and Security Gate. These are modules of one application, not separate microservices.</p>
+</article>
+<article class="box">
+<h3>02 · Executors do the expensive work</h3>
+<p>Static, DAST and Sonar workers are separate processes. They authenticate to Devard, obtain eligible jobs and run tools in temporary containers. A runner is software; it may be hosted on a server or VM.</p>
+</article>
+<article class="box">
+<h3>03 · Storage preserves the evidence</h3>
+<p>PostgreSQL holds records and relationships. Object storage holds source archives and reports. Temporal preserves workflow progress. SonarQube maintains its own analysis database.</p>
+</article>
+<article class="box">
+<h3>04 · One command is packaging</h3>
+<p>
+<code>./devard docker up</code> starts cooperating containers on one Docker engine. It does not collapse everything into one process, create a nested VM, or automatically create a highly available cluster.</p>
+</article>
+</div>
+<p class="hint">Read the diagram from left to right. Select a component to see its job. Dashed zone borders group responsibilities; they are not proof of a separate physical server or firewall.</p>
+</section>
+<div class="tools">
+<label>Find component <input id="search" type="search" placeholder="e.g. Gate, worker, storage">
+</label>
+<label>Zoom <select id="zoom">
+<option value="100">Fit</option>
+<option value="125">125%</option>
+<option value="150">150%</option>
+<option value="200">200%</option>
+</select>
+</label>
+<span class="badge">Offline document · no external dependencies</span>
+</div>
+<div class="viewport" id="overview" tabindex="0" aria-label="Scrollable architecture diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1670 1010" role="img" aria-labelledby="diagram-title diagram-desc">
+<title id="diagram-title">Devard — System Architecture</title>
+<desc id="diagram-desc">Current logical architecture. Clients connect through HTTPS to the control plane. Project-scoped workers execute static and dynamic scans. Persistent stores retain evidence, and Security Gate evaluates delivery policy.</desc>
+<style>svg{font-family:system-ui,-apple-system,Segoe UI,sans-serif} .bg{fill:var(--canvas,#f8fafc)} .zone{fill:var(--zone,#eef3f8);stroke:var(--border,#c6d2df);stroke-dasharray:6 5}.card{fill:var(--card,#fff);stroke:var(--border,#b7c6d7);stroke-width:1.3}.title{font-size:27px;font-weight:750;fill:var(--ink,#15243b)}.sub{font-size:14px;fill:var(--muted,#52647c)}.zt{font-size:12px;font-weight:750;letter-spacing:1.7px;fill:var(--muted,#52647c)}.nt{font-size:17px;font-weight:700;fill:var(--ink,#15243b)}.nb{font-size:13px;fill:var(--muted,#52647c)}.edge{fill:none;stroke:var(--line,#58748d);stroke-width:1.6;marker-end:url(#arrow)}.edge.dash{stroke-dasharray:5 4}.label{font-size:12px;fill:var(--muted,#52647c)}.accent{fill:#238d96}.node{cursor:pointer}.node:hover .card,.node:focus .card,.node.selected .card{stroke:#238d96;stroke-width:3}.node.dim{opacity:.25}</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0 0 L10 5 L0 10" fill="#58748d"/>
+</marker>
+</defs>
+<rect width="1670" height="1010" class="bg"/>
+<text x="30" y="44" class="title">DEVARD / System Architecture</text>
+<text x="30" y="72" class="sub">AS-IS logical view · 06 December 2026 · Full Docker method uses sibling containers, without a nested VM</text>
+<rect x="20" y="105" width="250" height="490" rx="14" class="zone"/>
+<text x="38" y="128" class="zt">01 / CLIENTS</text>
+<rect x="275" y="105" width="230" height="490" rx="14" class="zone"/>
+<text x="293" y="128" class="zt">02 / INGRESS</text>
+<rect x="515" y="105" width="330" height="510" rx="14" class="zone"/>
+<text x="533" y="128" class="zt">03 / CONTROL PLANE</text>
+<rect x="870" y="105" width="380" height="655" rx="14" class="zone"/>
+<text x="888" y="128" class="zt">04 / EXECUTION</text>
+<rect x="1270" y="105" width="380" height="655" rx="14" class="zone"/>
+<text x="1288" y="128" class="zt">05 / INTEGRATIONS</text>
+<rect x="515" y="775" width="1135" height="160" rx="14" class="zone"/>
+<text x="533" y="798" class="zt">06 / STATE &amp; DECISIONS</text>
+<path d="M250 190 H270 V245 H290" class="edge "/>
+<path d="M250 340 H270 V300 H290" class="edge "/>
+<path d="M490 260 H510 V200 H535" class="edge "/>
+<path d="M680 260 V320" class="edge "/>
+<path d="M825 240 H837 V530 H825" class="edge "/>
+<path d="M825 200 H890" class="edge "/>
+<path d="M1060 260 V320" class="edge "/>
+<path d="M890 240 H880 V535 H890" class="edge "/>
+<path d="M1230 535 H1260 V405 H1290" class="edge "/>
+<path d="M1460 460 V530" class="edge "/>
+<path d="M1230 190 H1290" class="edge "/>
+<path d="M825 530 H850 V860 H890" class="edge dash"/>
+<path d="M640 580 V810" class="edge dash"/>
+<path d="M1230 865 H1290" class="edge "/>
+<path d="M1060 650 V590" class="edge dash"/>
+<path d="M145 440 V415 H285 V350 H490 V280 H555 V260" class="edge dash"/>
+<g class="node" data-node="users" id="node-users" role="button" tabindex="0" aria-label="People &amp; projects">
+<title>Users work in a project context. Local password login is the default. OIDC SSO is optional. Project permissions are additive and enforced by the API, not by hidden buttons.</title>
+<rect x="40" y="140" width="210" height="100" rx="10" class="card"/>
+<rect x="40" y="152" width="4" height="76" rx="2" class="accent"/>
+<text x="56" y="168" class="nt">People &amp; projects</text>
+<text x="56" y="192" class="nb">Browser UI · React / TypeScript</text>
+<text x="56" y="211" class="nb">Org → group → project</text>
+</g>
+<g class="node" data-node="ci" id="node-ci" role="button" tabindex="0" aria-label="GitLab CI/CD">
+<title>GitLab Runner executes pipeline jobs. It is separate from a Devard scanner worker. The CI client requests a check and polls the Security Gate. GitLab-side enforcement must be configured independently.</title>
+<rect x="40" y="290" width="210" height="100" rx="10" class="card"/>
+<rect x="40" y="302" width="4" height="76" rx="2" class="accent"/>
+<text x="56" y="318" class="nt">GitLab CI/CD</text>
+<text x="56" y="342" class="nb">Existing GitLab + CI runner</text>
+<text x="56" y="361" class="nb">Exact SHA / pipeline context</text>
+</g>
+<g class="node" data-node="idp" id="node-idp" role="button" tabindex="0" aria-label="Identity provider">
+<title>Devard validates state, nonce, issuer and ID-token claims. Identities bind to issuer + subject, never automatically to a matching email. SSO does not grant project permissions.</title>
+<rect x="40" y="440" width="210" height="100" rx="10" class="card"/>
+<rect x="40" y="452" width="4" height="76" rx="2" class="accent"/>
+<text x="56" y="468" class="nt">Identity provider</text>
+<text x="56" y="492" class="nb">Optional external OIDC</text>
+<text x="56" y="511" class="nb">Authorization code + PKCE</text>
+</g>
+<g class="node" data-node="edge" id="node-edge" role="button" tabindex="0" aria-label="HTTPS ingress">
+<title>Public ingress serves the static web application and proxies API requests. PostgreSQL, Temporal and object storage are not published as public services.</title>
+<rect x="290" y="220" width="200" height="110" rx="10" class="card"/>
+<rect x="290" y="232" width="4" height="86" rx="2" class="accent"/>
+<text x="306" y="248" class="nt">HTTPS ingress</text>
+<text x="306" y="272" class="nb">Caddy · UI + /api</text>
+<text x="306" y="291" class="nb">TLS · same-origin sessions</text>
+</g>
+<g class="node" data-node="api" id="node-api" role="button" tabindex="0" aria-label="Devard API">
+<title>The control plane validates permissions and revisions, captures exact source or target identity, ingests bounded reports, normalizes findings and evaluates policy. It has no Docker socket.</title>
+<rect x="535" y="140" width="290" height="120" rx="10" class="card"/>
+<rect x="535" y="152" width="4" height="96" rx="2" class="accent"/>
+<text x="551" y="168" class="nt">Devard API</text>
+<text x="551" y="192" class="nb">Django / DRF · ASGI</text>
+<text x="551" y="211" class="nb">RBAC · audit · approval</text>
+<text x="551" y="230" class="nb">Findings · Gate · integrations</text>
+</g>
+<g class="node" data-node="orchestrator" id="node-orchestrator" role="button" tabindex="0" aria-label="Orchestration">
+<title>Temporal executes deterministic scan workflows. Activities advance database-backed run state; scanner workers authenticate, lease jobs, heartbeat and submit results through the API.</title>
+<rect x="535" y="320" width="290" height="100" rx="10" class="card"/>
+<rect x="535" y="332" width="4" height="76" rx="2" class="accent"/>
+<text x="551" y="348" class="nt">Orchestration</text>
+<text x="551" y="372" class="nb">Temporal workflow + activities</text>
+<text x="551" y="391" class="nb">Run IDs / states, not source code</text>
+</g>
+<g class="node" data-node="fetcher" id="node-fetcher" role="button" tabindex="0" aria-label="Source fetcher">
+<title>A dedicated fetcher retrieves approved source revisions. Import preserves exact SHA and repository context. Source credentials stay separate from scanner jobs.</title>
+<rect x="535" y="480" width="290" height="100" rx="10" class="card"/>
+<rect x="535" y="492" width="4" height="76" rx="2" class="accent"/>
+<text x="551" y="508" class="nt">Source fetcher</text>
+<text x="551" y="532" class="nb">Approved GitLab credential</text>
+<text x="551" y="551" class="nb">Archive → immutable snapshot</text>
+</g>
+<g class="node" data-node="workers" id="node-workers" role="button" tabindex="0" aria-label="Project-scoped workers">
+<title>Workers are processes in separate containers or isolated hosts. Registration does not authorize scanning. Admission and project scope determine eligible jobs; target approval is a separate decision.</title>
+<rect x="890" y="140" width="340" height="120" rx="10" class="card"/>
+<rect x="890" y="152" width="4" height="96" rx="2" class="accent"/>
+<text x="906" y="168" class="nt">Project-scoped workers</text>
+<text x="906" y="192" class="nb">Static · DAST · Sonar</text>
+<text x="906" y="211" class="nb">Enroll → connect → admit</text>
+<text x="906" y="230" class="nb">Lease · heartbeat · finalize</text>
+</g>
+<g class="node" data-node="static" id="node-static" role="button" tabindex="0" aria-label="Static scanner containers">
+<title>Pinned profiles define scanner images, rules and input coverage. Static scanners run as temporary sibling containers with deadlines and resource limits. Supported build/language combinations still require appropriate toolchains.</title>
+<rect x="890" y="320" width="340" height="110" rx="10" class="card"/>
+<rect x="890" y="332" width="4" height="86" rx="2" class="accent"/>
+<text x="906" y="348" class="nt">Static scanner containers</text>
+<text x="906" y="372" class="nb">Semgrep · CodeQL · Gitleaks</text>
+<text x="906" y="391" class="nb">Syft · Grype · Trivy · OSV · Checkov</text>
+<text x="906" y="410" class="nb">Read-only source / no network</text>
+</g>
+<g class="node" data-node="dast" id="node-dast" role="button" tabindex="0" aria-label="DAST scanner containers">
+<title>DAST operates only against an approved target revision. The gateway enforces destination and request boundaries. Application authentication is distinct from Devard SSO. Partial coverage is not a clean scan.</title>
+<rect x="890" y="480" width="340" height="110" rx="10" class="card"/>
+<rect x="890" y="492" width="4" height="86" rx="2" class="accent"/>
+<text x="906" y="508" class="nt">DAST scanner containers</text>
+<text x="906" y="532" class="nb">ZAP · Nuclei · Nikto</text>
+<text x="906" y="551" class="nb">Baseline · Active · API workflow</text>
+</g>
+<g class="node" data-node="watchdog" id="node-watchdog" role="button" tabindex="0" aria-label="Executor watchdog">
+<title>An independent watchdog removes overdue scanner containers for its installation scope. Worker management has Docker socket access; application/scanner containers do not. Use dedicated executor hosts for stronger isolation.</title>
+<rect x="890" y="650" width="340" height="90" rx="10" class="card"/>
+<rect x="890" y="662" width="4" height="66" rx="2" class="accent"/>
+<text x="906" y="678" class="nt">Executor watchdog</text>
+<text x="906" y="702" class="nb">Scoped deadline cleanup</text>
+<text x="906" y="721" class="nb">Docker socket = host authority</text>
+</g>
+<g class="node" data-node="sonar" id="node-sonar" role="button" tabindex="0" aria-label="SonarQube subsystem">
+<title>SonarScanner submits source analysis to a persistent SonarQube backend. Devard retrieves results through the integration and checks analysis/revision identity. This is separate from the eight-engine static worker.</title>
+<rect x="1290" y="140" width="340" height="110" rx="10" class="card"/>
+<rect x="1290" y="152" width="4" height="86" rx="2" class="accent"/>
+<text x="1306" y="168" class="nt">SonarQube subsystem</text>
+<text x="1306" y="192" class="nb">SonarScanner → SonarQube</text>
+<text x="1306" y="211" class="nb">Own PostgreSQL + result gateway</text>
+</g>
+<g class="node" data-node="gateway" id="node-gateway" role="button" tabindex="0" aria-label="Controlled target gateway">
+<title>For an existing environment the gateway forwards only authorized traffic. An isolated Docker environment runs the application on a dedicated network. Secrets are referenced by approved authentication profiles.</title>
+<rect x="1290" y="350" width="340" height="110" rx="10" class="card"/>
+<rect x="1290" y="362" width="4" height="86" rx="2" class="accent"/>
+<text x="1306" y="378" class="nt">Controlled target gateway</text>
+<text x="1306" y="402" class="nb">DNS / address / redirect checks</text>
+<text x="1306" y="421" class="nb">Ports · paths · methods · RPS</text>
+</g>
+<g class="node" data-node="target" id="node-target" role="button" tabindex="0" aria-label="Approved application / API">
+<title>The requester proposes URL, scanners, authentication and scenario. The Security Approver defines network/API boundaries and approves or rejects. Scope-changing edits require a new decision; successful connectivity is required before scanning.</title>
+<rect x="1290" y="530" width="340" height="110" rx="10" class="card"/>
+<rect x="1290" y="542" width="4" height="86" rx="2" class="accent"/>
+<text x="1306" y="558" class="nt">Approved application / API</text>
+<text x="1306" y="582" class="nb">Existing QA / staging</text>
+<text x="1306" y="601" class="nb">or isolated local Docker target</text>
+</g>
+<g class="node" data-node="db" id="node-db" role="button" tabindex="0" aria-label="PostgreSQL">
+<title>Persistent application metadata and workflow storage. Approval versions, immutable snapshot identifiers and evidence bind security decisions to the actual scan context.</title>
+<rect x="535" y="810" width="290" height="100" rx="10" class="card"/>
+<rect x="535" y="822" width="4" height="76" rx="2" class="accent"/>
+<text x="551" y="838" class="nt">PostgreSQL</text>
+<text x="551" y="862" class="nb">Projects · identities · jobs</text>
+<text x="551" y="881" class="nb">Findings · policy · audit</text>
+</g>
+<g class="node" data-node="objects" id="node-objects" role="button" tabindex="0" aria-label="Object storage">
+<title>Immutable source archives and raw scanner artifacts live outside the relational database. Artifact access requires separate permissions and evidence hashes are checked.</title>
+<rect x="890" y="810" width="340" height="100" rx="10" class="card"/>
+<rect x="890" y="822" width="4" height="76" rx="2" class="accent"/>
+<text x="906" y="838" class="nt">Object storage</text>
+<text x="906" y="862" class="nb">SeaweedFS S3 + TLS gateway</text>
+<text x="906" y="881" class="nb">Snapshots · reports · artifacts</text>
+</g>
+<g class="node" data-node="gate" id="node-gate" role="button" tabindex="0" aria-label="Findings → Security Gate">
+<title>Execution status, coverage and policy verdict are distinct. A completed scanner can find vulnerabilities; a failed or partial scanner cannot be silently treated as zero findings. Hold and bounded waivers influence delivery decisions.</title>
+<rect x="1290" y="810" width="340" height="100" rx="10" class="card"/>
+<rect x="1290" y="822" width="4" height="76" rx="2" class="accent"/>
+<text x="1306" y="838" class="nt">Findings → Security Gate</text>
+<text x="1306" y="862" class="nb">Coverage · severity · freshness</text>
+<text x="1306" y="881" class="nb">Waivers · Hold · exact context</text>
+</g>
+<text x="30" y="665" class="zt">READING THE DIAGRAM</text>
+<text x="30" y="695" class="nb">Solid arrows: primary hand-offs</text>
+<text x="30" y="719" class="nb">Dashed arrows: supporting flows</text>
+<text x="30" y="755" class="nb">Logical topology, not a port map.</text>
+<text x="30" y="779" class="nb">Workers lease jobs through HTTPS;</text>
+<text x="30" y="803" class="nb">scanners do not read the database.</text>
+<text x="30" y="853" class="nb">Implemented ≠ fully accepted.</text>
+<text x="30" y="877" class="nb">See verification evidence for limits.</text>
+<text x="30" y="974" class="sub">Trust boundary: Docker socket access gives executor management host-level authority. API, UI and scanner jobs do not receive the socket.</text>
+</svg>
+</div>
+<p class="hint muted">Select a component, or focus it with Tab and press Enter, for its responsibility and boundaries. Scroll horizontally on smaller screens.</p>
+<aside class="panel" aria-live="polite">
+<h3 id="detail-title">Explore the architecture</h3>
+<p id="detail-body">Select a component. Arrows show principal hand-offs, not every network connection. All scanner results return through the authenticated control-plane API.</p>
+</aside>
+<section id="containers">
+<div class="eyebrow">PHYSICAL VIEW / FULL DOCKER METHOD</div>
+<h2>What actually runs on the host</h2>
+<p>The default installation uses one dedicated Linux-container Docker engine. The groups below are logical roles on that host. Moving executors to other hosts requires explicit enrollment, routing and storage planning.</p>
+<div class="host">
+<div class="host-title">DOCKER HOST <span>Native Linux · or the Linux engine provided by Docker Desktop</span>
+</div>
+<div class="host-grid">
+<article class="host-cell">
+<h3>Entry &amp; application</h3>
+<code>web</code>
+<code>api</code>
+<code>fetcher</code>
+<code>orchestrator</code>
+<code>temporal</code>
+<p>UI, decisions, source imports and durable coordination.</p>
+</article>
+<article class="host-cell">
+<h3>Executor management</h3>
+<code>static-runner</code>
+<code>dast-runner</code>
+<code>sonar-runner</code>
+<code>executor-watchdog</code>
+<p>Workers request jobs via the API. Management has Docker-socket authority.</p>
+</article>
+<article class="host-cell">
+<h3>Persistent services</h3>
+<code>postgres</code>
+<code>objects → seaweed</code>
+<code>sonar-gateway</code>
+<code>devard-sonar → devard-sonar-db</code>
+<code>metrics</code>
+<p>State survives container recreation when volumes are preserved.</p>
+</article>
+<article class="host-cell transient">
+<h3>Temporary execution</h3>
+<code>Static engine containers</code>
+<code>SonarScanner container</code>
+<code>DAST engine / gateway</code>
+<code>Approved local test app</code>
+<p>Created when needed. Scanner jobs receive bounded input and limits, not the Docker socket.</p>
+</article>
+</div>
+<p class="host-foot">Sibling containers on the same engine — no Docker-in-Docker daemon and no Devard-created guest VM in this method.</p>
+</div>
+<details>
+<summary>Bootstrap jobs are different from always-running services</summary>
+<p>
+<code>volume-init</code>, <code>temporal-schema</code>, <code>migrate</code> and <code>initialize</code> prepare directories, database schemas and initial application state. A successful exited bootstrap container is normal. It is not an unavailable application service.</p>
+</details>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Container / service</th>
+<th>Implementation</th>
+<th>Purpose</th>
+<th>Boundary / connection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>web</td>
+<td>Caddy + built React UI</td>
+<td>Serves the interface and forwards /api requests to the API. The browser runs the UI code.</td>
+<td>Browser / CI → HTTPS → API</td>
+</tr>
+<tr>
+<td>api</td>
+<td>Python / Django / ASGI</td>
+<td>Checks identities and permissions; manages projects, approvals, jobs, findings and Gate.</td>
+<td>PostgreSQL + object storage; no Docker socket</td>
+</tr>
+<tr>
+<td>orchestrator + temporal</td>
+<td>Python worker + Temporal service</td>
+<td>Advances durable scan workflows and handles retries/state transitions. The orchestrator shares core application code and database models.</td>
+<td>Workflows advance job state; scanners lease through API</td>
+</tr>
+<tr>
+<td>fetcher</td>
+<td>Source import worker</td>
+<td>Retrieves approved GitLab source at an exact revision and creates a source snapshot.</td>
+<td>GitLab credential stays out of scanner input</td>
+</tr>
+<tr>
+<td>static-runner</td>
+<td>Authenticated executor</td>
+<td>Leases static jobs and launches the selected applicable engines as sibling containers.</td>
+<td>Semgrep · Gitleaks · Syft · Grype · Trivy · OSV · Checkov · CodeQL</td>
+</tr>
+<tr>
+<td>dast-runner</td>
+<td>Authenticated executor</td>
+<td>Executes approved targets, authentication and API workflows inside the agreed scope.</td>
+<td>ZAP · Nuclei · Nikto; isolated target / controlled gateway</td>
+</tr>
+<tr>
+<td>sonar-runner + sonar-gateway</td>
+<td>Scanner worker + TLS gateway</td>
+<td>Submits Sonar analysis and provides the integration path to its backend.</td>
+<td>SonarScanner → SonarQube; analysis identity is checked</td>
+</tr>
+<tr>
+<td>devard-sonar + devard-sonar-db</td>
+<td>SonarQube + dedicated PostgreSQL</td>
+<td>Long-lived analysis subsystem, separate from the eight-engine static worker.</td>
+<td>Its own persistent database and volumes</td>
+</tr>
+<tr>
+<td>executor-watchdog</td>
+<td>Deadline monitor</td>
+<td>Removes expired scanner containers belonging to this installation.</td>
+<td>Docker management privilege; not a scanner</td>
+</tr>
+<tr>
+<td>postgres</td>
+<td>Application database</td>
+<td>Project metadata, permissions, runs, findings, approvals, audit records and Temporal databases.</td>
+<td>Persistent volume; private backend network</td>
+</tr>
+<tr>
+<td>objects + seaweed</td>
+<td>TLS object gateway + SeaweedFS</td>
+<td>Provides the internal S3-compatible path for snapshots and raw artifacts.</td>
+<td>Private backend/storage networks; persistent volume</td>
+</tr>
+<tr>
+<td>metrics</td>
+<td>Periodic exporter</td>
+<td>Produces operational metrics for monitoring integration.</td>
+<td>Metrics output; not an automatically installed monitoring suite</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="grid" style="margin-top:18px">
+<article class="box">
+<h3>Docker networks are not target approval</h3>
+<p>
+<code>backend</code> and <code>storage</code> are internal Compose networks; <code>outbound</code> permits necessary external communication. Sonar has a dedicated internal network. DAST adds per-target isolation / request boundaries. Merely attaching a runner to a network does not authorize scanning it.</p>
+</article>
+<article class="box">
+<h3>What is outside Devard?</h3>
+<p>Your existing GitLab and its GitLab Runner, optional OIDC provider, and existing applications are external systems. Devard does not install a new GitLab by default. A target app is launched locally only through the explicit local-environment workflow.</p>
+</article>
+</div>
+</section>
+<section id="flows">
+<h2>From input to delivery decision</h2>
+<h3>Static analysis / CI</h3>
+<div class="flow">
+<article class="box">
+<h3>Capture input</h3>
+<p>Upload source or import an approved GitLab branch, resolved to an exact commit. CI supplies pipeline and repository context.</p>
+</article>
+<article class="box">
+<h3>Schedule & lease</h3>
+<p>Persist a scan run, selected profiles and coverage requirements. Temporal advances orchestration; admitted workers lease applicable jobs.</p>
+</article>
+<article class="box">
+<h3>Execute & ingest</h3>
+<p>Isolated engines produce bounded reports. Validate evidence, normalize findings, preserve artifacts and source context.</p>
+</article>
+<article class="box">
+<h3>Evaluate Gate</h3>
+<p>Check coverage, freshness, risk, waivers and Hold against the exact context. CI consumes the verdict; configure GitLab enforcement separately.</p>
+</article>
+</div>
+<h3>Dynamic analysis / API workflows</h3>
+<div class="flow">
+<article class="box">
+<h3>Request target</h3>
+<p>Initiator describes ownership, URL, selected scanners, intensity, authentication and API steps with extraction and assertions.</p>
+</article>
+<article class="box">
+<h3>Review boundaries</h3>
+<p>Security Approver sets network and API scope, load and allowed modes; approves or rejects with a reason. Infrastructure must be compatible.</p>
+</article>
+<article class="box">
+<h3>Verify & scan</h3>
+<p>After approval, the assigned worker checks DNS, TLS and authentication. Successful connectivity enables reusable target-based scans.</p>
+</article>
+<article class="box">
+<h3>Retain evidence</h3>
+<p>Store HTTP evidence, coverage and diagnostics. Validate resolved variables against scope. Changes to approved configuration require renewed approval.</p>
+</article>
+</div>
+<p class="notice">An approved workflow is not blanket permission for Active attacks. HTTP methods do not prove business safety; use an isolated test identity or tenant.</p>
+</section>
+<section id="concepts">
+<h2>The terms behind the interface</h2>
+<div class="grid">
+<article class="box">
+<h3>Project → input → run → job → attempt</h3>
+<p>A <b>project</b> owns access and configuration. A <b>snapshot</b> is exact source content; a <b>target revision</b> is an approved application scope. A <b>run</b> groups the requested analysis, a <b>job</b> selects an engine, and an <b>attempt</b> records an execution or retry.</p>
+</article>
+<article class="box">
+<h3>Finding ≠ scanner report ≠ Gate</h3>
+<p>A native report is scanner evidence. A <b>finding</b> is the normalized issue you review and track. <b>Security Gate</b> evaluates policy using findings, required coverage, freshness, context, waivers and Hold. A completed scan can correctly produce a failing Gate.</p>
+</article>
+<article class="box">
+<h3>GitLab Runner ≠ Devard Runner</h3>
+<p>GitLab Runner executes your pipeline. Its CI job calls Devard. Devard's runner executes the security tools. They are separate programs, with different credentials and permissions.</p>
+</article>
+<article class="box">
+<h3>More containers ≠ microservices everywhere</h3>
+<p>The API, fetcher and orchestrator share application code and data models. They can be separate processes without being independent business services. Scanner execution is separated so heavy or untrusted work does not run inside the web API.</p>
+</article>
+</div>
+<p class="notice">Runner enrollment permits an executor identity to join a project. Admission makes it eligible for work. Target approval authorizes an application scope. These are three different decisions.</p>
+</section>
+<section id="access">
+<h2>Roles and trust boundaries</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Responsibility</th>
+<th>Important boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ASOC Administrator</td>
+<td>System configuration, users, integrations and global project access.</td>
+<td>Privileged actions remain audited; workflow-specific separation rules still apply.</td>
+</tr>
+<tr>
+<td>Organization / Group Owner</td>
+<td>Namespace, groups, project creation and membership administration.</td>
+<td>Namespace ownership alone does not grant all project source or findings permissions.</td>
+</tr>
+<tr>
+<td>Viewer</td>
+<td>Project, findings, runs, reports and Gate.</td>
+<td>No source, raw artifacts, logs or scan execution.</td>
+</tr>
+<tr>
+<td>Developer</td>
+<td>Static scans, source, logs, comments, assignment, waiver requests and runner registration.</td>
+<td>No DAST or triage solely from this role; runner registration is not admission.</td>
+</tr>
+<tr>
+<td>Security Analyst</td>
+<td>Developer rights plus triage, DAST, target editing and authentication-profile use.</td>
+<td>Cannot self-authorize a target merely by submitting it.</td>
+</tr>
+<tr>
+<td>Maintainer / Project Owner</td>
+<td>Integrations, settings, runner admission, targets, DAST and delivery actions. Owner manages privileged memberships and archive permission.</td>
+<td>These roles do not automatically include Analyst triage or authentication-profile use.</td>
+</tr>
+<tr>
+<td>Security Approver</td>
+<td>Viewer rights plus target approval, waiver decisions and delivery Hold.</td>
+<td>Not a scanner operator or source reader solely from this role.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Effective project access is the union of direct and inherited project roles. Backend authorization is authoritative.</p>
+</section>
+<section id="deployment">
+<h2>Deployment and operations</h2>
+<div class="grid">
+<article class="box">
+<h3>Single-host full Docker</h3>
+<p>
+<code>./devard docker up</code>
+</p>
+<p>Control plane, persistent stores, starter workers, SonarQube and watchdog on a dedicated Docker Engine. Scanner containers are siblings. No nested VM or Docker-in-Docker daemon.</p>
+<p>Without a domain: loopback-only https://devard.localhost, with a one-time browser trust step for the generated CA. For a shared server use --domain DOMAIN. Docker, cgroup v2, resources and kernel requirements still apply; ARM64 SonarScanner needs a working amd64 interpreter.</p>
+</article>
+<article class="box">
+<h3>Other supported packaging paths</h3>
+<p>Native full-stack installation, control-plane-only Compose, optional QEMU appliance and Kubernetes / Helm are separate deployment methods. Their acceptance status differs.</p>
+<p>Helm does not imply automatic multi-node scanner scheduling or high availability. Operators must design storage, routing, credentials and worker placement.</p>
+</article>
+<article class="box">
+<h3>Persistence and recovery</h3>
+<p>PostgreSQL stores metadata. S3 stores snapshots and artifacts. Temporal retains workflow state. SonarQube has its own database. Runtime credentials and integration secrets require a protected, separately recoverable copy.</p>
+<p>A graceful restart is not a backup drill. Verify isolated restore, object checksums and Gate replay before claiming recovery readiness.</p>
+</article>
+<article class="box">
+<h3>Execution isolation</h3>
+<p>The API and scanner jobs do not mount the Docker socket. Worker management and watchdog do; socket access is host-level authority.</p>
+<p>Use dedicated executor hosts for stronger separation. Project scope controls job admission but does not turn shared host administration into tenant isolation.</p>
+</article>
+</div>
+</section>
+<section id="evidence">
+<h2>Evidence, not implied certification</h2>
+<p class="notice">This is the implemented logical architecture, not a production-readiness certificate. Evidence and open checks are maintained separately.</p>
+<div class="grid">
+<article class="box">
+<h3>Earlier recorded acceptance (not rerun for this diagram)</h3>
+<p>887 automated tests passed; one optional bundle test skipped. 136 live permission/workflow checks passed. Eight real static engines produced vulnerable FAIL and clean PASS. SonarScanner and ZAP/Nuclei Baseline executed. Graceful stop/resume retained data. Real GitLab pipelines 95/97 produced FAIL/PASS; optional Keycloak SSO, authenticated API workflows and isolated PostgreSQL recovery were also verified.</p>
+</article>
+<article class="box">
+<h3>Latest deployment check · 05 December 2026</h3>
+<p>Debian 13 ARM64: fresh application state, local HTTPS and portable Docker volumes; eight static engines with FAIL/PASS, exact-revision Sonar analysis, ZAP/Nuclei complete and Nikto partial. Restart retained credentials, CA, project and scan history. 118 focused tests and the UI build passed.</p>
+<h3>Coverage limits</h3>
+<p>Nikto reported partial coverage. Native AMD64 full acceptance and actual Docker Desktop/WSL2 acceptance remain unverified. Public ACME, sustained load, crash recovery, multi-node behavior and all language/build combinations are not implied by local acceptance.</p>
+<p>
+<a href="https://github.com/devard-asoc/devard/blob/master/docs/deployment/compatibility.md">Read the current compatibility record</a>
+</p>
+</article>
+</div>
+</section>
+</main>
+<footer>Devard architecture · Source-backed documentation · See <a href="https://github.com/devard-asoc/devard/blob/master/docs/architecture/README.md">component-to-code map</a>. Inspired by the supplied SQB PULSE diagram layout and <a href="https://github.com/noahwilliamshaffer/DAST-SAST-Security-Testing-Pipeline">security pipeline reference</a>; component design and wording describe Devard.</footer>
+<script>const nodes={"users": {"title": "People & projects", "description": "Users work in a project context. Local password login is the default. OIDC SSO is optional. Project permissions are additive and enforced by the API, not by hidden buttons."}, "ci": {"title": "GitLab CI/CD", "description": "GitLab Runner executes pipeline jobs. It is separate from a Devard scanner worker. The CI client requests a check and polls the Security Gate. GitLab-side enforcement must be configured independently."}, "idp": {"title": "Identity provider", "description": "Devard validates state, nonce, issuer and ID-token claims. Identities bind to issuer + subject, never automatically to a matching email. SSO does not grant project permissions."}, "edge": {"title": "HTTPS ingress", "description": "Public ingress serves the static web application and proxies API requests. PostgreSQL, Temporal and object storage are not published as public services."}, "api": {"title": "Devard API", "description": "The control plane validates permissions and revisions, captures exact source or target identity, ingests bounded reports, normalizes findings and evaluates policy. It has no Docker socket."}, "orchestrator": {"title": "Orchestration", "description": "Temporal executes deterministic scan workflows. Activities advance database-backed run state; scanner workers authenticate, lease jobs, heartbeat and submit results through the API."}, "fetcher": {"title": "Source fetcher", "description": "A dedicated fetcher retrieves approved source revisions. Import preserves exact SHA and repository context. Source credentials stay separate from scanner jobs."}, "workers": {"title": "Project-scoped workers", "description": "Workers are processes in separate containers or isolated hosts. Registration does not authorize scanning. Admission and project scope determine eligible jobs; target approval is a separate decision."}, "static": {"title": "Static scanner containers", "description": "Pinned profiles define scanner images, rules and input coverage. Static scanners run as temporary sibling containers with deadlines and resource limits. Supported build/language combinations still require appropriate toolchains."}, "dast": {"title": "DAST scanner containers", "description": "DAST operates only against an approved target revision. The gateway enforces destination and request boundaries. Application authentication is distinct from Devard SSO. Partial coverage is not a clean scan."}, "watchdog": {"title": "Executor watchdog", "description": "An independent watchdog removes overdue scanner containers for its installation scope. Worker management has Docker socket access; application/scanner containers do not. Use dedicated executor hosts for stronger isolation."}, "sonar": {"title": "SonarQube subsystem", "description": "SonarScanner submits source analysis to a persistent SonarQube backend. Devard retrieves results through the integration and checks analysis/revision identity. This is separate from the eight-engine static worker."}, "gateway": {"title": "Controlled target gateway", "description": "For an existing environment the gateway forwards only authorized traffic. An isolated Docker environment runs the application on a dedicated network. Secrets are referenced by approved authentication profiles."}, "target": {"title": "Approved application / API", "description": "The requester proposes URL, scanners, authentication and scenario. The Security Approver defines network/API boundaries and approves or rejects. Scope-changing edits require a new decision; successful connectivity is required before scanning."}, "db": {"title": "PostgreSQL", "description": "Persistent application metadata and workflow storage. Approval versions, immutable snapshot identifiers and evidence bind security decisions to the actual scan context."}, "objects": {"title": "Object storage", "description": "Immutable source archives and raw scanner artifacts live outside the relational database. Artifact access requires separate permissions and evidence hashes are checked."}, "gate": {"title": "Findings \u2192 Security Gate", "description": "Execution status, coverage and policy verdict are distinct. A completed scanner can find vulnerabilities; a failed or partial scanner cannot be silently treated as zero findings. Hold and bounded waivers influence delivery decisions."}};function select(id){document.querySelectorAll('.node').forEach(n=>n.classList.toggle('selected',n.dataset.node===id));document.getElementById('detail-title').textContent=nodes[id].title;document.getElementById('detail-body').textContent=nodes[id].description}document.querySelectorAll('.node').forEach(n=>{n.addEventListener('click',()=>select(n.dataset.node));n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(n.dataset.node)}});});document.getElementById('search').addEventListener('input',e=>{const q=e.target.value.toLowerCase().trim();document.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!!q&&!JSON.stringify(nodes[n.dataset.node]).toLowerCase().includes(q))) });document.getElementById('zoom').addEventListener('change',e=>document.querySelector('.viewport svg').style.width=e.target.value+'%');document.getElementById('theme').addEventListener('click',e=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';e.target.textContent=dark?'Light theme':'Dark theme'});document.getElementById('print').addEventListener('click',()=>window.print());document.getElementById('export').addEventListener('click',()=>{const svg=document.querySelector('.viewport svg').cloneNode(true);svg.removeAttribute('style');svg.querySelectorAll('.node').forEach(n=>n.classList.remove('dim','selected'));const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));const a=document.createElement('a');a.href=url;a.download='devard-system-architecture.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});</script>
+</body>
+</html>
