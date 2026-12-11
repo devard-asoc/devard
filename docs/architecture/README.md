@@ -16,6 +16,9 @@ logical design, not a claim that every deployment or integration has passed acce
   Docker services/networks and a responsibility overview. The technical views
   distinguish build-time tools, browser code, persistent services and temporary jobs. Select a block for its responsibilities.
 - [Standalone SVG](devard-system-architecture.svg): embed in GitHub or presentations.
+- [Technical Mermaid diagrams](Devard_Technical_Mermaid.md): five source-derived
+  diagrams covering containers/protocols, Docker configuration, frontend, backend
+  and the local-login sequence.
 - [Verification evidence and open gates](../../infra/production/VERIFICATION.md).
 
 ## How to read the document
