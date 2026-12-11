@@ -12,7 +12,8 @@ logical design, not a claim that every deployment or integration has passed acce
   Download the HTML and open it locally; GitHub displays HTML source rather than
   executing the document.
 - [Infrastructure HTML](Devard_Infrastructure.html): single-host Docker topology,
-  persistent services, temporary jobs, network boundaries and selectable scan paths.
+  layered overview with clients, HTTPS entry, API modules, workers, data stores,
+  infrastructure and operational controls. Select a block for its responsibilities.
 - [Standalone SVG](devard-system-architecture.svg): embed in GitHub or presentations.
 - [Verification evidence and open gates](../../infra/production/VERIFICATION.md).
 
