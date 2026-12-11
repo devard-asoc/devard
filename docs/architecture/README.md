@@ -12,8 +12,9 @@ logical design, not a claim that every deployment or integration has passed acce
   Download the HTML and open it locally; GitHub displays HTML source rather than
   executing the document.
 - [Infrastructure HTML](Devard_Infrastructure.html): single-host Docker topology,
-  infographic with five responsibilities, dimensional service blocks and
-  top-to-bottom execution paths through ingress, API, workers and data stores. Select a block for its responsibilities.
+  four visual views: React frontend internals, Django backend internals,
+  Docker services/networks and a responsibility overview. The technical views
+  distinguish build-time tools, browser code, persistent services and temporary jobs. Select a block for its responsibilities.
 - [Standalone SVG](devard-system-architecture.svg): embed in GitHub or presentations.
 - [Verification evidence and open gates](../../infra/production/VERIFICATION.md).
 
