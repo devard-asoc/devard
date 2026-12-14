@@ -3,14 +3,348 @@
 <title>Devard • One scan, end to end</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#18191b;color:#eee;font:15px Arial,sans-serif}main{max-width:1700px;margin:auto;padding:1.4vw}#board{overflow:auto}svg{display:block;width:100%;min-width:940px}nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 3%}button{color:#eee;background:#24272b;border:1px solid #52565c;border-radius:7px;padding:10px 16px;font:inherit;cursor:pointer}button:hover,button:focus-visible,button[aria-pressed=true]{border-color:#f7c758;color:#f7c758}#position{margin-right:auto;color:#c7c9ce}g[role=button]{cursor:pointer}g[role=button]:hover text,g[role=button]:focus text{fill:#ffce58}summary{cursor:pointer;color:#99cec4}details{margin:14px 3%;max-width:880px;line-height:1.6;color:#c5c8cf}a{color:#f5cb6d}@media print{nav,details{display:none}svg{min-width:0}main{padding:0}@page{size:landscape;margin:0}}
+
+.guide{--ink:#1e3556;--dim:#465f78;--accent:#085e63;--line:#cad6e3;--paper:#fff;--tint:#e7f2f4;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,sans-serif;margin:32px 0;padding:clamp(16px,3vw,44px);border-radius:15px;overflow-wrap:anywhere}
+.guide.dark{--ink:#f0efeb;--dim:#bec9d5;--accent:#8cdece;--line:#3d4953;--paper:#1e2125;--tint:#27333a}
+.guide h1,.guide h2{font-family:Georgia,serif;line-height:1.2;margin:8px 0 16px}
+.guide h1{font-size:clamp(28px,3vw,45px)}
+.guide h2{font-size:clamp(23px,2vw,32px)}
+.guide a,.guide label,.jump{color:var(--accent);text-decoration:none;font-weight:600}
+.guide a:hover,.jump:hover{text-decoration:underline}
+.guide .layout{display:grid;grid-template-columns:minmax(245px,26%) minmax(0,1fr);gap:4vw;margin-top:30px}
+.guide aside{position:sticky;top:12px;align-self:start;max-height:94vh;overflow:auto;padding-right:12px}
+.guide input{font:inherit;color:inherit;background:transparent;width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;margin:6px 0}
+.guide .toc a{display:block;color:var(--dim);font-size:14px;padding:7px 4px;border-bottom:1px solid var(--line)}
+.guide .toc a[hidden]{display:none}
+.guide .toc a:hover,.guide .toc a.active{color:var(--accent);background:var(--tint)}
+.guide article{max-width:950px;scroll-margin:18px;padding:18px 0 34px;border-top:1px solid var(--line)}
+.guide article:target{border-color:var(--accent)}
+.guide small,.guide article a{color:var(--accent);font:600 14px system-ui}
+.guide p{margin:12px 0}
+.guide dl{margin:20px 0}
+.guide dl div{display:grid;grid-template-columns:32% 1fr;gap:20px;border-bottom:1px solid var(--line);padding:11px 0}
+.guide dt{font-weight:650}
+.guide dd{margin:0;color:var(--dim)}
+.guide .path{background:var(--tint);padding:12px 16px;border-left:3px solid var(--accent);font:15px/1.6 Menlo,monospace}
+.jump{display:inline-block;margin:8px 3%;color:#126059}
+#board a:hover rect,#board a:focus rect{stroke:#ffcc59;stroke-width:3}
+@media(max-width:850px){.guide .layout,.guide dl div{display:block}.guide aside{position:static;max-height:38vh;margin-bottom:22px}.guide dd{margin-top:5px}}
+@media print{.guide,.guide.dark{--paper:white;--ink:black;--dim:#333;--accent:#155255;--line:#aaa;--tint:#f0f4f6;font-size:12pt;margin:0;padding:0;break-before:page}.guide .layout{display:block}.guide aside,.guide a,.jump{display:none}.guide article[hidden]{display:block}.guide h2{break-after:avoid}.guide dl div,.guide .path{break-inside:avoid}}
 </style>
-<main><div id="board"></div>
+<main id="mapTop"><a class="jump" style="color:#8cdece" href="#guide">Как устроен Devard · 27 разделов ↓</a><div id="board"></div>
 <nav aria-label="Walkthrough"><button id="all">Full map</button><button id="back">← Back</button><button id="next">Next →</button><button id="play">Play</button><span id="position" aria-live="polite"></span><button id="save">Save PNG · 4K</button></nav>
 <details><summary>How to read the diagram</summary>
 <p>Select a line of pseudocode or use the arrow keys. Gold traces the selected operation. The static scan uses an imported GitLab commit. DAST and Sonar have separate execution paths shown for context. Lines show logical dependencies and request paths. Repeated database access uses the same PostgreSQL service.</p>
 <p>React Router and TanStack Query run in the browser. Caddy serves the Vite build and forwards API traffic. The Python API, fetcher and orchestrator share application models. Docker creates sibling containers. Only trusted management processes need the Docker socket. The watchdog cleans up expired jobs.</p>
 <p>On the Docker host, the internal backend network connects the application and PostgreSQL. The objects gateway bridges backend and storage. SonarQube has its own internal network and database. Runner registration and target approval are separate controls.</p>
-<p>Implementation sources include infra/production/compose.py, containers.py, starter_sonar.py, apps/web/src/useRunEvents.ts and apps/api/config/urls.py. The walkthrough format draws on <a href="https://www.youtube.com/watch?v=AhPWujejHCs&amp;t=2496">the final system walkthrough in the reference video</a>.</p></details></main>
+<p>Implementation sources include infra/production/compose.py, containers.py, starter_sonar.py, apps/web/src/useRunEvents.ts and apps/api/config/urls.py. The walkthrough format draws on <a href="https://www.youtube.com/watch?v=AhPWujejHCs&amp;t=2496">the final system walkthrough in the reference video</a>.</p></details>
+<section lang="ru" class="guide dark" id="guide">
+<small>DEVARD ASOC　/　FULL DOCKER</small>
+<h1>Как устроен Devard</h1>
+<p>27 разделов о компонентах и связях между ними. Выберите раздел или найдите технологию, имя контейнера, порт или файл.</p>
+<div class="layout"><aside><label for="lookup">Поиск по справочнику</label>
+<input id="lookup" type="search" placeholder="Например, Temporal или 8333">
+<div id="matches" role="status"></div><div class="toc">
+<a href="#part1">01 · Общая архитектура Devard</a>
+<a href="#part2">02 · Frontend · React и TypeScript</a>
+<a href="#part3">03 · Caddy · вход в систему</a>
+<a href="#part4">04 · Django API · обработка запросов</a>
+<a href="#part5">05 · Карта модулей бэкенда</a>
+<a href="#part6">06 · Аутентификация и права доступа</a>
+<a href="#part7">07 · Fetcher · импорт исходников</a>
+<a href="#part8">08 · Orchestrator · координация анализа</a>
+<a href="#part9">09 · Temporal · сохранение хода работы</a>
+<a href="#part10">10 · PostgreSQL · структурированные данные</a>
+<a href="#part11">11 · SeaweedFS · файлы и доказательства</a>
+<a href="#part12">12 · Objects Gateway · внутренний S3</a>
+<a href="#part13">13 · Devard Runners · исполнители</a>
+<a href="#part14">14 · Static Runner · восемь инструментов</a>
+<a href="#part15">15 · DAST Runner · работающие приложения</a>
+<a href="#part16">16 · Sonar · пять компонентов</a>
+<a href="#part17">17 · Docker Engine · среда исполнения</a>
+<a href="#part18">18 · Executor Watchdog · очистка</a>
+<a href="#part19">19 · Metrics · наблюдаемость</a>
+<a href="#part20">20 · Инициализация · порядок запуска</a>
+<a href="#part21">21 · Docker-сети · границы доступа</a>
+<a href="#part22">22 · Volumes · что переживает перезапуск</a>
+<a href="#part23">23 · GitLab · репозиторий и CI/CD</a>
+<a href="#part24">24 · Security Gate · решение о поставке</a>
+<a href="#part25">25 · Инвентарь · 20 контейнеров установки</a>
+<a href="#part26">26 · Технологический стек</a>
+<a href="#part27">27 · Эксплуатация · ограничения и развитие</a>
+</div></aside><div>
+<article id="part1"><small>DEVARD / 01</small><h2>Общая архитектура Devard</h2>
+<p>Devard объединяет проверки кода, зависимостей и работающих приложений. Ядро — модульное приложение Django. API, загрузчик исходников и оркестратор используют общий код и модели данных, но работают в отдельных контейнерах. Исполнители получают задания через API и запускают инструменты в Docker.</p>
+<p class="path">Пользователь → React → Caddy → Django → PostgreSQL и S3</p>
+<p class="path">GitLab → снимок коммита → статический анализ → Findings → Security Gate</p>
+<p>Рассмотрим один коммит. Сначала платформа сохраняет исходники и их идентификатор. Потом формирует задания, принимает отчёты и связывает наблюдения с находками. Решение о поставке относится к проверенной ревизии. Для DAST дополнительно требуется согласованная цель.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part2"><small>DEVARD / 02</small><h2>Frontend · React и TypeScript</h2>
+<p>В браузере React 19 строит интерфейс. TypeScript проверяет типы до выпуска, а контракты packages/contracts/client описывают ожидаемые ответы API. При сборке Node.js и pnpm устанавливают зависимости, TypeScript проверяет код, Vite создаёт HTML, JS и CSS в apps/web/dist. Финальный образ содержит Caddy и собранные файлы.</p>
+<dl>
+<div><dt>main.tsx</dt><dd>Создаёт React root, QueryClientProvider и BrowserRouter. Проверяет сессию и выбирает Login либо Shell с рабочим пространством.</dd></div>
+<div><dt>Shell.tsx · Projects.tsx</dt><dd>Шапка, выбор проекта, уведомления и список проектов на маршруте /.</dd></div>
+<div><dt>Workspace.tsx</dt><dd>/projects/:id/:tab связывает вкладку с проектом. Overview показывает сводку, Runners — исполнителей, Environments — цели.</dd></div>
+<div><dt>Scanning.tsx · DastScanning.tsx</dt><dd>Выбор входа и параметров проверки. RunPage на /scan-runs/:id показывает ход выполнения.</dd></div>
+<div><dt>Findings.tsx · FindingContent.tsx</dt><dd>Реестр и карточка /findings/:id с доказательствами. ProfilePage, SystemAdmin и GroupsPage обслуживают /profile, /admin и /groups.</dd></div>
+</dl>
+<p>React hooks хранят состояние форм. TanStack Query кеширует ответы в памяти браузера. api.ts отправляет JSON или FormData через fetch с cookie текущего сайта, передаёт CSRF-токен при изменениях и преобразует ошибки в ApiError.</p>
+<p>useRunEvents.ts открывает EventSource к /api/v1/scan-runs/{id}/events. Событие SSE заставляет обновить связанные запросы. При обрыве браузер переподключается, а периодические REST-запросы помогают восстановить актуальное состояние. При истечении сессии приложение очищает защищённый кеш.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part3"><small>DEVARD / 03</small><h2>Caddy · вход в систему</h2>
+<p>Контейнер web публикует TCP 80 и 443. В серверном режиме также используется UDP 443. Локальная установка привязывает веб-порты к 127.0.0.1. Caddy завершает TLS и отдаёт файлы React из /srv/devard.</p>
+<p class="path">GET /projects/… → оболочка React → запрос /api/v1/projects/… → api:8000</p>
+<p>Запросы /api/* и /health/* проксируются по HTTP во внутреннюю сеть. Браузер, GitLab CI и исполнители работают с публичным HTTPS-адресом Devard. Клиенту не нужен доступ к базе или внутреннему порту Uvicorn.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part4"><small>DEVARD / 04</small><h2>Django API · обработка запросов</h2>
+<p>Контейнер api запускает Uvicorn на порту 8000. В infra/production/entry.py задано два процесса по умолчанию. Значение DEVARD_API_WORKERS меняет их число. ASGI соединяет сервер с Django, а BodyLimit ограничивает объём входящего запроса.</p>
+<p class="path">Uvicorn → ASGI → middleware → config/urls.py → DRF → прикладные модули → ORM</p>
+<dl>
+<div><dt>SecurityMiddleware · SessionMiddleware</dt><dd>Применяют параметры безопасности HTTP и загружают состояние сессии.</dd></div>
+<div><dt>Common · CSRF · Authentication</dt><dd>Обрабатывают запрос, проверяют CSRF в нужных обработчиках и определяют пользователя. В production также включён XFrameOptionsMiddleware.</dd></div>
+<div><dt>Django REST Framework</dt><dd>Выбирает обработчик APIView, применяет аутентификацию и разрешения, разбирает тело запроса и формирует JSON.</dd></div>
+<div><dt>Django ORM</dt><dd>Модели, QuerySet и транзакции связывают Python с PostgreSQL. Миграции обновляют структуру БД. Отдельные обработчики обращаются к ORM напрямую.</dd></div>
+</dl>
+<p>GET /api/v1/session возвращает состояние входа. GET и POST /api/v1/projects обслуживают список и создание проектов. POST /api/v1/projects/{id}/scan-runs инициирует проверку. События, результаты и Gate запрашиваются по идентификатору запуска.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part5"><small>DEVARD / 05</small><h2>Карта модулей бэкенда</h2>
+<p>Файлы в apps/api/core разделяют обязанности внутри Django. Они используют общую модель данных.</p>
+<dl>
+<div><dt>authentication.py · authorization.py</dt><dd>Проверка сессии, членства и эффективных прав.</dd></div>
+<div><dt>password_login.py · oidc.py</dt><dd>Локальный вход, бюджет попыток и корпоративная аутентификация.</dd></div>
+<div><dt>project_views.py · system_admin.py</dt><dd>Проекты и управление платформой.</dd></div>
+<div><dt>execution.py · events.py</dt><dd>Задания, попытки, приём результатов и события интерфейса.</dd></div>
+<div><dt>dast.py · environments.py · environment_requests.py</dt><dd>Динамические проверки, настройки целей и согласование ревизий.</dd></div>
+<div><dt>runner_enrollment.py · runner_pools.py</dt><dd>Регистрация и управление группами исполнителей.</dd></div>
+<div><dt>gitlab.py · ci.py · sonar_execution.py</dt><dd>Работа с репозиториями, контекстом pipeline и анализом Sonar.</dd></div>
+<div><dt>triage.py · finding_enrichment.py</dt><dd>Решения аналитика, контекст и дополнительные сведения о находках.</dd></div>
+<div><dt>finding_lifecycle.py · correlations.py</dt><dd>Сравнение наблюдений между запусками и сопоставление результатов.</dd></div>
+<div><dt>gates.py · waivers.py · holds.py</dt><dd>Оценка политики, исключения по риску и блокировки поставки.</dd></div>
+<div><dt>sbom_services.py</dt><dd>Обработка перечней компонентов ПО.</dd></div>
+</dl>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part6"><small>DEVARD / 06</small><h2>Аутентификация и права доступа</h2>
+<p>При локальном входе React получает CSRF-токен через GET /api/v1/session. Затем POST /api/v1/session/login передаёт логин, пароль и CSRF. Django проверяет режим входа, формат данных и учётную запись. PasswordLoginWindow хранит счётчик в PostgreSQL и синхронизирует попытки между процессами API.</p>
+<p class="path">Успех → Django login → сессия и новый CSRF → список доступных проектов</p>
+<p>Неверные данные дают 403. При исчерпании бюджета попыток сервер возвращает 429 и Retry-After. При включённом SSO браузер переходит к OIDC-провайдеру. Сервер обменивает код с PKCE, сопоставляет внешнюю личность и открывает сессию Devard.</p>
+<dl>
+<div><dt>ASOC Administrator</dt><dd>Глобальные административные права. Owner организации и Group Owner управляют своими пространствами. Доступ к содержимому проектов зависит от проектных назначений.</dd></div>
+<div><dt>Viewer · Developer</dt><dd>Viewer читает сводки и результаты. Developer также работает с исходниками и логами, запускает статический анализ и может регистрировать исполнителей.</dd></div>
+<div><dt>Security Analyst</dt><dd>Наследует возможности Developer, выполняет триаж и DAST, использует профили авторизации в рамках разрешений.</dd></div>
+<div><dt>Maintainer · Owner проекта</dt><dd>Настраивают проект, интеграции и доступ. Owner управляет привилегированными ролями. Триаж и использование профиля авторизации требуют соответствующих прав.</dd></div>
+<div><dt>Security Approver</dt><dd>Согласовывает цели и исключения, управляет Hold. Для решений действуют правила независимости согласующего.</dd></div>
+</dl>
+<p>API проверяет полномочия на сервере. Прямые и унаследованные через группы назначения складываются. Видимость кнопки сама по себе не даёт доступа.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part7"><small>DEVARD / 07</small><h2>Fetcher · импорт исходников</h2>
+<p>Отдельный процесс services/fetcher получает разрешённый репозиторий и определяет SHA выбранной ревизии. Он загружает исходники, формирует снимок, сохраняет архив через S3 и записывает метаданные в PostgreSQL. Учётные данные репозитория остаются в контуре импорта.</p>
+<p>Если в 10:00 ветка main указывала на A, а в 10:02 получила B, завершившийся в 10:05 анализ A относится только к A. Карточка находки читает код из сохранённого снимка. Для нового коммита требуется собственное доказательство проверки.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part8"><small>DEVARD / 08</small><h2>Orchestrator · координация анализа</h2>
+<p>Процесс services/orchestrator выполняет Python-код workflows и activities. Он продвигает статическую проверку по этапам и учитывает зависимости. Например, при анализе SBOM сначала нужен перечень компонентов, затем его можно сопоставить с базой уязвимостей.</p>
+<p class="path">Снимок → применимые проверки → задания → попытки → обработка отчётов → оценка покрытия</p>
+<p>Параллельность зависит от профиля, доступных исполнителей и лимитов. Координатор отслеживает переходы состояния. Непосредственный запуск инструментов выполняют исполнители.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part9"><small>DEVARD / 09</small><h2>Temporal · сохранение хода работы</h2>
+<p>Сервис temporal принимает gRPC-соединения на 7233. Он хранит историю workflow в PostgreSQL. Если процесс оркестратора перезапустился через 25 минут длительной проверки, новый worker может восстановить ход координации из истории. Судьба уже запущенного контейнера дополнительно зависит от lease и состояния попытки.</p>
+<dl>
+<div><dt>Workflow · Activity</dt><dd>Workflow определяет последовательность процесса. Activity выполняет конкретную операцию с внешними эффектами.</dd></div>
+<div><dt>Task Queue · Worker</dt><dd>Очередь доставляет задачи Temporal процессу, который выполняет код workflow и activities. Сканеры получают свои задания через API Devard.</dd></div>
+<div><dt>Retry · Timeout · History</dt><dd>Правила повторов и сроки ограничивают выполнение. История позволяет воспроизвести принятые решения. Повтор операции с внешними эффектами требует защиты от дублирования.</dd></div>
+</dl>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part10"><small>DEVARD / 10</small><h2>PostgreSQL · структурированные данные</h2>
+<p>Контейнер postgres обслуживает протокол PostgreSQL с TLS на 5432. У приложения и Temporal отдельные базы на общем экземпляре PostgreSQL 16. SonarQube использует собственный экземпляр.</p>
+<dl>
+<div><dt>Доступ</dt><dd>Пользователи, сессии, организации, группы, проекты и назначения ролей.</dd></div>
+<div><dt>Запуски</dt><dd>Репозитории, SHA, снимки, задания, попытки, исполнители и ссылки на артефакты.</dd></div>
+<div><dt>Риск</dt><dd>Находки, наблюдения, ревизии целей, согласования, решения Gate, исключения и аудит.</dd></div>
+<div><dt>Temporal</dt><dd>История выполнения и данные поиска workflow.</dd></div>
+</dl>
+<p class="path">Проект → снимок → запуск → задание → попытка → артефакт</p>
+<p class="path">Проект → находка → наблюдения в запусках</p>
+<p class="path">Проект → окружение → ревизия → решение согласующего</p>
+<p>Это логические связи сущностей. Транзакции и блокировки защищают конкурирующие изменения, миграции описывают структуру таблиц.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part11"><small>DEVARD / 11</small><h2>SeaweedFS · файлы и доказательства</h2>
+<p>Контейнер seaweed предоставляет S3-совместимый интерфейс на внутреннем порту 8333. В объектном хранилище находятся архивы исходников и файловые артефакты, включая отчёты и SBOM. В БД остаются их идентификаторы, хеши и связь с запуском.</p>
+<p>При открытии файловой находки API проверяет право на исходники, находит точный снимок, извлекает файл и возвращает строки вокруг дефекта. На последней строке файла контекста после неё нет. Для зависимостей и DAST тип доказательства может быть другим.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part12"><small>DEVARD / 12</small><h2>Objects Gateway · внутренний S3</h2>
+<p>Отдельный контейнер objects запускает Caddy. Он принимает HTTPS на objects.internal:8333 и отправляет запрос по HTTP к seaweed:8333. Этим маршрутом пользуются API и загрузчик исходников.</p>
+<p class="path">backend → objects.internal:8333 → storage → seaweed:8333</p>
+<p>Шлюз подключён к двум сетям. Прямой внешний порт SeaweedFS для браузера не нужен. Сертификат и конфигурация внутреннего шлюза монтируются отдельно от публичного web.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part13"><small>DEVARD / 13</small><h2>Devard Runners · исполнители</h2>
+<p>Runner — отдельная программа со своей идентичностью. В полной Docker-установке она работает в контейнере. Регистрация связывает исполнителя с проектом и набором инструментов. Допуск, пауза, отзыв и лимит параллельности определяют возможность получать работу.</p>
+<p class="path">Heartbeat → запрос задания → lease → временный контейнер → отчёт → завершение попытки</p>
+<p>Heartbeat показывает время последнего контакта. Lease временно закрепляет задание за конкретным исполнителем. При нескольких runner подходящие задания могут распределяться параллельно. Когда свободных мест нет, задания ожидают.</p>
+<dl>
+<div><dt>static-runner</dt><dd>Обрабатывает снимки исходного кода и файловые входы.</dd></div>
+<div><dt>dast-runner</dt><dd>Проверяет согласованные приложения и сценарии.</dd></div>
+<div><dt>sonar-runner</dt><dd>Отправляет анализ в SonarQube и связывает его с ревизией.</dd></div>
+</dl>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part14"><small>DEVARD / 14</small><h2>Static Runner · восемь инструментов</h2>
+<p>services/runner выбирает применимые инструменты по профилю и входным данным, подготавливает рабочие каталоги и контролирует выполнение. Статические задания работают без сети. Базы и правила должны быть подготовлены заранее.</p>
+<dl>
+<div><dt>Semgrep</dt><dd>SAST. Находит конструкции в коде по правилам.</dd></div>
+<div><dt>CodeQL</dt><dd>SAST. Строит базу кода и анализирует семантику и потоки данных. Для части языков нужна сборка.</dd></div>
+<div><dt>Gitleaks</dt><dd>Secrets. Ищет признаки ключей, токенов и других секретов.</dd></div>
+<div><dt>Syft</dt><dd>SBOM. Составляет перечень пакетов и версий для дальнейшего анализа.</dd></div>
+<div><dt>Grype</dt><dd>SCA. Сопоставляет компоненты с известными уязвимостями.</dd></div>
+<div><dt>Trivy</dt><dd>Проверяет зависимости и поддерживаемые инфраструктурные входы согласно профилю.</dd></div>
+<div><dt>OSV-Scanner</dt><dd>Сопоставляет зависимости из поддерживаемых файлов с данными OSV.</dd></div>
+<div><dt>Checkov</dt><dd>IaC. Анализирует конфигурации инфраструктуры и Dockerfile.</dd></div>
+</dl>
+<p>Неприменимость инструмента, ошибка и нулевое число находок при полном покрытии имеют разный смысл. Смотрите состояние отдельного задания и покрытие в RunPage.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part15"><small>DEVARD / 15</small><h2>DAST Runner · работающие приложения</h2>
+<p>services/dast работает с запущенным приложением или API. Инициатор указывает адрес, принадлежность, режим, нагрузку, авторизацию и сценарий. Security Approver определяет допустимые сетевые и API-границы и принимает либо отклоняет заявку с причиной.</p>
+<p class="path">Заявка → согласование области → проверка подключения → доступная цель → отчёт</p>
+<p>После разрешения runner проверяет доступность, TLS и авторизацию. Изменение согласованной области требует нового решения. Для существующего приложения используется контролируемый шлюз, для локального стенда — отдельная сеть.</p>
+<dl>
+<div><dt>OWASP ZAP</dt><dd>Пассивный анализ и разрешённые активные проверки веб-приложения.</dd></div>
+<div><dt>Nuclei</dt><dd>Проверки по закреплённым шаблонам в пределах профиля.</dd></div>
+<div><dt>Nikto</dt><dd>Проверки веб-сервера и типовых ошибок конфигурации.</dd></div>
+</dl>
+<p>API-сценарий описывает упорядоченные запросы, извлечение значений и проверки ответов. Подставленные значения тоже должны оставаться в согласованных границах. При остановке или таймауте важен признак неполного покрытия.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part16"><small>DEVARD / 16</small><h2>Sonar · пять компонентов</h2>
+<p>Sonar анализирует отдельную ревизию. Отправка исходников и чтение результата идут разными путями.</p>
+<p class="path">sonar-runner → SonarScanner → HTTP 9000 → SonarQube → JDBC 5432 → sonar-db</p>
+<p class="path">Django → HTTPS 19090 → sonar-gateway → чтение результата SonarQube</p>
+<dl>
+<div><dt>sonar-runner</dt><dd>Получает задание и подготавливает снимок с привязкой к ревизии.</dd></div>
+<div><dt>SonarScanner</dt><dd>Временный клиент передаёт анализ серверу через внутреннюю сеть.</dd></div>
+<div><dt>devard-sonar</dt><dd>Постоянный сервер SonarQube обрабатывает задачу и ведёт историю анализов.</dd></div>
+<div><dt>devard-sonar-db</dt><dd>Отдельный PostgreSQL хранит настройки и данные SonarQube.</dd></div>
+<div><dt>sonar-gateway</dt><dd>Python HTTPS-сервис проверяет доступ и разрешённые пути. Через Docker exec читает состояние задачи, анализ проекта и Quality Gate у SonarQube.</dd></div>
+</dl>
+<p>Решение SonarQube относится к его собственному анализу. Общую политику поставки Devard оценивает отдельно.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part17"><small>DEVARD / 17</small><h2>Docker Engine · среда исполнения</h2>
+<p>В режиме Full Docker один движок запускает постоянные сервисы и соседние временные контейнеры. Он управляет образами, процессами, сетями, томами и лимитами ресурсов. На Linux дополнительная виртуальная машина Devard не требуется. Docker Desktop использует собственное Linux-окружение.</p>
+<p class="path">Исполнитель → /var/run/docker.sock → Docker Engine → временное задание</p>
+<p>Доступ к сокету даёт административные возможности на хосте. В этой конфигурации его получают управляющие исполнители, watchdog и sonar-gateway. Контейнеры API и самих сканеров работают без сокета. Проектные роли контролируют доступ к заданиям, но администратор общего хоста сохраняет широкие полномочия.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part18"><small>DEVARD / 18</small><h2>Executor Watchdog · очистка</h2>
+<p>Если runner завершился аварийно после запуска инструмента, контейнер задания может продолжать расходовать ресурсы. Независимый процесс services/containers/watchdog.py проверяет сроки заданий своей установки и удаляет просроченные контейнеры.</p>
+<p>Проверка watchdog_ready используется как условие старта исполнителей. Состояние конкретного задания и его отчёта отдельно учитывает API. Удаление зависшего контейнера не означает успешного анализа.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part19"><small>DEVARD / 19</small><h2>Metrics · наблюдаемость</h2>
+<p>Контейнер metrics запускает экспортёр infra.ops.metrics, записывает /metrics/devard.prom и после завершения ждёт 60 секунд. Файл в формате Prometheus сохраняется в томе metrics. Реальный интервал включает время выполнения экспорта.</p>
+<p class="path">Данные приложения → экспортёр → devard.prom → внешний сборщик → панели и оповещения</p>
+<p>Сбор файла, Prometheus, Grafana и централизованные логи требуют отдельной настройки. Для диагностики сопоставляйте длительность очереди, время выполнения задания, состояние runner и активность базы.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part20"><small>DEVARD / 20</small><h2>Инициализация · порядок запуска</h2>
+<dl>
+<div><dt>volume-init</dt><dd>Готовит каталоги и права для postgres, seaweed и metrics.</dd></div>
+<div><dt>temporal-schema</dt><dd>После готовности PostgreSQL создаёт и обновляет схемы Temporal.</dd></div>
+<div><dt>migrate</dt><dd>Применяет миграции Django к базе приложения.</dd></div>
+<div><dt>initialize</dt><dd>Ждёт успешной миграции, готовности Temporal и старта objects, затем инициализирует приложение.</dd></div>
+</dl>
+<p class="path">volume-init → PostgreSQL → temporal-schema → Temporal</p>
+<p class="path">volume-init → SeaweedFS → objects</p>
+<p class="path">PostgreSQL → migrate → initialize → API → web, fetcher, orchestrator, metrics</p>
+<p>Проверки готовности используют pg_isready, TCP 7233 и /health/ready. Для одноразовых задач Exited (0) означает штатное завершение. Условие started сообщает только о запуске процесса. Исполнители зависят от готовности watchdog.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part21"><small>DEVARD / 21</small><h2>Docker-сети · границы доступа</h2>
+<dl>
+<div><dt>backend</dt><dd>Внутренняя сеть для управления, PostgreSQL и Temporal.</dd></div>
+<div><dt>storage</dt><dd>Внутренняя сеть между objects и SeaweedFS.</dd></div>
+<div><dt>outbound</dt><dd>Сеть компонентов, которым требуется исходящее соединение, включая исполнителей.</dd></div>
+<div><dt>devard-sonar-internal</dt><dd>Изолированная сеть SonarQube, его базы и заданий SonarScanner.</dd></div>
+<div><dt>network none</dt><dd>Статические задания и подготовка томов выполняются без сети.</dd></div>
+<div><dt>Сети заданий</dt><dd>Отдельные окружения и локальные приложения используют сети, определяемые конфигурацией.</dd></div>
+</dl>
+<p>web и api подключены к backend и outbound. objects соединяет backend и storage. Назначение сети само по себе не даёт разрешения на проверку цели.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part22"><small>DEVARD / 22</small><h2>Volumes · что переживает перезапуск</h2>
+<dl>
+<div><dt>postgres · seaweed</dt><dd>Данные PostgreSQL и файлы объектного хранилища.</dd></div>
+<div><dt>metrics</dt><dd>Файл экспорта эксплуатационных метрик.</dd></div>
+<div><dt>caddy-data · caddy-config</dt><dd>Данные TLS и состояние Caddy.</dd></div>
+<div><dt>devard-sonar-db</dt><dd>Данные отдельного PostgreSQL для SonarQube.</dd></div>
+<div><dt>devard-sonar-data · devard-sonar-extensions · devard-sonar-logs</dt><dd>Данные, расширения и журналы сервера анализа.</dd></div>
+</dl>
+<p>Отдельно сохраняются конфигурация, сертификаты, идентичности исполнителей и ключи установки. При пересоздании контейнеров нужно подключать исходные тома. Для потери хоста требуется внешняя резервная копия и проверка согласованного восстановления БД, файлов и защищённой конфигурации.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part23"><small>DEVARD / 23</small><h2>GitLab · репозиторий и CI/CD</h2>
+<p>GitLab остаётся внешней системой. Fetcher импортирует ветку или конкретный SHA. GitLab Runner выполняет pipeline и вызывает Devard. Проверки внутри платформы выполняют Devard Runners с отдельными полномочиями.</p>
+<p class="path">Push → pipeline → контекст проекта и SHA → проверка → запрос Gate → статус CI</p>
+<p>Идентификаторы коммита и контекст Merge Request связывают решение с конкретным изменением. При новом коммите нужны актуальные результаты. Интеграции с задачами, merge и релизами требуют настроенных прав. Для блокировки слияния GitLab должен требовать успешный обязательный pipeline.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part24"><small>DEVARD / 24</small><h2>Security Gate · решение о поставке</h2>
+<p>Модуль gates.py проверяет применимость результата к ревизии, обязательное покрытие, находки, исключения и блокировки. Успешно завершившийся сканер может обнаружить критическую проблему и привести к отказу в поставке.</p>
+<dl>
+<div><dt>PASS</dt><dd>Условия применённой политики выполнены для проверенного контекста.</dd></div>
+<div><dt>FAIL</dt><dd>Условия нарушены, например, остался блокирующий риск или действует Hold.</dd></div>
+<div><dt>ERROR</dt><dd>Достоверную оценку сформировать не удалось. Проверьте диагностику обязательных заданий.</dd></div>
+</dl>
+<p>Waiver ограничивает исключение согласованным риском, сроком и областью. Hold блокирует поставку до снятия уполномоченным участником. После изменения решения нужна актуальная оценка. Ручная смена статуса находки сама по себе не подтверждает исправление в новом SHA.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part25"><small>DEVARD / 25</small><h2>Инвентарь · 20 контейнеров установки</h2>
+<p>В полной конфигурации предусмотрены 16 постоянных сервисов и 4 одноразовые задачи. Это состав по файлам установки. Фактическое число работающих контейнеров меняется во время проверок.</p>
+<dl>
+<div><dt>01–04 · Вход и приложение</dt><dd>web, api, fetcher, orchestrator</dd></div>
+<div><dt>05–09 · Данные и координация</dt><dd>temporal, postgres, seaweed, objects, metrics</dd></div>
+<div><dt>10–13 · Исполнение</dt><dd>static-runner, dast-runner, sonar-runner, executor-watchdog</dd></div>
+<div><dt>14–16 · Подсистема Sonar</dt><dd>sonar-gateway, devard-sonar, devard-sonar-db</dd></div>
+<div><dt>17–20 · Одноразовые задачи</dt><dd>volume-init, temporal-schema, migrate, initialize</dd></div>
+</dl>
+<p>Образы devard-web и devard-control имеют тег выпуска. Исполнители используют devard-executor:local. Образы инфраструктуры закреплены в images.lock.json. SonarQube и его база создаются установщиком отдельно. Временные контейнеры 12 интеграций анализа и локальных целей в число 20 не входят.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part26"><small>DEVARD / 26</small><h2>Технологический стек</h2>
+<dl>
+<div><dt>Интерфейс</dt><dd>React 19, TypeScript, React Router, TanStack Query, SSE. Сборка через pnpm и Vite. Тесты через Vitest и Playwright.</dd></div>
+<div><dt>Сервер</dt><dd>Caddy, Python 3.12, Uvicorn, ASGI, Django, Django REST Framework и Django ORM.</dd></div>
+<div><dt>Идентификация</dt><dd>Django Session Authentication, CSRF, OpenID Connect, PKCE и проектный RBAC.</dd></div>
+<div><dt>Состояние</dt><dd>PostgreSQL 16, SeaweedFS с интерфейсом S3, Temporal и gRPC.</dd></div>
+<div><dt>Исполнение</dt><dd>Docker Engine и Compose. Kubernetes с Helm описан как отдельный вариант установки.</dd></div>
+<div><dt>Интеграции</dt><dd>GitLab, GitLab CI, SonarQube и экспорт метрик для Prometheus.</dd></div>
+<div><dt>Инструменты</dt><dd>Semgrep, CodeQL, Gitleaks, Syft, Grype, Trivy, OSV-Scanner, Checkov, ZAP, Nuclei, Nikto и SonarScanner.</dd></div>
+</dl>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+<article id="part27"><small>DEVARD / 27</small><h2>Эксплуатация · ограничения и развитие</h2>
+<p>Выделенные исполнители отделяют выполнение проверок от HTTP-запросов. Снимки сохраняют связь результатов с кодом. История Temporal помогает продолжить координацию после перезапуска. В одноузловой установке эти сервисы всё же конкурируют за общие ресурсы.</p>
+<dl>
+<div><dt>Docker-хост и сокет</dt><dd>Отказ узла затрагивает всю установку. Для усиления изоляции оцените отдельные хосты управления и исполнения.</dd></div>
+<div><dt>PostgreSQL и Temporal</dt><dd>Измеряйте задержки запросов, соединения, дисковые операции и очередь workflow. При конкуренции рассмотрите отдельные серверы БД и отказоустойчивое развёртывание Temporal.</dd></div>
+<div><dt>API и SSE</dt><dd>Проверяйте длительные соединения, задержки ответов, частоту polling и загрузку отчётов до увеличения числа процессов.</dd></div>
+<div><dt>SonarQube</dt><dd>Измеряйте память, очередь анализа и задержки чтения через gateway. При высокой нагрузке рассмотрите отдельный узел.</dd></div>
+<div><dt>SeaweedFS и восстановление</dt><dd>Контролируйте рост архивов, сроки хранения и время восстановления. Проверяйте резервные копии на отдельном стенде.</dd></div>
+<div><dt>Наблюдаемость</dt><dd>Подключите сбор метрик, журналов и оповещений для контроля ошибок и очередей.</dd></div>
+</dl>
+<p>Это возможные ограничения, требующие измерений. При росте нагрузки сначала определите, где накапливается ожидание. Изоляция исполнителей и данных может дать больше пользы, чем разделение прикладных модулей Django.</p>
+<a href="#guide">↑ Оглавление</a>　<a href="#mapTop">↑ К схеме</a></article>
+</div></div></section>
+<script>
+(()=>{
+ const field=document.getElementById('lookup')
+ const chapters=[...document.querySelectorAll('.guide article')]
+ const items=[...document.querySelectorAll('.guide .toc a')]
+ function filter(){
+  const query=field.value.trim().toLowerCase()
+  let count=0
+  chapters.forEach((chapter,index)=>{
+   const hit=chapter.textContent.toLowerCase().includes(query)
+   chapter.hidden=items[index].hidden=!hit
+   if(hit)count++
+  })
+  document.getElementById('matches').textContent=query?'Найдено разделов — '+count:''
+ }
+ field.oninput=filter
+ function select(){
+  const idx=chapters.findIndex(c=>'#'+c.id===location.hash)
+  items.forEach((a,n)=>a.classList.toggle('active',idx===n))
+  if(idx>=0 && chapters[idx].hidden){field.value='';filter();chapters[idx].scrollIntoView()}
+ }
+ window.addEventListener('hashchange',select)
+ select()
+})()
+</script>
+</main>
 <script>
 const gold='#ffcc59',white='#f1eee7',gray='#a8afb9',mint='#7edac4',blue='#8bbcfb',violet='#bda4ee',orange='#f0a779'
 const steps=[
@@ -55,6 +389,8 @@ add('</g>')
 box(628,162,924,556,'#4a5058','none',16,'6 7')
 txt(649,186,'DOCKER HOST',gray,13,'Menlo')
 function node(a,x,y,w,title,sub,c,kind='server'){
+const chapter={'React':2,'GitLab':23,'Caddy':3,'Django API':4,'PostgreSQL':10,'S3 gateway':12,'SeaweedFS':11,'Fetcher':7,'Orchestrator':8,'Temporal':9,'Runners':13,'Docker Engine':17,'Temporary scanners':14}
+add(`<a href="#part${chapter[title]}" aria-label="${title}"><title>${title} · Open guide</title>`)
 let active=live(a),col=active?gold:c
 box(x,y,w,76,col,active?'#352f21':'#202326',9)
 let X=x+15,Y=y+23
@@ -63,7 +399,7 @@ if(kind==='db')add('<ellipse cx="13" cy="5" rx="12" ry="4"/><path d="M1 5v21c0 6
 else if(kind==='screen')add('<rect y="2" width="27" height="20" rx="2"/><path d="M13 22v6M5 28h16M0 8h27"/>')
 else if(kind==='job')add('<path d="M13 0 26 7 13 14 0 7ZM0 7v16l13 7 13-7V7M13 14v16"/>')
 else add('<rect y="1" width="26" height="12" rx="2"/><rect y="17" width="26" height="12" rx="2"/><path d="M5 7h3m-3 16h3m5-16h8m-8 16h8"/>')
-add('</g>');txt(x+53,y+31,title,col,17,'Arial','start',700);txt(x+53,y+54,sub,white,13)
+add('</g>');txt(x+53,y+31,title,col,17,'Arial','start',700);txt(x+53,y+54,sub,white,13);add('</a>')
 }
 node([1,3,8],459,244,151,'React','TS · Query',blue,'screen')
 node([2,9],459,393,151,'GitLab','Repo · CI',orange,'screen')
@@ -125,7 +461,10 @@ el('play').onclick=()=>{
  timer=setInterval(()=>{show(current+1);if(current===9)stop()},6500)
 }
 el('board').onclick=e=>{const g=e.target.closest('[data-step]');if(g)go(+g.dataset.step)}
+document.querySelector('a.jump').addEventListener('click',stop)
+el('board').addEventListener('click',e=>{if(e.target.closest('a'))stop()})
 document.onkeydown=e=>{
+ if(e.target.closest('.guide'))return
  if(e.key==='ArrowRight')go(current+1)
  if(e.key==='ArrowLeft')go(current-1)
  if(e.target.dataset.step && ['Enter',' '].includes(e.key)){
