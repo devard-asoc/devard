@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Devard • One scan, end to end</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#18191b;color:#eee;font:15px Arial,sans-serif}main{max-width:1700px;margin:auto;padding:1.4vw}#board{overflow:auto}svg{display:block;width:100%;min-width:940px}nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 3%}button{color:#eee;background:#24272b;border:1px solid #52565c;border-radius:7px;padding:10px 16px;font:inherit;cursor:pointer}button:hover,button:focus-visible,button[aria-pressed=true]{border-color:#f7c758;color:#f7c758}#position{margin-right:auto;color:#c7c9ce}g[role=button]{cursor:pointer}g[role=button]:hover text,g[role=button]:focus text{fill:#ffce58}summary{cursor:pointer;color:#99cec4}details{margin:14px 3%;max-width:880px;line-height:1.6;color:#c5c8cf}a{color:#f5cb6d}@media print{nav,details{display:none}svg{min-width:0}main{padding:0}@page{size:landscape;margin:0}}
+</style>
+<main><div id="board"></div>
+<nav aria-label="Walkthrough"><button id="all">Full map</button><button id="back">← Back</button><button id="next">Next →</button><button id="play">Play</button><span id="position" aria-live="polite"></span><button id="save">Save PNG · 4K</button></nav>
+<details><summary>How to read the diagram</summary>
+<p>Select a line of pseudocode or use the arrow keys. Gold traces the selected operation. The static scan uses an imported GitLab commit. DAST and Sonar have separate execution paths shown for context. Lines show logical dependencies and request paths. Repeated database access uses the same PostgreSQL service.</p>
+<p>React Router and TanStack Query run in the browser. Caddy serves the Vite build and forwards API traffic. The Python API, fetcher and orchestrator share application models. Docker creates sibling containers. Only trusted management processes need the Docker socket. The watchdog cleans up expired jobs.</p>
+<p>On the Docker host, the internal backend network connects the application and PostgreSQL. The objects gateway bridges backend and storage. SonarQube has its own internal network and database. Runner registration and target approval are separate controls.</p>
+<p>Implementation sources include infra/production/compose.py, containers.py, starter_sonar.py, apps/web/src/useRunEvents.ts and apps/api/config/urls.py. The walkthrough format draws on <a href="https://www.youtube.com/watch?v=AhPWujejHCs&amp;t=2496">the final system walkthrough in the reference video</a>.</p></details></main>
+<script>
+const gold='#ffcc59',white='#f1eee7',gray='#a8afb9',mint='#7edac4',blue='#8bbcfb',violet='#bda4ee',orange='#f0a779'
+const steps=[
+['One scan','the whole system','Select a line to trace a request','The browser starts a run. Workers execute the checks. The API records the evidence and evaluates policy.'],
+['Open Devard','the first request','GET /api/v1/session','Caddy serves the React build and forwards the session request to Django.'],
+['Import code','pin the revision','snapshot = import(commit_sha)','The fetcher imports a specific GitLab commit. PostgreSQL stores metadata and SeaweedFS holds the archive.'],
+['Start a scan','record the request','run = start(snapshot, key)','The API checks project permissions and records the run. An idempotency key identifies a repeated submission.'],
+['Coordinate work','durable progress','advance_workflow(run)','The orchestrator runs static workflows through Temporal. PostgreSQL persists workflow state.'],
+['Lease a job','project authorization','job = lease(static_runner)','The static runner requests work over HTTPS through Caddy. The API checks the runner identity.'],
+['Run the tool','temporary isolation','report = execute(job)','The runner asks Docker to start a temporary scanner with mounted inputs, a deadline and networking disabled.'],
+['Collect evidence','retain the report','submit(report, coverage)','The runner submits results through the API. The application records findings and retains raw evidence in object storage.'],
+['Refresh the UI','live run events','on_event(refresh_queries)','Server-sent events notify React. TanStack Query refreshes the run and findings, with polling as a fallback.'],
+['Evaluate policy','the delivery decision','verdict = evaluate_gate(run)','The API checks coverage and findings against policy. GitLab CI can request the verdict for its pipeline.']]
+function draw(i){
+let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" aria-label="Devard scan execution diagram"><rect width="1600" height="900" fill="#18191b"/>'
+const add=v=>s+=v
+function txt(x,y,v,c=white,z=17,font='Arial',anchor='start',w=400){add(`<text x="${x}" y="${y}" fill="${c}" font-size="${z}" font-family="${font}" text-anchor="${anchor}" font-weight="${w}">${v}</text>`)}
+function box(x,y,w,h,c,b='#202326',r=10,d=''){add(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${b}" stroke="${c}" stroke-width="1.5" stroke-dasharray="${d||'none'}"/>`)}
+function line(d,c,w=1.8){add(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`)}
+const live=a=>a.includes(i)
+function edge(a,d,x,y,label,angle=0){
+let c=live(a)?gold:'#838d98'
+line(d,c,live(a)?3.5:1.7)
+let [u,v]=d.match(/-?\d+/g).slice(-2)
+add(`<path transform="translate(${u} ${v}) rotate(${angle})" fill="${c}" d="M0 0l-10 -5v10Z"/>`)
+if(label){box(x-label.length*3.8-6,y-14,label.length*7.6+12,20,'none','#18191b',3);txt(x,y,label,c,13,'Menlo','middle')}
+}
+txt(46,48,'DEVARD   /   SYSTEM DESIGN',mint,15,'Menlo')
+txt(1550,48,'FULL DOCKER     /     '+String(i).padStart(2,'0')+' — 09',gray,15,'Menlo','end')
+add(`<text x="46" y="108" fill="${white}" font-family="Georgia" font-size="46" font-weight="700">${steps[i][0]}<tspan dx="18" font-size="37" font-weight="400" fill="${gray}">· ${steps[i][1]}</tspan></text>`)
+box(45,158,390,556,'#41464d','#1d2023')
+txt(69,193,'scan  /  pseudocode',gray,17,'Menlo')
+line('M46 212H434','#41464d')
+steps.slice(1).forEach((st,k)=>{
+let y=242+52*k,n=k+1
+add(`<g role="button" tabindex="0" data-step="${n}" aria-label="${st[0]}">`)
+box(46,y-20,388,46,n===i?gold:'none',n===i?'#393323':'#1d2023',3)
+txt(64,y+8,'0'+n,n===i?gold:'#899099',15,'Menlo')
+txt(101,y+8,st[2],n===i?gold:k%2?mint:blue,16,'Menlo')
+add('</g>')
+})
+box(628,162,924,556,'#4a5058','none',16,'6 7')
+txt(649,186,'DOCKER HOST',gray,13,'Menlo')
+function node(a,x,y,w,title,sub,c,kind='server'){
+let active=live(a),col=active?gold:c
+box(x,y,w,76,col,active?'#352f21':'#202326',9)
+let X=x+15,Y=y+23
+add(`<g transform="translate(${X} ${Y})" stroke="${col}" fill="none" stroke-width="1.7">`)
+if(kind==='db')add('<ellipse cx="13" cy="5" rx="12" ry="4"/><path d="M1 5v21c0 6 24 6 24 0V5M1 15c0 6 24 6 24 0"/>')
+else if(kind==='screen')add('<rect y="2" width="27" height="20" rx="2"/><path d="M13 22v6M5 28h16M0 8h27"/>')
+else if(kind==='job')add('<path d="M13 0 26 7 13 14 0 7ZM0 7v16l13 7 13-7V7M13 14v16"/>')
+else add('<rect y="1" width="26" height="12" rx="2"/><rect y="17" width="26" height="12" rx="2"/><path d="M5 7h3m-3 16h3m5-16h8m-8 16h8"/>')
+add('</g>');txt(x+53,y+31,title,col,17,'Arial','start',700);txt(x+53,y+54,sub,white,13)
+}
+node([1,3,8],459,244,151,'React','TS · Query',blue,'screen')
+node([2,9],459,393,151,'GitLab','Repo · CI',orange,'screen')
+node([1,3,5,7,8,9],665,244,165,'Caddy','web · TLS',blue)
+node([1,3,5,7,8,9],918,244,192,'Django API','ASGI · DRF',blue)
+node([2,3,4,7,9],1320,194,206,'PostgreSQL','App + Temporal',mint,'db')
+node([2,7],1320,331,206,'S3 gateway','Caddy · objects',mint)
+node([2,7],1320,470,206,'SeaweedFS','Source + reports',mint,'db')
+node([2],665,393,165,'Fetcher','Exact SHA',orange)
+node([4],918,393,192,'Orchestrator','Python worker',violet)
+node([4],1137,393,151,'Temporal','Workflows',violet)
+node([5,6,7],665,584,199,'Runners','Static · DAST · Sonar',violet)
+node([6],961,584,191,'Docker Engine','Sibling containers',orange,'job')
+node([6],1240,584,286,'Temporary scanners','Static · DAST · SonarScanner',orange,'job')
+edge([1,3,8],'M610 282 L665 282',636,273,'443')
+edge([1,3,5,7,8,9],'M830 282 L918 282',874,270,'HTTP 8000')
+edge([2],'M610 431 L665 431',637,420,'SHA')
+edge([1,3,7,9],'M1110 261 L1190 261 L1190 239 L1320 239',1215,230,'SQL/TLS 5432')
+edge([7],'M1110 297 L1260 297 L1260 351 L1320 351',1186,288,'HTTPS 8333')
+edge([2,7],'M1423 407 L1423 470',1423,444,'S3 8333',90)
+edge([2],'M830 419 L866 419 L866 204 L1295 204 L1295 209 L1320 209',981,196,'snapshot metadata')
+edge([2],'M830 448 L888 448 L888 365 L1320 365',1012,357,'S3 HTTPS 8333')
+edge([4],'M1010 320 L1010 393',0,0,'',90)
+edge([4],'M1110 430 L1137 430',0,0,'')
+edge([4],'M1137 446 L1110 446',0,0,'',180)
+txt(1121,490,'gRPC 7233',live([4])?gold:gray,13,'Menlo','middle')
+edge([4],'M1288 441 L1303 441 L1303 260 L1320 260',0,0,'')
+edge([5,7],'M689 584 L645 584 L645 307 L665 307',645,530,'443')
+edge([6],'M864 622 L961 622',912,610,'Unix socket')
+edge([6],'M1152 622 L1240 622',1195,610,'create')
+txt(669,697,'Watchdog cleans up expired jobs',gray,14)
+if(i===6){
+ txt(669,526,'Semgrep · Gitleaks · Syft · Grype · Trivy · OSV · Checkov · CodeQL',gold,17)
+ txt(669,553,'Static tools run only when applicable to the snapshot.',gray,15)
+}
+txt(1522,697,'Static jobs run offline   /   DAST requires an approved target',gray,14,'Arial','end')
+line('M46 758H1551','#454a51')
+txt(48,798,steps[i][2],gold,22,'Menlo')
+txt(48,843,steps[i][3],white,20)
+return s+'</svg>'
+}
+const el=id=>document.getElementById(id)
+let current=0,timer
+function show(n){
+ current=(n+10)%10
+ el('board').innerHTML=draw(current)
+ el('position').textContent=current?current+' / 9 · '+steps[current][0]:'Overview · Select any line'
+ el('all').setAttribute('aria-pressed',current===0)
+}
+function stop(){clearInterval(timer);timer=null;el('play').textContent='Play'}
+function go(n){stop();show(n)}
+el('all').onclick=()=>go(0)
+el('next').onclick=()=>go(current+1)
+el('back').onclick=()=>go(current-1)
+el('play').onclick=()=>{
+ if(timer)return stop()
+ if(!current||current===9)show(1)
+ el('play').textContent='Pause'
+ timer=setInterval(()=>{show(current+1);if(current===9)stop()},6500)
+}
+el('board').onclick=e=>{const g=e.target.closest('[data-step]');if(g)go(+g.dataset.step)}
+document.onkeydown=e=>{
+ if(e.key==='ArrowRight')go(current+1)
+ if(e.key==='ArrowLeft')go(current-1)
+ if(e.target.dataset.step && ['Enter',' '].includes(e.key)){
+ e.preventDefault();go(+e.target.dataset.step);document.querySelector('[data-step="'+current+'"]').focus()
+ }
+}
+el('save').onclick=()=>{
+ const canvas=document.createElement('canvas'),img=new Image(),n=current
+ canvas.width=3840;canvas.height=2160
+ img.onload=()=>{canvas.getContext('2d').drawImage(img,0,0,3840,2160);const a=document.createElement('a');a.download='Devard-'+n+'.png';a.href=canvas.toDataURL();a.click()}
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(draw(n).replace('<svg ','<svg width="3840" height="2160" '))
+}
+show(0)
+</script></html>
