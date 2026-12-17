@@ -7,6 +7,7 @@ logical design, not a claim that every deployment or integration has passed acce
 
 ![Devard system architecture](devard-system-architecture.svg)
 
+- [Illustrated architecture maps in Russian · PDF](Devard_Maps_RU.pdf) and [standalone system map · SVG](Devard_Map_RU.svg)
 - [Russian architecture handbook · PDF, 27 sections](Devard_Architecture_RU.pdf)
 - [Interactive, offline HTML](Devard_System_Architecture.html): component details,
   keyboard navigation, zoom, search, light/dark themes, SVG export and print/PDF.
