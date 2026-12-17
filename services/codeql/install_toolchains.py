@@ -1,12 +1,10 @@
-"""Install the verified Linux/arm64 tool archives next to the CodeQL bundle."""
+"""Install the verified Linux tool archives next to the CodeQL bundle."""
 
 import argparse
-import hashlib
-import os
-import shutil
-import tempfile
-import urllib.request
 from pathlib import Path
+
+from .archives import fetch_archive
+from .distribution import tools_for
 
 BASE = {
     "kotlin": "https://github.com/JetBrains/kotlin/releases/download/v2.3.21/",
@@ -18,26 +16,9 @@ BASE = {
 
 
 def install(directory, architecture="arm64"):
-    from .distribution import tools_for
     directory.mkdir(parents=True, exist_ok=True)
     for lang, (name, algorithm, digest) in tools_for(architecture).items():
-        path = directory / name
-        if path.exists():
-            with path.open("rb") as stream:
-                if hashlib.file_digest(stream, algorithm).hexdigest() == digest:
-                    continue
-        with tempfile.NamedTemporaryFile(dir=directory, delete=False) as target:
-            temporary = Path(target.name)
-        try:
-            with urllib.request.urlopen(BASE[lang] + name, timeout=120) as response:
-                with temporary.open("wb") as output:
-                    shutil.copyfileobj(response, output)
-            with temporary.open("rb") as stream:
-                if hashlib.file_digest(stream, algorithm).hexdigest() != digest:
-                    raise ValueError(f"Checksum mismatch for {name}")
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        fetch_archive(BASE[lang] + name, directory / name, algorithm, digest)
 
 
 if __name__ == "__main__":
