@@ -75,6 +75,14 @@ install Docker, extract the source/release and enter its directory. For local us
 ./devard docker up
 ```
 
+**Behind a corporate proxy?** Docker Engine must be able to pull images.
+For installation downloads, the launcher reads `HTTP_PROXY`, `HTTPS_PROXY`
+and `NO_PROXY` (also lowercase). To supply a single proxy, run
+`DEVARD_PROXY=http://proxy.example.com:3128 ./devard docker up`.
+Use `./devard docker doctor` with the same environment to diagnose download
+failures. See [corporate proxies and TLS inspection](docs/deployment/containers.md#corporate-proxies-and-tls-inspection)
+for daemon settings, CA certificates and required destinations.
+
 Open `https://devard.localhost` after bootstrap. Export and trust the local public
 CA once in your browser/OS with `./devard docker ca > devard-ca.crt`.
 Local mode exposes web ports only on loopback. For a shared server, point your DNS
@@ -96,7 +104,7 @@ Password login is the default; SSO is optional and GitLab is not installed.
 The starter prepares the first project and its workers. Repository connections,
 application build settings and DAST target approvals remain project-specific.
 
-**Host requirements:** a Linux-container Docker daemon with a local Unix socket and cgroup v2;
+**Host requirements:** a Linux-container Docker daemon with BuildKit, the Buildx plugin, a local Unix socket and cgroup v2;
 recommended 8 CPU cores, 20 GiB RAM and 120 GiB free disk. SonarQube needs
 `vm.max_map_count >= 524288`; ARM64 also needs amd64 binfmt support for SonarScanner.
 The operator needs permission to use Docker. This is not a guarantee of compatibility

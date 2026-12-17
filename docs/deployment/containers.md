@@ -61,7 +61,8 @@ DAST destinations still require approval; installation does not authorize target
 
 Requirements:
 
-- A local Linux-container Docker daemon with a Unix socket and cgroup v2. CPU, memory,
+- A local Linux-container Docker daemon with BuildKit, the Buildx plugin, a Unix socket and cgroup v2.
+  Check the plugin with `docker buildx version`. CPU, memory,
   PID limits and seccomp must be supported. Remote Docker contexts are not supported.
 - Recommended: at least 8 CPU cores, 20 GiB RAM and 120 GiB free disk for the full
   stack and concurrent analyses. Installation needs internet access.
@@ -82,6 +83,91 @@ Use `DEVARD_STATE=/srv/devard-state` on **every** command to select another stat
 path. The default is `/var/lib/devard`. Use `--admin-username NAME` on first install
 if needed. Advanced first-install configuration uses a private `config.json` as
 in the native deployment; do not combine it with `--domain`.
+
+## Corporate proxies and TLS inspection
+
+**Image pulls and installer downloads use separate network settings.** A browser
+or shell that can reach the internet does not establish that Docker can pull
+images or that containers can reach the proxy. Devard leaves the host's global
+proxy, DNS, certificate store and Docker daemon configuration unchanged.
+
+### 1. Check Docker Engine access
+
+If the daemon needs a proxy to reach Docker Hub or GHCR, follow
+[Docker's daemon proxy guide](https://docs.docker.com/engine/daemon/proxy/).
+On Linux, merge the proxy settings into the existing daemon configuration and
+schedule a restart if required. Docker Desktop uses its own proxy settings.
+If the proxy re-signs registry certificates, configure
+[CA trust for Docker](https://docs.docker.com/engine/network/ca-certs/) as well.
+The installer cannot supply a CA to a daemon that is still fetching its first image.
+
+### 2. Run the installer with the proxy
+
+If your shell already exports `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, run
+the normal install command. Lowercase names work too. `DEVARD_PROXY` overrides
+both proxy URLs. Use an address reachable from containers. Inside a container,
+`127.0.0.1` points to that container. Include any additional direct destinations
+in the comma-separated `NO_PROXY` list. The launcher adds loopback and internal
+service names.
+
+For a shared server behind a TLS-inspecting proxy, replace the example proxy,
+hostname and CA path with your organization's values and run this single command.
+
+```sh
+DEVARD_PROXY=http://proxy.example.com:3128 \
+DEVARD_PROXY_CA=/etc/company/tls-inspection-ca.pem \
+./devard docker up --domain security.your-company.tld
+```
+
+Omit `DEVARD_PROXY_CA` if the proxy uses standard trusted certificates.
+Otherwise, supply an absolute path to a readable PEM file of approved **public
+CA certificates only**. Keep it outside the repository. The Grype database updater
+runs as UID 1000 and needs read access to this mounted public file. This CA is
+separate from the local browser certificate exported by `./devard docker ca`.
+
+If `sudo` is required, export the settings first and preserve only the names
+you need, for example `sudo --preserve-env=DEVARD_PROXY,DEVARD_PROXY_CA ./devard docker up`
+for loopback mode, where local policy allows it. Avoid placing credentials in
+commands or shared logs. [Proxy environment variables](https://docs.docker.com/engine/cli/proxy/)
+may be visible to Docker administrators.
+
+These settings cover installation. Plan runtime access separately for Caddy
+certificate issuance and renewal, GitLab, optional OIDC and approved DAST
+targets. Static scan jobs retain their network isolation.
+
+### 3. Diagnose a failed download
+
+Run this optional check with the same proxy variables and CA as the installation.
+It can run before Devard has any state.
+
+```sh
+./devard docker doctor
+```
+
+The check reuses or pulls pinned bootstrap images and probes HTTPS destinations
+from a disposable container. It leaves application state untouched. Cached images
+can mask a registry outage. A successful probe cannot guarantee permission to
+download large archives, follow every redirect or issue a public certificate.
+
+| Failure | Next check |
+|---|---|
+| Bootstrap image pull fails | Docker daemon proxy, registry DNS, certificate trust and rate limits |
+| HTTP 407 | Proxy authentication and whether the intended variables reached the installer |
+| Unknown CA during package installation | PEM certificate chain and `DEVARD_PROXY_CA` in the installation environment |
+| Timeout or HTTP 403 on a specific download | Proxy allowlist, redirect destinations, response size limits and timeouts |
+
+Use these HTTPS destinations as a starting point for the network team.
+Allow necessary authentication, redirect and artifact delivery endpoints too.
+
+| Download | Destinations |
+|---|---|
+| Container images | `auth.docker.io`, `registry-1.docker.io`, `ghcr.io` and their blob delivery hosts |
+| Image builds | `deb.debian.org`, `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org` |
+| Scanner data | [Grype](https://oss.anchore.com/docs/reference/grype/configuration/) at `grype.anchore.io`, `ghcr.io`, `osv-vulnerabilities.storage.googleapis.com`, `codeload.github.com` |
+| CodeQL and language tools | `github.com`, `release-assets.githubusercontent.com`, `static.rust-lang.org`, `nodejs.org`, `go.dev`, `dl.google.com`, `dotnetcli.blob.core.windows.net` |
+
+After correcting the failure, repeat the original `up` command with the same
+domain, state path and proxy settings. Preserve the installation keys and volumes.
 
 ## What runs
 
