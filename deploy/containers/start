@@ -2,14 +2,15 @@
 # Full stack on a local Linux-container Docker daemon; no nested daemon or VM.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-command -v docker >/dev/null 2>&1 || { echo 'Install Docker Engine or Docker Desktop first.' >&2; exit 2; }
 if [ "$#" -eq 0 ]; then set -- up; fi
 case "${1:-}" in -h|--help)
   echo './devard docker up [--domain YOUR_DOMAIN] [--admin-username NAME]'
   echo 'Without a domain: loopback-only https://devard.localhost (one-time browser CA trust required).'
-  echo './devard docker status|logs|check|credentials|ca|stop'
+  echo 'Optional installation environment: DEVARD_PROXY, DEVARD_PROXY_CA (absolute PEM path), NO_PROXY'
+  echo './devard docker doctor|status|logs|check|credentials|ca|stop'
   exit 0;;
 esac
+command -v docker >/dev/null 2>&1 || { echo 'Install Docker Engine or Docker Desktop first.' >&2; exit 2; }
 if [ -n "${DEVARD_DOCKER_SOCKET:-}" ]; then
   ENDPOINT="unix://$DEVARD_DOCKER_SOCKET"
 else
@@ -22,9 +23,9 @@ export DOCKER_HOST="$ENDPOINT"
 PORTABLE=${DEVARD_PORTABLE:-0}
 case "$(uname -s):$(docker info --format '{{.OperatingSystem}}')" in Linux:*Docker\ Desktop*|Darwin:*) PORTABLE=1;; Linux:*) ;; *) echo 'Use macOS, Linux or a WSL2 shell with Docker Linux containers.' >&2; exit 2;; esac
 IMAGE=devard-executor:local
-if [ "$1" = up ]; then
-  docker build --pull -t "$IMAGE" -f "$ROOT/deploy/containers/Dockerfile" "$ROOT"
-fi
+case "$1" in
+  up|doctor) . "$ROOT/deploy/containers/network";;
+esac
 MOUNT_SOCKET=$SOCKET
 if [ "$PORTABLE" = 1 ]; then
   [ -z "${DEVARD_STATE:-}" ] || { echo 'Portable mode uses DEVARD_STATE_VOLUME, not a client filesystem path.' >&2; exit 2; }
@@ -56,10 +57,17 @@ else
 fi
 case "$STATE" in /*) ;; *) echo 'State path must be absolute.' >&2; exit 2;; esac
 case "$STATE" in *[!a-zA-Z0-9/_.-]*|/|/etc|/usr|/var|/home|/root) echo 'Use a dedicated state directory.' >&2; exit 2;; esac
+set -- "$IMAGE" "$@" --state "$STATE"
+if [ "$2" = up ]; then
+  set -- -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY -e http_proxy -e https_proxy -e no_proxy "$@"
+  if [ -n "${DEVARD_PROXY_CA:-}" ]; then
+    set -- --mount "type=bind,src=$DEVARD_PROXY_CA,dst=/run/devard-ca.pem,readonly" -e DEVARD_PROXY_CA "$@"
+  fi
+fi
 exec docker run --rm --init \
   --mount "type=bind,src=$MOUNT_SOCKET,dst=/var/run/docker.sock" \
   --mount "type=bind,src=$ROOT,dst=$ROOT,readonly" \
   --volume "$STATE:$STATE" --workdir "$ROOT" \
   --env "DEVARD_HOST_SOCKET=$MOUNT_SOCKET" \
   --env DEVARD_STATE_VOLUME --env DEVARD_SOURCE_VOLUME \
-  "$IMAGE" "$@" --state "$STATE"
+  "$@"

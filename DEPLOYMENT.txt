@@ -2,6 +2,10 @@ DEVARD — DEPLOYING ON A LINUX SERVER
 Release identity and exact source commit: RELEASE.json inside the bundle.
 
 FULL DOCKER STACK — NO GUEST VM
+For local access on the server use ./devard docker up (loopback only).
+Behind a corporate proxy, configure registry access for Docker Engine first.
+Set DEVARD_PROXY and, if needed, DEVARD_PROXY_CA (absolute public CA PEM path).
+Run ./devard docker doctor to check connectivity. See docs/deployment/containers.md.
 After installing Docker Engine, verifying/extracting the source or release and
 entering its directory, run:
   ./devard docker up --domain security.your-company.tld

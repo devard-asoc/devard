@@ -337,16 +337,9 @@ def main():
         bundle.chmod(0o444)
     for child in ("tmp", "watchdog", "jobs"):
         (home / child).mkdir(exist_ok=True)
-    ownership(home)
-    if (state / "compose.json").exists():
-        existing = json.loads((state / "compose.json").read_text())["services"]
-        workers = [
-            name
-            for name in ("static-runner", "dast-runner", "sonar-runner", "sonar-gateway")
-            if name in existing
-        ]
-        if workers:
-            subprocess.run([*compose, "stop", *workers], check=True)
+    from infra.production.install_network import download_args, prepare_images
+
+    # Do all image transfers before stopping existing executors.
     bridge = (
         subprocess.check_output(
             [
@@ -362,8 +355,19 @@ def main():
         .strip()
     )
     (state / "starter-host-address").write_text(bridge)
-    # Only watchdog is needed before scanner preparation. No worker sees missing credentials.
     doc = executor_manifest(state)
+    prepare_images(doc)
+    ownership(home)
+    if (state / "compose.json").exists():
+        existing = json.loads((state / "compose.json").read_text())["services"]
+        workers = [
+            name
+            for name in ("static-runner", "dast-runner", "sonar-runner", "sonar-gateway")
+            if name in existing
+        ]
+        if workers:
+            subprocess.run([*compose, "stop", *workers], check=True)
+    # Only watchdog is needed before scanner preparation. No worker sees missing credentials.
     watchdog_doc = {
         "services": {"executor-watchdog": doc["services"]["executor-watchdog"]},
         "networks": {"outbound": {}},
@@ -418,6 +422,7 @@ def main():
                 for key in ("HOME", "TMPDIR", "DEVARD_WATCHDOG_HEARTBEAT", "DEVARD_EXECUTOR_SCOPE")
                 for arg in ("-e", f"{key}={env[key]}")
             ],
+            *download_args(),
             "--entrypoint",
             "python",
             IMAGE,
@@ -443,6 +448,7 @@ def main():
             "deploy",
             "--state",
             str(state),
+            "--prebuilt",
             "--starter-profile",
             str(prepared / "profile.json"),
         ],

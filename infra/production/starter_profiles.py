@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import platform
 import re
 import sys
@@ -221,8 +222,22 @@ def prepare_database(profile, directory):
         cache = directory / ("grype-db-" + uuid.uuid4().hex)
         cache.mkdir(mode=0o777)
         cache.chmod(0o777)
+        from infra.production.install_network import download_args
+
+        # Only the database updater needs outbound access. Scanner jobs remain offline.
+        network = (
+            download_args(grype=True) if os.environ.get("ASOC_CONTAINER_ENGINE") == "docker" else []
+        )
         subprocess.run(
-            [*base, "--volume", str(cache) + ":/db:rw,Z", profile["image"], "db", "update"],
+            [
+                *base,
+                *network,
+                "--volume",
+                str(cache) + ":/db:rw,Z",
+                profile["image"],
+                "db",
+                "update",
+            ],
             check=True,
         )
         subprocess.run(["podman", "unshare", "chmod", "-R", "a+rX", str(cache)], check=True)
@@ -285,4 +300,8 @@ def install(state, source):
 
 
 if __name__ == "__main__":
+    if os.environ.get("ASOC_CONTAINER_ENGINE") == "docker":
+        from infra.production.install_network import download_environment
+
+        download_environment()
     prepare(sys.argv[1])

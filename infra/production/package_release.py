@@ -149,7 +149,10 @@ def build(output):
         + release
         + "/DEPLOYMENT.txt\nDocumentation: "
         + release
-        + "/infra/production/README.md\nNo credentials or local database included. Configure once, then: sudo ./devard deploy\n"
+        + "/docs/deployment/containers.md\nNo credentials or local database included.\n"
+        "From the extracted directory, check connectivity with ./devard docker doctor\n"
+        "Local access only: ./devard docker up\n"
+        "Server with DNS: ./devard docker up --domain YOUR_HOSTNAME\n"
     )
     print(
         json.dumps(

@@ -38,3 +38,14 @@ def check(info, kernel_map_count=None):
     if info.get("MemTotal", 0) < 18 * 1024**3 or info.get("NCPU", 0) < 8:
         return ["Recommended Docker allocation: 8 CPUs, 20 GiB RAM and 120 GiB free disk."]
     return []
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+
+    try:
+        for message in check(json.load(sys.stdin)):
+            print(message, file=sys.stderr)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None

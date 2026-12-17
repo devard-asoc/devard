@@ -114,7 +114,14 @@ def main():
     )
     parser.add_argument("--admin-username", help="Initial administrator (default: devard-admin)")
     parser.add_argument("--starter-profile", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--prebuilt", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.prebuilt and not (
+        args.action == "deploy"
+        and args.starter_profile
+        and os.environ.get("ASOC_CONTAINER_ENGINE") == "docker"
+    ):
+        parser.error("Prebuilt images are only used by the full Docker installer")
     if args.action == "configure":
         if args.domain or args.admin_username:
             parser.error("Use --domain with deploy / ./devard up")
@@ -169,8 +176,16 @@ def main():
         if os.geteuid() != 0:
             raise SystemExit("Run deploy as root (runtime file ownership is restricted)")
         run("config", "--quiet")
-        run("build", "--pull")
-        run("up", "-d", "--wait", "--wait-timeout", "300")
+        if not args.prebuilt:
+            run("build", "--pull")
+        run(
+            "up",
+            "-d",
+            "--wait",
+            "--wait-timeout",
+            "300",
+            *(["--no-build"] if args.prebuilt else []),
+        )
         if args.starter_profile:
             run(
                 "run",

@@ -2,16 +2,20 @@ ARG PYTHON_IMAGE
 ARG POSTGRES_IMAGE
 FROM ${POSTGRES_IMAGE} AS pgtools
 FROM ${PYTHON_IMAGE} AS runtime
+# Identical dependency layer in the executor and API images.
+COPY requirements.production.txt /tmp/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked --mount=type=secret,id=devard_ca \
+    --mount=type=bind,source=deploy/containers/dependencies,target=/tmp/dependencies \
+    sh /tmp/dependencies pip
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 # Source archives are validated locally before upload to S3. The container root
 # is read-only; /tmp is the bounded, non-executable tmpfs supplied by Compose.
 ENV APPSEC_ARTIFACT_ROOT=/tmp/devard-artifacts
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssl postgresql-client \
-    && rm -rf /var/lib/apt/lists/* \
+RUN --mount=type=secret,id=devard_ca \
+    --mount=type=bind,source=deploy/containers/dependencies,target=/tmp/dependencies \
+    sh /tmp/dependencies apt ca-certificates git openssl postgresql-client \
     && groupadd -g 10001 devard && useradd -u 10001 -g 10001 -m devard
 WORKDIR /opt/devard
-COPY requirements.production.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt
 COPY --from=pgtools /usr/lib/postgresql/16/bin/pg_dump /usr/local/bin/pg_dump
 COPY --from=pgtools /usr/lib/postgresql/16/bin/pg_restore /usr/local/bin/pg_restore
 COPY apps/api apps/api

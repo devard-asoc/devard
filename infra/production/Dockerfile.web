@@ -4,7 +4,9 @@ FROM ${NODE_IMAGE} AS build
 WORKDIR /build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
-RUN npm install --global pnpm@10.22.0 && pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=devard_ca \
+    --mount=type=bind,source=deploy/containers/dependencies,target=/tmp/dependencies \
+    sh /tmp/dependencies web
 COPY apps/web apps/web
 COPY packages packages
 COPY integrations integrations

@@ -61,7 +61,8 @@ DAST destinations still require approval; installation does not authorize target
 
 Requirements:
 
-- A local Linux-container Docker daemon with BuildKit, the Buildx plugin, a Unix socket and cgroup v2.
+- A local Linux-container Docker daemon with BuildKit, a Unix socket and cgroup v2.
+  On native Linux the launcher can use Buildx from its pinned Docker CLI image if the host plugin is missing. Docker Desktop needs its Buildx plugin.
   Check the plugin with `docker buildx version`. CPU, memory,
   PID limits and seccomp must be supported. Remote Docker contexts are not supported.
 - Recommended: at least 8 CPU cores, 20 GiB RAM and 120 GiB free disk for the full
@@ -144,7 +145,7 @@ It can run before Devard has any state.
 ./devard docker doctor
 ```
 
-The check reuses or pulls pinned bootstrap images and probes HTTPS destinations
+The check validates host resources and kernel settings, reuses or pulls pinned bootstrap images and probes HTTPS destinations
 from a disposable container. It leaves application state untouched. Cached images
 can mask a registry outage. A successful probe cannot guarantee permission to
 download large archives, follow every redirect or issue a public certificate.

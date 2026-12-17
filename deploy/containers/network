@@ -1,0 +1,83 @@
+# Sourced by start for provisioning only. Pass proxy names, never URLs, in argv.
+http_proxy=${DEVARD_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}
+https_proxy=${DEVARD_PROXY:-${https_proxy:-${HTTPS_PROXY:-$http_proxy}}}
+http_proxy=${http_proxy:-$https_proxy}
+no_proxy="localhost,127.0.0.1,::1,devard.localhost,api,web,postgres,temporal,objects.internal,sonar.internal${no_proxy:+,${no_proxy}}"
+# Include the uppercase list as well, without discarding user exclusions.
+if [ -n "${NO_PROXY:-}" ]; then no_proxy="$no_proxy,$NO_PROXY"; fi
+export http_proxy https_proxy no_proxy
+export HTTP_PROXY="$http_proxy" HTTPS_PROXY="$https_proxy" NO_PROXY="$no_proxy"
+if [ -n "$https_proxy" ]; then
+  echo 'Devard: installation proxy enabled. Registry pulls use Docker Engine settings.'
+fi
+if [ -n "${DEVARD_PROXY_CA:-}" ]; then
+  case "$DEVARD_PROXY_CA" in *,*) echo 'Use a PEM file path without commas.' >&2; exit 2;; /*) ;; *) echo 'DEVARD_PROXY_CA needs an absolute PEM file path.' >&2; exit 2;; esac
+  if [ ! -r "$DEVARD_PROXY_CA" ] || [ ! -f "$DEVARD_PROXY_CA" ] ||
+     ! grep -q 'BEGIN CERTIFICATE' "$DEVARD_PROXY_CA" || grep -q 'PRIVATE KEY' "$DEVARD_PROXY_CA"; then
+    echo 'DEVARD_PROXY_CA must contain public CA certificates only.' >&2
+    exit 2
+  fi
+  export DEVARD_PROXY_CA
+fi
+
+ensure_image() {
+  docker image inspect "$1" >/dev/null 2>&1 && return 0
+  echo "Devard: downloading $1"
+  for delay in 2 5 0; do
+    if docker pull "$1" >/dev/null; then return 0; fi
+    if [ "$delay" -gt 0 ]; then sleep "$delay"; fi
+  done
+  echo 'Registry pull failed. Check DNS, Docker Engine proxy, registry access and daemon CA trust. Shell proxy settings alone cannot configure dockerd. See docs/deployment/containers.md.' >&2
+  exit 1
+}
+
+build_executor() {
+  if [ -n "${DEVARD_PROXY_CA:-}" ]; then
+    set -- --secret "id=devard_ca,src=$DEVARD_PROXY_CA"
+  fi
+  set -- "$@" --build-arg HTTP_PROXY --build-arg HTTPS_PROXY --build-arg NO_PROXY \
+    --build-arg http_proxy --build-arg https_proxy --build-arg no_proxy \
+    -t "$IMAGE" -f "$ROOT/deploy/containers/Dockerfile" "$ROOT"
+  if docker buildx version >/dev/null 2>&1; then
+    DOCKER_BUILDKIT=1 docker build "$@"
+  elif [ "$PORTABLE" = 0 ]; then
+    echo 'Using Buildx from the pinned Docker CLI image.'
+    if [ -n "${DEVARD_PROXY_CA:-}" ]; then
+      set -- --mount "type=bind,src=$DEVARD_PROXY_CA,dst=$DEVARD_PROXY_CA,readonly" "$CLI_IMAGE" build "$@"
+    else
+      set -- "$CLI_IMAGE" build "$@"
+    fi
+    docker run --rm --entrypoint docker --mount "type=bind,src=$SOCKET,dst=/var/run/docker.sock" \
+      --mount "type=bind,src=$ROOT,dst=$ROOT,readonly" --env DOCKER_BUILDKIT=1 \
+      -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY -e http_proxy -e https_proxy -e no_proxy "$@"
+  else
+    echo 'Install Docker Buildx for Docker Desktop.' >&2
+    return 1
+  fi
+}
+
+PYTHON_IMAGE=$(sed -n 's/^ARG PYTHON_IMAGE=//p' "$ROOT/deploy/containers/Dockerfile")
+CLI_IMAGE=$(sed -n 's/^ARG DOCKER_CLI_IMAGE=//p' "$ROOT/deploy/containers/Dockerfile")
+ensure_image "$PYTHON_IMAGE"
+# Run the same checks before building images or provisioning any persistent state.
+host_ok=1
+docker info --format '{{json .}}' | docker run --rm -i --network=none "$PYTHON_IMAGE" \
+  python -c "$(cat "$ROOT/infra/production/host_checks.py")" || host_ok=0
+if [ "$host_ok" = 0 ] && [ "$1" != doctor ]; then exit 2; fi
+ensure_image "$CLI_IMAGE"
+if [ "$1" = doctor ]; then
+  set --
+  if [ -n "${DEVARD_PROXY_CA:-}" ]; then
+    set -- --mount "type=bind,src=$DEVARD_PROXY_CA,dst=/run/devard-ca.pem,readonly" --env DEVARD_PROXY_CA
+  fi
+  docker run --rm -i "$@" -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY -e http_proxy -e https_proxy -e no_proxy \
+    "$PYTHON_IMAGE" python - < "$ROOT/infra/production/install_network.py"
+  [ "$host_ok" = 1 ] || exit 2
+  exit 0
+fi
+echo 'Devard: building the installation image'
+if ! build_executor; then
+  echo 'Devard: retrying build. Check BuildKit, Debian and PyPI access if it fails.' >&2
+  sleep 3
+  build_executor || { echo 'Run ./devard docker doctor for download diagnostics.' >&2; exit 1; }
+fi

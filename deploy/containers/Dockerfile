@@ -3,13 +3,17 @@ ARG DOCKER_CLI_IMAGE=docker@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80
 ARG PYTHON_IMAGE=library/python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 FROM ${DOCKER_CLI_IMAGE} AS tools
 FROM ${PYTHON_IMAGE}
+# Identical dependency layer in the executor and API images.
+COPY requirements.production.txt /tmp/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked --mount=type=secret,id=devard_ca \
+    --mount=type=bind,source=deploy/containers/dependencies,target=/tmp/dependencies \
+    sh /tmp/dependencies pip
 COPY --from=tools /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=tools /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=tools /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl git \
-    && rm -rf /var/lib/apt/lists/*
-COPY requirements.production.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt
+RUN --mount=type=secret,id=devard_ca \
+    --mount=type=bind,source=deploy/containers/dependencies,target=/tmp/dependencies \
+    sh /tmp/dependencies apt ca-certificates openssl git
 # Curated source for Docker Desktop, where sibling-container bind paths belong
 # to the daemon VM, not the macOS/Windows client filesystem.
 COPY apps /opt/devard-source/apps

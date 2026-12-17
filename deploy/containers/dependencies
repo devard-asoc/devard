@@ -1,0 +1,29 @@
+#!/bin/sh
+# Installation-only trust. No private CA, proxy configuration or keys in the image.
+set -eu
+bundle=/tmp/devard-build-ca.crt
+trap 'rm -f "$bundle"' EXIT
+if [ "$1" != web ]; then cat /etc/ssl/certs/ca-certificates.crt > "$bundle"; fi
+if [ -f /run/secrets/devard_ca ]; then
+  printf '\n' >> "$bundle"
+  cat /run/secrets/devard_ca >> "$bundle"
+  export NODE_EXTRA_CA_CERTS=/run/secrets/devard_ca
+fi
+case "$1" in
+  apt)
+    shift
+    # Some networks allow HTTPS CONNECT but reject unencrypted package traffic.
+    sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
+    apt-get -o Acquire::Retries=3 -o Acquire::https::CaInfo="$bundle" update --error-on=any
+    apt-get -o Acquire::Retries=3 -o Acquire::https::CaInfo="$bundle" install -y --no-install-recommends "$@"
+    rm -rf /var/lib/apt/lists/*
+    ;;
+  pip)
+    pip install --disable-pip-version-check --cert "$bundle" --timeout 90 --retries 5 --require-hashes -r /tmp/requirements.txt
+    ;;
+  web)
+    npm install --global pnpm@10.22.0
+    pnpm install --frozen-lockfile
+    ;;
+  *) exit 2;;
+esac
