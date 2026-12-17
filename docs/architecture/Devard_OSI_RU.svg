@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1240" height="960" viewBox="0 0 1240 960" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="2780" style="max-width:100%;height:auto" viewBox="0 0 1920 2780" role="img" aria-labelledby="title desc">
 <title id="title">Devard ASOC · Архитектура Docker по уровням OSI</title>
 <desc id="desc">React, Caddy, Django, PostgreSQL, SeaweedFS, оркестрация Temporal и три раннера для двенадцати инструментов анализа. Виртуальная машина необязательна.</desc>
 <defs>
 <style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}</style>
-<filter id="shadow" x="-25%" y="-30%" width="150%" height="170%"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#18365c" flood-opacity=".11"/></filter>
+<filter id="shadow" x="-25%" y="-30%" width="150%" height="170%"><feDropShadow dx="0" dy="2" stdDeviation="5" flood-color="#18365c" flood-opacity=".11"/></filter>
 <symbol id="browser" viewBox="0 0 32 32"><path d="M3 5H29V24H3Z M3 11H29 M7 8H8 M11 8H12 M16 24V28 M10 28H22 M12 15L9 18L12 21 M20 15L23 18L20 21 M17 14L15 21" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="proxy" viewBox="0 0 32 32"><path d="M16 2L28 7V15Q28 24 16 30Q4 24 4 15V7Z M11 14H21V22H11Z M13 14V11A3 3 0 0 1 19 11V14 M16 17V19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="container" viewBox="0 0 32 32"><path d="M16 2L29 9V23L16 30L3 23V9Z M3 9L16 16L29 9 M16 16V30 M9 6L22 13V20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -25,331 +25,327 @@
 <symbol id="target" viewBox="0 0 32 32"><path d="M2 16A14 14 0 1 0 30 16A14 14 0 1 0 2 16 M8 16A8 8 0 1 0 24 16A8 8 0 1 0 8 16 M16 16L28 4 M16 14V18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="key" viewBox="0 0 32 32"><path d="M4 12A8 8 0 1 0 20 12A8 8 0 1 0 4 12 M17 18L28 29 M22 23L25 20 M26 27L29 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="graph" viewBox="0 0 32 32"><path d="M4 4V27H29 M8 20L14 13L20 17L28 7" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<marker id="m245fd3" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#245fd3"/></marker>
-<marker id="m067e67" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#067e67"/></marker>
-<marker id="mb4610a" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b4610a"/></marker>
+<marker id="m245fd3" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="13" refY="7" orient="auto"><path d="M0 0L13 7L0 14Z" fill="#245fd3"/></marker>
+<marker id="m067e67" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="13" refY="7" orient="auto"><path d="M0 0L13 7L0 14Z" fill="#067e67"/></marker>
+<marker id="mb4610a" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="13" refY="7" orient="auto"><path d="M0 0L13 7L0 14Z" fill="#b4610a"/></marker>
 </defs>
-<rect x="0" y="0" width="1240" height="960" rx="0" fill="white" stroke="none" stroke-width="1.2"/>
+<rect x="0" y="0" width="1920" height="2780" rx="0" fill="#fcfdff" stroke="none" stroke-width="1.2"/>
 <g id="heading">
-<rect x="15" y="13" width="43" height="43" rx="11" fill="#142d54" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#proxy" x="21.0" y="19.0" width="31" height="31" color="#83ead3"/>
-<text x="71" y="31" font-size="24" font-weight="750" fill="#142d54" text-anchor="start">Devard ASOC</text>
-<text x="245" y="31" font-size="23" font-weight="700" fill="#245fd3" text-anchor="start">Архитектура платформы</text>
-<text x="72" y="52" font-size="12" font-weight="500" fill="#50647e" text-anchor="start">Full Docker   /   Один Linux-хост   /   3 раннера и 12 инструментов анализа</text>
-<path d="M730 33h36" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="776" y="37" font-size="12" font-weight="600" fill="#142d54" text-anchor="start">Запрос</text>
-<path d="M862 33h36" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<text x="908" y="37" font-size="12" font-weight="600" fill="#142d54" text-anchor="start">Проверки</text>
-<path d="M1015 33h36" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
-<text x="1061" y="37" font-size="12" font-weight="600" fill="#142d54" text-anchor="start">Запись на диск</text>
+<rect x="50" y="40" width="80" height="80" rx="22" fill="#142d54" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="63.0" y="53.0" width="54" height="54" color="#76e4c9"/>
+<text x="158" y="80" font-size="54" font-weight="750" fill="#142d54" text-anchor="start">Devard</text>
+<text x="369" y="80" font-size="46" font-weight="700" fill="#245fd3" text-anchor="start">Архитектура платформы</text>
+<text x="160" y="119" font-size="23" font-weight="500" fill="#50647e" text-anchor="start">Один Linux-хост    /    Docker Compose    /    3 раннера    /    12 инструментов анализа</text>
+<path d="M1165 84h54" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1233" y="91" font-size="21" font-weight="550" fill="#142d54" text-anchor="start">Запрос</text>
+<path d="M1360 84h54" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="1428" y="91" font-size="21" font-weight="550" fill="#142d54" text-anchor="start">Исполнение</text>
+<path d="M1603 84h54" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
+<text x="1671" y="91" font-size="21" font-weight="550" fill="#142d54" text-anchor="start">Запись на диск</text>
 </g>
 <g id="boundaries">
-<rect x="15" y="70" width="126" height="89" rx="13" fill="#f4f7fc" stroke="#142d5480" stroke-width="1.2"/>
-<rect x="24" y="76" width="108" height="22" rx="6" fill="#142d54" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#net" x="31.0" y="79.0" width="16" height="16" color="white"/>
-<text x="54" y="91" font-size="10.8" font-weight="700" fill="white" text-anchor="start">УРОВНИ OSI</text>
-<text x="78" y="120" font-size="12" font-weight="650" fill="#142d54" text-anchor="middle">Сеть и сервисы</text>
-<text x="78" y="141" font-size="11" font-weight="500" fill="#50647e" text-anchor="middle">L7 — L1</text>
-<rect x="152" y="70" width="165" height="775" rx="13" fill="#f5f9ff" stroke="#245fd380" stroke-width="1.2"/>
-<rect x="161" y="76" width="147" height="22" rx="6" fill="#245fd3" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#globe" x="168.0" y="79.0" width="16" height="16" color="white"/>
-<text x="191" y="91" font-size="10.8" font-weight="700" fill="white" text-anchor="start">ВНЕШНИЙ КЛИЕНТ</text>
-<text x="234" y="121" font-size="13" font-weight="650" fill="#142d54" text-anchor="middle">Пользователь</text>
-<text x="234" y="139" font-size="11" font-weight="500" fill="#50647e" text-anchor="middle">и внешние системы</text>
-<rect x="329" y="70" width="896" height="775" rx="13" fill="#f6f8fc" stroke="#142d5480" stroke-width="1.2"/>
-<rect x="338" y="76" width="216" height="22" rx="6" fill="#142d54" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#server" x="345.0" y="79.0" width="16" height="16" color="white"/>
-<text x="368" y="91" font-size="10.8" font-weight="700" fill="white" text-anchor="start">ФИЗИЧЕСКИЙ СЕРВЕР   /   HOST</text>
-<text x="1210" y="91" font-size="11" font-weight="500" fill="#50647e" text-anchor="end">Выделенный хост или гипервизор   ·   AMD64 / ARM64</text>
-<rect x="340" y="104" width="874" height="685" rx="13" fill="#f8f6ff" stroke="#7141bc80" stroke-width="1.2"/>
-<rect x="349" y="110" width="284" height="22" rx="6" fill="#7141bc" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#browser" x="356.0" y="113.0" width="16" height="16" color="white"/>
-<text x="379" y="125" font-size="10.8" font-weight="700" fill="white" text-anchor="start">LINUX   /   GUEST OS ПРИ УСТАНОВКЕ В ВМ</text>
-<text x="1199" y="125" font-size="11" font-weight="500" fill="#50647e" text-anchor="end">Linux на сервере или в существующей виртуальной машине</text>
-<rect x="351" y="138" width="852" height="496" rx="13" fill="#f0faf7" stroke="#067e6780" stroke-width="1.2"/>
-<rect x="360" y="144" width="320" height="22" rx="6" fill="#067e67" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#docker" x="367.0" y="147.0" width="16" height="16" color="white"/>
-<text x="390" y="159" font-size="10.8" font-weight="700" fill="white" text-anchor="start">DOCKER ENGINE   /   КОНТЕЙНЕРЫ И BRIDGE-СЕТИ</text>
-<text x="1188" y="159" font-size="11" font-weight="500" fill="#50647e" text-anchor="end">Docker Compose   ·   16 постоянных контейнеров и 4 задачи запуска</text>
-</g>
-<g id="osi">
-<rect x="15" y="166" width="126" height="375" rx="9" fill="#eaf2ff" stroke="none" stroke-width="1.2"/>
-<rect x="15" y="166" width="4" height="375" rx="2" fill="#245fd3" stroke="none" stroke-width="1.2"/>
-<text x="78" y="326" font-size="29" font-weight="750" fill="#245fd3" text-anchor="middle">L7</text>
-<text x="78" y="348" font-size="14" font-weight="700" fill="#142d54" text-anchor="middle">Прикладной</text>
-<text x="78" y="373" font-size="11" font-weight="500" fill="#50647e" text-anchor="middle">Сервисы</text>
-<text x="78" y="388" font-size="11" font-weight="500" fill="#50647e" text-anchor="middle">и проверка</text>
-<text x="78" y="403" font-size="11" font-weight="500" fill="#50647e" text-anchor="middle">приложений</text>
-<rect x="15" y="547" width="126" height="41" rx="9" fill="#f0ebff" stroke="none" stroke-width="1.2"/>
-<rect x="15" y="547" width="4" height="41" rx="2" fill="#7141bc" stroke="none" stroke-width="1.2"/>
-<text x="36" y="573.5" font-size="16" font-weight="700" fill="#7141bc" text-anchor="middle">L6</text>
-<text x="52" y="571.5" font-size="10.5" font-weight="650" fill="#142d54" text-anchor="start">Представления</text>
-<rect x="15" y="594" width="126" height="40" rx="9" fill="#e9f8f3" stroke="none" stroke-width="1.2"/>
-<rect x="15" y="594" width="4" height="40" rx="2" fill="#067e67" stroke="none" stroke-width="1.2"/>
-<text x="36" y="620.0" font-size="16" font-weight="700" fill="#067e67" text-anchor="middle">L5</text>
-<text x="52" y="618.0" font-size="10.5" font-weight="650" fill="#142d54" text-anchor="start">Сеансовый</text>
-<rect x="15" y="640" width="126" height="45" rx="9" fill="#eaf2ff" stroke="none" stroke-width="1.2"/>
-<rect x="15" y="640" width="4" height="45" rx="2" fill="#245fd3" stroke="none" stroke-width="1.2"/>
-<text x="36" y="668.5" font-size="16" font-weight="700" fill="#245fd3" text-anchor="middle">L4</text>
-<text x="52" y="666.5" font-size="10.5" font-weight="650" fill="#142d54" text-anchor="start">Транспортный</text>
-<rect x="15" y="691" width="126" height="45" rx="9" fill="#f0ebff" stroke="none" stroke-width="1.2"/>
-<rect x="15" y="691" width="4" height="45" rx="2" fill="#7141bc" stroke="none" stroke-width="1.2"/>
-<text x="36" y="719.5" font-size="16" font-weight="700" fill="#7141bc" text-anchor="middle">L3</text>
-<text x="52" y="717.5" font-size="10.5" font-weight="650" fill="#142d54" text-anchor="start">Сетевой</text>
-<rect x="15" y="742" width="126" height="47" rx="9" fill="#e9f8f3" stroke="none" stroke-width="1.2"/>
-<rect x="15" y="742" width="4" height="47" rx="2" fill="#067e67" stroke="none" stroke-width="1.2"/>
-<text x="36" y="771.5" font-size="16" font-weight="700" fill="#067e67" text-anchor="middle">L2</text>
-<text x="52" y="769.5" font-size="10.5" font-weight="650" fill="#142d54" text-anchor="start">Канальный</text>
-<rect x="15" y="795" width="126" height="50" rx="9" fill="#fff3e4" stroke="none" stroke-width="1.2"/>
-<rect x="15" y="795" width="4" height="50" rx="2" fill="#b4610a" stroke="none" stroke-width="1.2"/>
-<text x="36" y="826.0" font-size="16" font-weight="700" fill="#b4610a" text-anchor="middle">L1</text>
-<text x="52" y="824.0" font-size="10.5" font-weight="650" fill="#142d54" text-anchor="start">Физический</text>
-<path d="M162 544H307 M364 544H1156" stroke="#d8e2ee" stroke-dasharray="4 4"/>
-<path d="M162 591H307 M364 591H1156" stroke="#d8e2ee" stroke-dasharray="4 4"/>
-<path d="M162 637H307 M364 637H1156" stroke="#d8e2ee" stroke-dasharray="4 4"/>
-<path d="M162 688H307 M364 688H1156" stroke="#d8e2ee" stroke-dasharray="4 4"/>
-<path d="M162 739H307 M364 739H1156" stroke="#d8e2ee" stroke-dasharray="4 4"/>
-<path d="M162 792H307 M364 792H1156" stroke="#d8e2ee" stroke-dasharray="4 4"/>
-</g>
-<g id="clients">
-<rect x="160" y="177" width="149" height="46" rx="8" fill="white" stroke="#245fd362" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="167" y="185.0" width="30" height="30" rx="7" fill="#245fd315" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#browser" x="171.5" y="189.5" width="21" height="21" color="#245fd3"/>
-<text x="204" y="198.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Браузер</text>
-<text x="204" y="213.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">React · TypeScript</text>
-<rect x="160" y="247" width="149" height="46" rx="8" fill="white" stroke="#7141bc62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="167" y="255.0" width="30" height="30" rx="7" fill="#7141bc15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#git" x="171.5" y="259.5" width="21" height="21" color="#7141bc"/>
-<text x="204" y="268.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">GitLab</text>
-<text x="204" y="283.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Репозиторий</text>
-<rect x="160" y="318" width="149" height="46" rx="8" fill="white" stroke="#245fd362" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="167" y="326.0" width="30" height="30" rx="7" fill="#245fd315" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#worker" x="171.5" y="330.5" width="21" height="21" color="#245fd3"/>
-<text x="204" y="339.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">GitLab Runner</text>
-<text x="204" y="354.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">CI · запрос Gate</text>
-<rect x="160" y="382" width="149" height="46" rx="8" fill="white" stroke="#7141bc62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="167" y="390.0" width="30" height="30" rx="7" fill="#7141bc15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#key" x="171.5" y="394.5" width="21" height="21" color="#7141bc"/>
-<text x="204" y="403.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">SSO · опция</text>
-<text x="204" y="418.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Вход через OIDC</text>
-<rect x="160" y="468" width="149" height="58" rx="8" fill="white" stroke="#067e6762" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="167" y="482.0" width="30" height="30" rx="7" fill="#067e6715" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#target" x="171.5" y="486.5" width="21" height="21" color="#067e67"/>
-<text x="204" y="495.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Приложение</text>
-<text x="204" y="510.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Цель DAST / API</text>
+<rect x="401" y="165" width="1470" height="2345" rx="23" fill="#f1f5fa" stroke="#142d5455" stroke-width="1.2"/>
+<use xlink:href="#server" x="425.0" y="181.0" width="32" height="32" color="#142d54"/>
+<text x="471" y="205" font-size="22" font-weight="700" fill="#142d54" text-anchor="start">ФИЗИЧЕСКИЙ СЕРВЕР</text>
+<text x="1841" y="205" font-size="20" font-weight="450" fill="#50647e" text-anchor="end">AMD64 или ARM64</text>
+<rect x="422" y="229" width="1428" height="2142" rx="23" fill="#f7f6fc" stroke="#7141bc55" stroke-width="1.2"/>
+<use xlink:href="#browser" x="446.0" y="245.0" width="32" height="32" color="#7141bc"/>
+<text x="492" y="269" font-size="22" font-weight="700" fill="#7141bc" text-anchor="start">LINUX</text>
+<text x="1820" y="269" font-size="20" font-weight="450" fill="#50647e" text-anchor="end">На самом сервере или в существующей виртуальной машине</text>
+<rect x="443" y="293" width="1386" height="1723" rx="23" fill="#f3faf9" stroke="#067e6755" stroke-width="1.2"/>
+<use xlink:href="#docker" x="467.0" y="309.0" width="32" height="32" color="#067e67"/>
+<text x="513" y="333" font-size="22" font-weight="700" fill="#067e67" text-anchor="start">DOCKER ENGINE</text>
+<text x="1799" y="333" font-size="20" font-weight="450" fill="#50647e" text-anchor="end">16 постоянных контейнеров   ·   4 задачи инициализации</text>
+<rect x="50" y="165" width="307" height="2345" rx="23" fill="#eff5ff" stroke="#c8d9ef" stroke-width="1.2"/>
+<use xlink:href="#globe" x="74.0" y="183.0" width="34" height="34" color="#245fd3"/>
+<text x="121" y="208" font-size="22" font-weight="700" fill="#245fd3" text-anchor="start">ВНЕШНЯЯ СЕТЬ</text>
+<text x="75" y="272" font-size="32" font-weight="700" fill="#142d54" text-anchor="start">Клиенты</text>
+<text x="75" y="310" font-size="32" font-weight="700" fill="#142d54" text-anchor="start">и интеграции</text>
+<text x="75" y="366" font-size="21" font-weight="450" fill="#50647e" text-anchor="start">Вне хоста Devard</text>
 </g>
 <g id="control-plane">
-<rect x="391" y="177" width="154" height="46" rx="8" fill="white" stroke="#245fd362" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="398" y="185.0" width="30" height="30" rx="7" fill="#245fd315" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#proxy" x="402.5" y="189.5" width="21" height="21" color="#245fd3"/>
-<text x="435" y="198.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Caddy · web</text>
-<text x="435" y="213.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">TLS, UI и прокси</text>
-<rect x="654" y="177" width="206" height="46" rx="8" fill="white" stroke="#245fd362" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="661" y="185.0" width="30" height="30" rx="7" fill="#245fd315" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#api" x="665.5" y="189.5" width="21" height="21" color="#245fd3"/>
-<text x="698" y="198.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Django REST API</text>
-<text x="698" y="213.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Uvicorn · RBAC · Gate</text>
-<rect x="969" y="177" width="193" height="46" rx="8" fill="white" stroke="#b4610a62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="976" y="185.0" width="30" height="30" rx="7" fill="#b4610a15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#db" x="980.5" y="189.5" width="21" height="21" color="#b4610a"/>
-<text x="1013" y="198.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">PostgreSQL 16</text>
-<text x="1013" y="213.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Devard и Temporal</text>
-<rect x="391" y="247" width="154" height="46" rx="8" fill="white" stroke="#7141bc62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="398" y="255.0" width="30" height="30" rx="7" fill="#7141bc15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#file" x="402.5" y="259.5" width="21" height="21" color="#7141bc"/>
-<text x="435" y="268.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Fetcher</text>
-<text x="435" y="283.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Снимок коммита</text>
-<rect x="654" y="247" width="206" height="46" rx="8" fill="white" stroke="#b4610a62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="661" y="255.0" width="30" height="30" rx="7" fill="#b4610a15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#proxy" x="665.5" y="259.5" width="21" height="21" color="#b4610a"/>
-<text x="698" y="268.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Objects · Caddy</text>
-<text x="698" y="283.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Внутренний шлюз S3</text>
-<rect x="969" y="247" width="193" height="46" rx="8" fill="white" stroke="#b4610a62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="976" y="255.0" width="30" height="30" rx="7" fill="#b4610a15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#container" x="980.5" y="259.5" width="21" height="21" color="#b4610a"/>
-<text x="1013" y="268.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">SeaweedFS</text>
-<text x="1013" y="283.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Исходники и отчёты</text>
-<path d="M310 200H389" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="349.5" y="193" font-size="10.2" font-weight="700" fill="#245fd3" text-anchor="middle">HTTPS 443</text>
-<path d="M546 200H652" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="599.0" y="193" font-size="10.2" font-weight="700" fill="#245fd3" text-anchor="middle">HTTP 8000</text>
-<path d="M861 200H967" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="914.0" y="193" font-size="10.2" font-weight="700" fill="#245fd3" text-anchor="middle">SQL / TLS 5432</text>
-<path d="M390 270H311" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="350.5" y="263" font-size="10.2" font-weight="700" fill="#245fd3" text-anchor="middle">HTTP(S)</text>
-<path d="M546 270H652" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="599.0" y="263" font-size="10.2" font-weight="700" fill="#245fd3" text-anchor="middle">HTTPS 8333</text>
-<path d="M861 270H967" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="914.0" y="263" font-size="10.2" font-weight="700" fill="#245fd3" text-anchor="middle">HTTP 8333</text>
-<path d="M757 224V245" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="767" y="239" font-size="10" font-weight="700" fill="#245fd3" text-anchor="start">HTTPS 8333</text>
-<rect x="391" y="307" width="154" height="46" rx="8" fill="white" stroke="#7141bc62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="398" y="315.0" width="30" height="30" rx="7" fill="#7141bc15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#net" x="402.5" y="319.5" width="21" height="21" color="#7141bc"/>
-<text x="435" y="328.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Оркестратор</text>
-<text x="435" y="343.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Этапы анализа</text>
-<rect x="654" y="307" width="206" height="46" rx="8" fill="white" stroke="#7141bc62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="661" y="315.0" width="30" height="30" rx="7" fill="#7141bc15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#clock" x="665.5" y="319.5" width="21" height="21" color="#7141bc"/>
-<text x="698" y="328.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Temporal</text>
-<text x="698" y="343.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">История в PostgreSQL</text>
-<path d="M546 330H652" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="599.0" y="323" font-size="10.2" font-weight="700" fill="#245fd3" text-anchor="middle">gRPC 7233</text>
-<rect x="969" y="307" width="193" height="46" rx="8" fill="white" stroke="#7141bc62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="976" y="315.0" width="30" height="30" rx="7" fill="#7141bc15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#graph" x="980.5" y="319.5" width="21" height="21" color="#7141bc"/>
-<text x="1013" y="328.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">Metrics</text>
-<text x="1013" y="343.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">БД → devard.prom</text>
-<path d="M1163 200H1184V820H1142" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
-<path d="M1163 270H1184" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
-<g transform="translate(1184 575) rotate(-90)">
-<rect x="-98" y="-11" width="196" height="22" rx="6" fill="#fff5e6" stroke="#eec18a" stroke-width="1.2"/>
-<text x="0" y="4" font-size="11" font-weight="650" fill="#b4610a" text-anchor="middle">Тома Docker → ФС Linux → диск</text>
+<text x="478" y="415" font-size="29" font-weight="700" fill="#245fd3" text-anchor="start">01</text>
+<text x="543" y="415" font-size="31" font-weight="700" fill="#142d54" text-anchor="start">Вход и обработка данных</text>
+<rect x="1524" y="385" width="249" height="38" rx="10" fill="#245fd3" stroke="none" stroke-width="1.2"/>
+<text x="1648.5" y="411" font-size="19" font-weight="700" fill="white" text-anchor="middle">L7   ·   Прикладной</text>
+<rect x="68" y="460" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="482" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#browser" x="95.0" y="492.0" width="36" height="36" color="#245fd3"/>
+<text x="157" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Браузер</text>
+<text x="157" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">React · TypeScript</text>
+<rect x="478" y="460" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="482" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="505.0" y="492.0" width="36" height="36" color="#245fd3"/>
+<text x="567" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Caddy · web</text>
+<text x="567" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">TLS, интерфейс и API</text>
+<rect x="963" y="460" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="980" y="482" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#api" x="990.0" y="492.0" width="36" height="36" color="#245fd3"/>
+<text x="1052" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Django REST API</text>
+<text x="1052" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Uvicorn · RBAC · Gate</text>
+<rect x="1453" y="460" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1470" y="482" width="56" height="56" rx="15" fill="#b4610a10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#db" x="1480.0" y="492.0" width="36" height="36" color="#b4610a"/>
+<text x="1542" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">PostgreSQL 16</text>
+<text x="1542" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Devard и Temporal</text>
+<rect x="68" y="636" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="658" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#git" x="95.0" y="668.0" width="36" height="36" color="#7141bc"/>
+<text x="157" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">GitLab</text>
+<text x="157" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Репозиторий</text>
+<rect x="478" y="636" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="658" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#file" x="505.0" y="668.0" width="36" height="36" color="#7141bc"/>
+<text x="567" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Fetcher</text>
+<text x="567" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Снимок по SHA</text>
+<rect x="963" y="636" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="980" y="658" width="56" height="56" rx="15" fill="#b4610a10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="990.0" y="668.0" width="36" height="36" color="#b4610a"/>
+<text x="1052" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Objects · Caddy</text>
+<text x="1052" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Шлюз к S3</text>
+<rect x="1453" y="636" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1470" y="658" width="56" height="56" rx="15" fill="#b4610a10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#container" x="1480.0" y="668.0" width="36" height="36" color="#b4610a"/>
+<text x="1542" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">SeaweedFS</text>
+<text x="1542" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Исходники и отчёты</text>
+<rect x="478" y="790" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#net" x="505.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="567" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Оркестратор</text>
+<text x="567" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Этапы анализа кода</text>
+<rect x="963" y="790" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="980" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#clock" x="990.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="1052" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Temporal</text>
+<text x="1052" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">История в PostgreSQL</text>
+<rect x="1453" y="790" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1470" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#graph" x="1480.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="1542" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Metrics</text>
+<text x="1542" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">БД → devard.prom</text>
+<path d="M340 510H476" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<rect x="350.0" y="473" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="408.0" y="495" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTPS 443</text>
+<path d="M799 510H961" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="880.0" y="495" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTP 8000</text>
+<path d="M1284 510H1451" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1367.5" y="495" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">SQL / TLS 5432</text>
+<path d="M477 686H341" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<rect x="351.0" y="649" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="409.0" y="671" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTP(S)</text>
+<path d="M799 686H961" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="880.0" y="671" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTPS 8333</text>
+<path d="M1284 686H1451" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1367.5" y="671" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTP 8333</text>
+<path d="M799 840H961" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="880.0" y="825" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">gRPC 7233</text>
+<path d="M1123 561V634" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1140" y="605" font-size="18" font-weight="650" fill="#245fd3" text-anchor="start">HTTPS 8333</text>
+<rect x="68" y="790" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#key" x="95.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="157" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">SSO</text>
+<text x="157" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Вход через OIDC</text>
+<text x="203" y="931" font-size="20" font-weight="450" fill="#50647e" text-anchor="middle">Опция для Django API</text>
+<path d="M1774 510H1801V2440H1748" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
+<path d="M1774 686H1801" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
+<g transform="translate(1801 1550) rotate(-90)">
+<rect x="-184" y="-17" width="368" height="34" rx="9" fill="#fff5e6" stroke="#ebd2b3" stroke-width="1.2"/>
+<text x="0" y="7" font-size="20" font-weight="600" fill="#b4610a" text-anchor="middle">Тома Docker → ФС Linux → диск</text>
 </g>
 </g>
 <g id="execution">
-<path d="M310 341H343V378H364" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<path d="M365 378H343V405H311" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
-<text x="337" y="334" font-size="10" font-weight="650" fill="#245fd3" text-anchor="middle">HTTPS</text>
-<text x="337" y="423" font-size="10" font-weight="650" fill="#245fd3" text-anchor="middle">OIDC</text>
-<rect x="366" y="364" width="797" height="29" rx="7" fill="#142d54" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#docker" x="376.0" y="368.0" width="20" height="20" color="#9fedd8"/>
-<text x="403" y="382" font-size="12" font-weight="700" fill="white" text-anchor="start">Caddy → API</text>
-<text x="513" y="382" font-size="11" font-weight="550" fill="#ddedff" text-anchor="start">HTTPS 443   ·   Запрос заданий и отправка отчётов</text>
-<text x="1147" y="382" font-size="11" font-weight="500" fill="#b8f5e7" text-anchor="end">Watchdog удаляет просроченные задания</text>
-<path d="M481.0 407V394" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<rect x="366" y="409" width="230" height="42" rx="8" fill="white" stroke="#067e6762" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="373" y="415.0" width="30" height="30" rx="7" fill="#067e6715" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#worker" x="377.5" y="419.5" width="21" height="21" color="#067e67"/>
-<text x="410" y="428.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">dast-runner</text>
-<text x="410" y="443.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Приложения и API</text>
-<path d="M481.0 452V469" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<text x="489.0" y="464" font-size="10" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
-<rect x="366" y="471" width="230" height="63" rx="8" fill="white" stroke="#067e6777" stroke-width="1.2"/>
-<use xlink:href="#container" x="375.5" y="477.5" width="17" height="17" color="#067e67"/>
-<text x="399" y="490" font-size="12" font-weight="700" fill="#067e67" text-anchor="start">3 динамических сканера</text>
-<text x="379" y="508" font-size="11" font-weight="500" fill="#142d54" text-anchor="start">OWASP ZAP · Nuclei · Nikto</text>
-<text x="379" y="524" font-size="11" font-weight="450" fill="#50647e" text-anchor="start">Шлюз соблюдает границы цели</text>
-<path d="M753.5 407V394" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<rect x="609" y="409" width="289" height="42" rx="8" fill="white" stroke="#245fd362" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="616" y="415.0" width="30" height="30" rx="7" fill="#245fd315" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#worker" x="620.5" y="419.5" width="21" height="21" color="#245fd3"/>
-<text x="653" y="428.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">static-runner</text>
-<text x="653" y="443.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Код, зависимости и секреты</text>
-<path d="M753.5 452V469" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<text x="761.5" y="464" font-size="10" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
-<rect x="609" y="471" width="289" height="63" rx="8" fill="white" stroke="#245fd377" stroke-width="1.2"/>
-<use xlink:href="#container" x="618.5" y="477.5" width="17" height="17" color="#245fd3"/>
-<text x="642" y="490" font-size="12" font-weight="700" fill="#245fd3" text-anchor="start">8 инструментов · без сети</text>
-<text x="622" y="508" font-size="11" font-weight="500" fill="#142d54" text-anchor="start">Semgrep · CodeQL · Gitleaks · Checkov</text>
-<text x="622" y="524" font-size="11" font-weight="450" fill="#50647e" text-anchor="start">Syft · Grype · Trivy · OSV-Scanner</text>
-<path d="M1037.0 407V394" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<rect x="911" y="409" width="252" height="42" rx="8" fill="white" stroke="#7141bc62" stroke-width="1.2" filter="url(#shadow)"/>
-<rect x="918" y="415.0" width="30" height="30" rx="7" fill="#7141bc15" stroke="none" stroke-width="1.2"/>
-<use xlink:href="#worker" x="922.5" y="419.5" width="21" height="21" color="#7141bc"/>
-<text x="955" y="428.0" font-size="13" font-weight="700" fill="#142d54" text-anchor="start">sonar-runner</text>
-<text x="955" y="443.0" font-size="10.7" font-weight="400" fill="#50647e" text-anchor="start">Проверка конкретного SHA</text>
-<path d="M1037.0 452V469" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<text x="1045.0" y="464" font-size="10" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
-<rect x="911" y="471" width="252" height="63" rx="8" fill="white" stroke="#7141bc77" stroke-width="1.2"/>
-<use xlink:href="#container" x="920.5" y="477.5" width="17" height="17" color="#7141bc"/>
-<text x="944" y="490" font-size="12" font-weight="700" fill="#7141bc" text-anchor="start">SonarScanner → SonarQube</text>
-<text x="924" y="508" font-size="11" font-weight="500" fill="#142d54" text-anchor="start">Порт 9000 · PostgreSQL на порту 5432</text>
-<text x="924" y="524" font-size="11" font-weight="450" fill="#50647e" text-anchor="start">sonar-gateway · HTTPS 19090 для API</text>
-<path d="M365 502H311" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
-<text x="338" y="493" font-size="10" font-weight="650" fill="#067e67" text-anchor="middle">HTTP(S)</text>
+<path d="M478 935L1773 935" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="478" y="997" font-size="29" font-weight="700" fill="#245fd3" text-anchor="start">02</text>
+<text x="543" y="997" font-size="31" font-weight="700" fill="#142d54" text-anchor="start">Раннеры и сканеры</text>
+<text x="1773" y="995" font-size="22" font-weight="500" fill="#50647e" text-anchor="end">Задания выдаёт API. Раннеры возвращают отчёты.</text>
+<rect x="68" y="1032" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="1054" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="95.0" y="1064.0" width="36" height="36" color="#245fd3"/>
+<text x="157" y="1076" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">GitLab Runner</text>
+<text x="157" y="1105" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Запуск из CI</text>
+<path d="M340 1082H476" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<rect x="350.0" y="1045" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="408.0" y="1067" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTPS 443</text>
+<rect x="478" y="1032" width="1295" height="100" rx="18" fill="#142d54" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="505.0" y="1060.0" width="44" height="44" color="#85ecd5"/>
+<text x="570" y="1075" font-size="27" font-weight="700" fill="white" text-anchor="start">Caddy → Django API</text>
+<text x="570" y="1106" font-size="21" font-weight="450" fill="#d9e8ff" text-anchor="start">HTTPS 443  ·  Выдача заданий и приём результатов</text>
+<text x="1746" y="1076" font-size="23" font-weight="650" fill="white" text-anchor="end">Связь с раннерами</text>
+<text x="1746" y="1106" font-size="20" font-weight="450" fill="#d9e8ff" text-anchor="end">Heartbeat и аренда задания</text>
+<path d="M684.5 1190V1135" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="478" y="1192" width="413" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="1214" width="56" height="56" rx="15" fill="#067e6710" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="505.0" y="1224.0" width="36" height="36" color="#067e67"/>
+<text x="567" y="1236" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">dast-runner</text>
+<text x="567" y="1265" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Приложения и API</text>
+<path d="M684.5 1293V1367" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="698.5" y="1337" font-size="18" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
+<rect x="478" y="1369" width="413" height="318" rx="17" fill="white" stroke="#067e6768" stroke-width="1.2"/>
+<use xlink:href="#container" x="499.5" y="1393.5" width="31" height="31" color="#067e67"/>
+<text x="543" y="1417" font-size="23" font-weight="700" fill="#067e67" text-anchor="start">3 динамических сканера</text>
+<path d="M500 1440L869 1440" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="501" y="1472" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">OWASP ZAP</text>
+<text x="868" y="1472" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Веб-приложения</text>
+<text x="501" y="1520" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Nuclei</text>
+<text x="868" y="1520" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Шаблоны</text>
+<text x="501" y="1568" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Nikto</text>
+<text x="868" y="1568" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Веб-серверы</text>
+<rect x="493" y="1629" width="383" height="43" rx="9" fill="#067e670f" stroke="none" stroke-width="1.2"/>
+<text x="684.5" y="1658" font-size="20" font-weight="650" fill="#067e67" text-anchor="middle">Только одобренные цели</text>
+<path d="M1125.5 1190V1135" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="919" y="1192" width="413" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="936" y="1214" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="946.0" y="1224.0" width="36" height="36" color="#245fd3"/>
+<text x="1008" y="1236" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">static-runner</text>
+<text x="1008" y="1265" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Код и зависимости</text>
+<path d="M1125.5 1293V1367" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="1139.5" y="1337" font-size="18" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
+<rect x="919" y="1369" width="413" height="318" rx="17" fill="white" stroke="#245fd368" stroke-width="1.2"/>
+<use xlink:href="#container" x="940.5" y="1393.5" width="31" height="31" color="#245fd3"/>
+<text x="984" y="1417" font-size="23" font-weight="700" fill="#245fd3" text-anchor="start">8 инструментов анализа</text>
+<path d="M941 1440L1310 1440" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="942" y="1472" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Semgrep · CodeQL</text>
+<text x="1309" y="1472" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Код</text>
+<text x="942" y="1506" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Gitleaks</text>
+<text x="1309" y="1506" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Секреты</text>
+<text x="942" y="1540" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Syft · Grype</text>
+<text x="1309" y="1540" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">SBOM и риски</text>
+<text x="942" y="1574" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Trivy · OSV-Scanner</text>
+<text x="1309" y="1574" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Пакеты</text>
+<text x="942" y="1608" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Checkov</text>
+<text x="1309" y="1608" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">IaC</text>
+<rect x="934" y="1629" width="383" height="43" rx="9" fill="#245fd30f" stroke="none" stroke-width="1.2"/>
+<text x="1125.5" y="1658" font-size="20" font-weight="650" fill="#245fd3" text-anchor="middle">Контейнеры без сети</text>
+<path d="M1566.5 1190V1135" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="1360" y="1192" width="413" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1377" y="1214" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="1387.0" y="1224.0" width="36" height="36" color="#7141bc"/>
+<text x="1449" y="1236" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">sonar-runner</text>
+<text x="1449" y="1265" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Анализ ревизии по SHA</text>
+<path d="M1566.5 1293V1367" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="1580.5" y="1337" font-size="18" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
+<rect x="1360" y="1369" width="413" height="318" rx="17" fill="white" stroke="#7141bc68" stroke-width="1.2"/>
+<use xlink:href="#container" x="1381.5" y="1393.5" width="31" height="31" color="#7141bc"/>
+<text x="1425" y="1417" font-size="23" font-weight="700" fill="#7141bc" text-anchor="start">SonarScanner</text>
+<path d="M1382 1440L1751 1440" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="1383" y="1472" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">SonarQube</text>
+<text x="1750" y="1472" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">HTTP 9000</text>
+<text x="1383" y="1520" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">PostgreSQL</text>
+<text x="1750" y="1520" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">JDBC 5432</text>
+<text x="1383" y="1568" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">sonar-gateway</text>
+<text x="1750" y="1568" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">HTTPS 19090</text>
+<rect x="1375" y="1629" width="383" height="43" rx="9" fill="#7141bc0f" stroke="none" stroke-width="1.2"/>
+<text x="1566.5" y="1658" font-size="20" font-weight="650" fill="#7141bc" text-anchor="middle">API читает через шлюз</text>
+<rect x="68" y="1474" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="1496" width="56" height="56" rx="15" fill="#067e6710" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#target" x="95.0" y="1506.0" width="36" height="36" color="#067e67"/>
+<text x="157" y="1518" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Приложение</text>
+<text x="157" y="1547" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Цель DAST</text>
+<path d="M477 1524H341" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="351.0" y="1487" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="409.0" y="1509" font-size="18" font-weight="650" fill="#067e67" text-anchor="middle">HTTP(S)</text>
+<use xlink:href="#clock" x="485.5" y="1714.5" width="33" height="33" color="#067e67"/>
+<text x="535" y="1739" font-size="23" font-weight="700" fill="#142d54" text-anchor="start">Executor Watchdog</text>
+<text x="785" y="1739" font-size="22" font-weight="450" fill="#50647e" text-anchor="start">Удаляет просроченные контейнеры заданий через Docker Engine.</text>
 </g>
-<g id="transport">
-<use xlink:href="#api" x="168.5" y="556.5" width="21" height="21" color="#7141bc"/>
-<text x="198" y="566" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">JSON · UTF-8</text>
-<text x="198" y="580" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">HTTPS и TLS</text>
-<use xlink:href="#link" x="168.5" y="603.5" width="21" height="21" color="#067e67"/>
-<text x="198" y="613" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Сессия Django</text>
-<text x="198" y="627" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Cookie, CSRF и SSE</text>
-<use xlink:href="#net" x="168.5" y="651.5" width="21" height="21" color="#245fd3"/>
-<text x="198" y="661" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">TCP 443</text>
-<text x="198" y="675" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">HTTPS к Caddy</text>
-<use xlink:href="#globe" x="168.5" y="702.5" width="21" height="21" color="#7141bc"/>
-<text x="198" y="712" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">IP клиента</text>
-<text x="198" y="726" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">DNS-имя Devard</text>
-<use xlink:href="#nic" x="168.5" y="754.5" width="21" height="21" color="#067e67"/>
-<text x="198" y="764" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Wi-Fi / Ethernet</text>
-<text x="198" y="778" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Интерфейс клиента</text>
-<use xlink:href="#browser" x="168.5" y="809.5" width="21" height="21" color="#b4610a"/>
-<text x="198" y="819" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">ПК / смартфон</text>
-<text x="198" y="833" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Устройство</text>
-<use xlink:href="#proxy" x="371.5" y="556.5" width="21" height="21" color="#7141bc"/>
-<text x="401" y="566" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Завершение TLS</text>
-<text x="401" y="580" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Caddy принимает HTTPS</text>
-<use xlink:href="#api" x="666.5" y="556.5" width="21" height="21" color="#7141bc"/>
-<text x="696" y="566" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Обмен данными</text>
-<text x="696" y="580" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">REST / JSON · SSE</text>
-<use xlink:href="#db" x="914.5" y="556.5" width="21" height="21" color="#7141bc"/>
-<text x="944" y="566" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">TLS внутри установки</text>
-<text x="944" y="580" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">PostgreSQL и шлюз S3</text>
-<use xlink:href="#key" x="371.5" y="603.5" width="21" height="21" color="#067e67"/>
-<text x="401" y="613" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Доступ к проекту</text>
-<text x="401" y="627" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Пароль или OIDC</text>
-<use xlink:href="#clock" x="666.5" y="603.5" width="21" height="21" color="#067e67"/>
-<text x="696" y="613" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Состояние заданий</text>
-<text x="696" y="627" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Heartbeat и аренда задания</text>
-<use xlink:href="#link" x="914.5" y="603.5" width="21" height="21" color="#067e67"/>
-<text x="944" y="613" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">События запуска</text>
-<text x="944" y="627" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">EventSource и запросы REST</text>
-<use xlink:href="#server" x="371.5" y="651.5" width="21" height="21" color="#245fd3"/>
-<text x="401" y="661" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Порты хоста</text>
-<text x="401" y="675" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">TCP 80 / 443 · UDP 443 в серверном режиме</text>
-<use xlink:href="#api" x="666.5" y="651.5" width="21" height="21" color="#245fd3"/>
-<text x="696" y="661" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Сервисы Docker</text>
-<text x="696" y="675" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">API 8000 · Temporal 7233</text>
-<use xlink:href="#db" x="914.5" y="651.5" width="21" height="21" color="#245fd3"/>
-<text x="944" y="661" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Внутреннее хранение</text>
-<text x="944" y="675" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">PostgreSQL 5432 · S3 8333</text>
-<use xlink:href="#net" x="371.5" y="702.5" width="21" height="21" color="#7141bc"/>
-<text x="401" y="712" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Сети Docker</text>
-<text x="401" y="726" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">backend · outbound · storage</text>
-<use xlink:href="#container" x="666.5" y="702.5" width="21" height="21" color="#7141bc"/>
-<text x="696" y="712" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Сеть Sonar</text>
-<text x="696" y="726" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">devard-sonar-internal</text>
-<use xlink:href="#target" x="914.5" y="702.5" width="21" height="21" color="#7141bc"/>
-<text x="944" y="712" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Ограничения заданий</text>
-<text x="944" y="726" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">DAST по допуску · статика без сети</text>
-<use xlink:href="#nic" x="371.5" y="754.5" width="21" height="21" color="#067e67"/>
-<text x="401" y="764" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Сетевой интерфейс Linux</text>
-<text x="401" y="778" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">vNIC при установке в ВМ</text>
-<use xlink:href="#net" x="666.5" y="754.5" width="21" height="21" color="#067e67"/>
-<text x="696" y="764" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Linux bridge</text>
-<text x="696" y="778" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Мосты сетей Compose</text>
-<use xlink:href="#link" x="914.5" y="754.5" width="21" height="21" color="#067e67"/>
-<text x="944" y="764" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Пары veth</text>
-<text x="944" y="778" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Подключение контейнеров к сети</text>
-<use xlink:href="#nic" x="371.5" y="809.5" width="21" height="21" color="#b4610a"/>
-<text x="401" y="819" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">NIC</text>
-<text x="401" y="833" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Сеть физического хоста</text>
-<use xlink:href="#cpu" x="666.5" y="809.5" width="21" height="21" color="#b4610a"/>
-<text x="696" y="819" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">CPU и RAM</text>
-<text x="696" y="833" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Ресурсы сервисов и заданий</text>
-<use xlink:href="#disk" x="914.5" y="809.5" width="21" height="21" color="#b4610a"/>
-<text x="944" y="819" font-size="11.7" font-weight="650" fill="#142d54" text-anchor="start">Диски сервера</text>
-<text x="944" y="833" font-size="10.5" font-weight="400" fill="#50647e" text-anchor="start">Тома баз и хранилища объектов</text>
+<g id="layers">
+<text x="478" y="1821" font-size="29" font-weight="700" fill="#245fd3" text-anchor="start">03</text>
+<text x="543" y="1821" font-size="31" font-weight="700" fill="#142d54" text-anchor="start">Сетевые уровни и хранение</text>
+<text x="75" y="1821" font-size="29" font-weight="700" fill="#142d54" text-anchor="start">Клиент</text>
+<path d="M72 1838L334 1838" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">JSON · UTF-8</text>
+<text x="76" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">HTTPS и TLS</text>
+<path d="M478 1838L1772 1838" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="1854" width="54" height="54" rx="14" fill="#7141bc" stroke="none" stroke-width="1.2"/>
+<text x="505" y="1890" font-size="23" font-weight="700" fill="white" text-anchor="middle">L6</text>
+<text x="547" y="1889" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Представления</text>
+<text x="783" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Защита запроса</text>
+<text x="783" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Caddy завершает TLS</text>
+<text x="1144" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Формат данных</text>
+<text x="1144" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">REST / JSON · SSE</text>
+<text x="1482" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Внутренний TLS</text>
+<text x="1482" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">PostgreSQL и шлюз S3</text>
+<path d="M72 1928L334 1928" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Сессия Django</text>
+<text x="76" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Cookie и CSRF</text>
+<path d="M478 1928L1772 1928" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="1944" width="54" height="54" rx="14" fill="#067e67" stroke="none" stroke-width="1.2"/>
+<text x="505" y="1980" font-size="23" font-weight="700" fill="white" text-anchor="middle">L5</text>
+<text x="547" y="1979" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Сеансовый</text>
+<text x="783" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Вход</text>
+<text x="783" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Пароль или OIDC</text>
+<text x="1144" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Связь с раннером</text>
+<text x="1144" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Heartbeat и аренда</text>
+<text x="1482" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">События проверки</text>
+<text x="1482" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">SSE и опрос API</text>
+<path d="M72 2037L334 2037" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">TCP 443</text>
+<text x="76" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">HTTPS к Caddy</text>
+<rect x="478" y="2053" width="54" height="54" rx="14" fill="#245fd3" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2089" font-size="23" font-weight="700" fill="white" text-anchor="middle">L4</text>
+<text x="547" y="2088" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Транспортный</text>
+<text x="783" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Порты сервера</text>
+<text x="783" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">TCP 80 / 443 · UDP 443</text>
+<text x="1144" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Внутренние порты</text>
+<text x="1144" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">API 8000 · Temporal 7233</text>
+<text x="1482" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Хранилища</text>
+<text x="1482" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">SQL 5432 · S3 8333</text>
+<path d="M72 2147L334 2147" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">IP клиента</text>
+<text x="76" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">DNS-имя Devard</text>
+<path d="M478 2147L1772 2147" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="2163" width="54" height="54" rx="14" fill="#7141bc" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2199" font-size="23" font-weight="700" fill="white" text-anchor="middle">L3</text>
+<text x="547" y="2198" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Сетевой</text>
+<text x="783" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Сети Docker</text>
+<text x="783" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">backend · outbound · storage</text>
+<text x="1144" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Сеть Sonar</text>
+<text x="1144" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">devard-sonar-internal</text>
+<text x="1482" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Доступ к сети</text>
+<text x="1482" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">По типу задания</text>
+<path d="M72 2257L334 2257" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Wi-Fi / Ethernet</text>
+<text x="76" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Адаптер клиента</text>
+<path d="M478 2257L1772 2257" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="2273" width="54" height="54" rx="14" fill="#067e67" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2309" font-size="23" font-weight="700" fill="white" text-anchor="middle">L2</text>
+<text x="547" y="2308" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Канальный</text>
+<text x="783" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Интерфейс Linux</text>
+<text x="783" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">vNIC внутри ВМ</text>
+<text x="1144" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Linux bridge</text>
+<text x="1144" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Мосты сетей Compose</text>
+<text x="1482" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Пары veth</text>
+<text x="1482" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Связь контейнера с сетью</text>
+<path d="M72 2397L334 2397" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">ПК / смартфон</text>
+<text x="76" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Устройство</text>
+<rect x="478" y="2413" width="54" height="54" rx="14" fill="#b4610a" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2449" font-size="23" font-weight="700" fill="white" text-anchor="middle">L1</text>
+<text x="547" y="2448" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Физический</text>
+<text x="783" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Сетевая карта</text>
+<text x="783" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Интерфейс хоста</text>
+<text x="1144" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Процессор и память</text>
+<text x="1144" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Сервисы и проверки</text>
+<text x="1482" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Диски сервера</text>
+<text x="1482" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Базы и файлы</text>
 </g>
 <g id="steps">
-<rect x="15" y="857" width="1210" height="89" rx="12" fill="#f4f7fc" stroke="#d8e2ee" stroke-width="1.2"/>
-<text x="33" y="877" font-size="14" font-weight="750" fill="#142d54" text-anchor="start">Как проходит проверка коммита</text>
-<rect x="33" y="891" width="26" height="26" rx="13" fill="#245fd3" stroke="none" stroke-width="1.2"/>
-<text x="46" y="909" font-size="13" font-weight="700" fill="white" text-anchor="middle">1</text>
-<text x="70" y="900" font-size="12.5" font-weight="700" fill="#245fd3" text-anchor="start">Импорт исходников</text>
-<text x="70" y="917" font-size="11" font-weight="450" fill="#142d54" text-anchor="start">Пользователь или GitLab CI запускает проверку.</text>
-<text x="70" y="932" font-size="11" font-weight="450" fill="#142d54" text-anchor="start">Fetcher сохраняет снимок выбранного коммита.</text>
-<rect x="426" y="891" width="26" height="26" rx="13" fill="#067e67" stroke="none" stroke-width="1.2"/>
-<text x="439" y="909" font-size="13" font-weight="700" fill="white" text-anchor="middle">2</text>
-<text x="463" y="900" font-size="12.5" font-weight="700" fill="#067e67" text-anchor="start">Выполнение в Docker</text>
-<text x="463" y="917" font-size="11" font-weight="450" fill="#142d54" text-anchor="start">Раннер получает задание и создаёт временный</text>
-<text x="463" y="932" font-size="11" font-weight="450" fill="#142d54" text-anchor="start">контейнер сканера. Отчёт возвращается в API.</text>
-<rect x="819" y="891" width="26" height="26" rx="13" fill="#7141bc" stroke="none" stroke-width="1.2"/>
-<text x="832" y="909" font-size="13" font-weight="700" fill="white" text-anchor="middle">3</text>
-<text x="856" y="900" font-size="12.5" font-weight="700" fill="#7141bc" text-anchor="start">Решение Security Gate</text>
-<text x="856" y="917" font-size="11" font-weight="450" fill="#142d54" text-anchor="start">Devard оценивает находки и полноту проверки.</text>
-<text x="856" y="932" font-size="11" font-weight="450" fill="#142d54" text-anchor="start">GitLab CI получает решение для проверенного SHA.</text>
+<text x="55" y="2587" font-size="34" font-weight="700" fill="#142d54" text-anchor="start">Как проходит проверка коммита</text>
+<rect x="55" y="2630" width="50" height="50" rx="25" fill="#245fd3" stroke="none" stroke-width="1.2"/>
+<text x="80" y="2664" font-size="25" font-weight="700" fill="white" text-anchor="middle">1</text>
+<text x="125" y="2665" font-size="26" font-weight="700" fill="#142d54" text-anchor="start">Выбор ревизии</text>
+<text x="125" y="2705" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">Пользователь или CI выбирает коммит.</text>
+<text x="125" y="2737" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">Fetcher сохраняет снимок по SHA.</text>
+<rect x="665" y="2630" width="50" height="50" rx="25" fill="#067e67" stroke="none" stroke-width="1.2"/>
+<text x="690" y="2664" font-size="25" font-weight="700" fill="white" text-anchor="middle">2</text>
+<text x="735" y="2665" font-size="26" font-weight="700" fill="#142d54" text-anchor="start">Запуск инструментов</text>
+<text x="735" y="2705" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">Раннер создаёт временные контейнеры</text>
+<text x="735" y="2737" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">и передаёт отчёты в API.</text>
+<rect x="1275" y="2630" width="50" height="50" rx="25" fill="#7141bc" stroke="none" stroke-width="1.2"/>
+<text x="1300" y="2664" font-size="25" font-weight="700" fill="white" text-anchor="middle">3</text>
+<text x="1345" y="2665" font-size="26" font-weight="700" fill="#142d54" text-anchor="start">Решение Security Gate</text>
+<text x="1345" y="2705" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">Devard оценивает результаты и покрытие.</text>
+<text x="1345" y="2737" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">GitLab CI получает решение для этого SHA.</text>
 </g>
 </svg>
