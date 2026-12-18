@@ -279,3 +279,12 @@ health. Nikto's bounded smoke may explicitly report partial coverage. This does
 not replace GitLab, SSO, browser, authorization or full active DAST acceptance.
 Image publication depends on both native jobs. Without these runners, publication
 waits; an emulated image build does not count as native runtime acceptance.
+
+### Private GitLab without corporate DNS
+
+When the host has no corporate resolver, an operator can put a JSON object such as
+`{"git.company.test":"10.20.30.40"}` in `gitlab-hosts.json` under the deployment state
+directory (root only, mode 0600). The next Docker deployment adds these RFC 1918
+addresses to the API and fetcher containers only. Keep using the GitLab HTTPS
+hostname so that the certificate and the registered origin are checked. Update
+the mapping when the server moves. Remove the file and redeploy once DNS works.

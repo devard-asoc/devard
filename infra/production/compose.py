@@ -2,9 +2,41 @@
 
 import ipaddress
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def gitlab_hosts(state):
+    """Optional private DNS overrides for the two GitLab clients only."""
+    path = state / "gitlab-hosts.json"
+    if not path.exists():
+        return []
+    entries = json.loads(path.read_text())
+    if not isinstance(entries, dict):
+        raise ValueError("Expected a GitLab hostname to IP mapping")
+    result = []
+    for host, address in entries.items():
+        if (
+            len(host) > 253
+            or "." not in host
+            or host == "sonar.internal"
+            or host.endswith(".localhost")
+            or not host.split(".")[-1].isalpha()
+            or not all(
+                re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in host.split(".")
+            )
+            or not isinstance(address, str)
+            or not any(
+                ipaddress.IPv4Address(address) in ipaddress.ip_network(cidr)
+                for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+            )
+        ):
+            raise ValueError("Expected a GitLab FQDN and RFC 1918 address")
+        result.append(f"{host}:{address}")
+    return result
 
 
 def manifest(state, release="candidate"):
@@ -264,6 +296,9 @@ def manifest(state, release="candidate"):
             "depends_on": {"api": {"condition": "service_healthy"}},
         },
     }
+    overrides = gitlab_hosts(state)
+    for client in ("api", "fetcher"):
+        services[client]["extra_hosts"] = [*app["extra_hosts"], *overrides]
     return {
         "name": "devard",
         "services": services,

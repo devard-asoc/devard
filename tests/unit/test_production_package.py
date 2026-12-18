@@ -164,3 +164,24 @@ def test_fresh_install_gitlab_configuration_is_readable(tmp_path, settings):
     configure(tmp_path, {"domain": "devard.company.test", "admin_username": "admin"})
     settings.GITLAB_CONFIG_PATH = tmp_path / "integrations/gitlab.json"
     assert read_gitlab() == {"instances": {}, "credentials": {}}
+
+
+def test_gitlab_private_dns_is_limited_to_gitlab_clients(tmp_path):
+    override = tmp_path / "gitlab-hosts.json"
+    override.write_text(json.dumps({"git.company.test": "172.16.1.12"}))
+    for name, service in manifest(tmp_path)["services"].items():
+        hosts = service.get("extra_hosts", [])
+        assert ("git.company.test:172.16.1.12" in hosts) == (name in ("fetcher", "api"))
+        if name in ("fetcher", "api"):
+            assert "sonar.internal:host-gateway" in hosts
+
+
+@pytest.mark.parametrize("value", [
+    [], {"127.0.0.1": "10.1.1.1"}, {"x\n.invalid": "10.1.1.1"},
+    {"devard.localhost": "10.1.1.1"}, {"git.test": "127.0.0.1"},
+    {"git.test": "169.254.169.254"}, {"git.test": "8.8.8.8"},
+])
+def test_gitlab_host_override_rejects_unsafe_values(tmp_path, value):
+    (tmp_path / "gitlab-hosts.json").write_text(json.dumps(value))
+    with pytest.raises(ValueError):
+        manifest(tmp_path)
