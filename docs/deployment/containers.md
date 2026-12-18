@@ -45,6 +45,9 @@ browser/system certificate manager). Firefox may use its own certificate store.
 The installer never exports the CA private key and never disables TLS validation.
 This explicit trust step cannot safely be performed silently for every browser.
 
+For password access through a private VPN before DNS is available, see the
+[optional VPN gateway](vpn-edge.md).
+
 For a server accessible to other users, point a real DNS hostname at it, allow
 inbound TCP 80/443 and run:
 
