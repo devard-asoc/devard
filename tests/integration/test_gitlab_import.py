@@ -13,7 +13,7 @@ TOKEN = "test-only-read"
 ROW = {"id": 14, "path_with_namespace": "team/app", "default_branch": "main"}
 
 
-def fake_api(monkeypatch, pages, *, details=ROW):
+def fake_api(monkeypatch, pages, *, details=ROW, missing_ref=False, branches=None):
     calls = []
 
     def get(session, url, **kwargs):
@@ -28,7 +28,9 @@ def fake_api(monkeypatch, pages, *, details=ROW):
             assert "membership" not in kwargs["params"]
             data = pages[kwargs["params"]["id_after"]]
         elif path.endswith("/branches/main"):
-            data = {"name": "main", "commit": {"id": "4" * 40}}
+            data = 404 if missing_ref else {"name": "main", "commit": {"id": "4" * 40}}
+        elif path.endswith("/branches?per_page=1"):
+            data = branches
         elif path.endswith("/languages"):
             data = {"Python": 100.0}
         elif path == "projects/14":
@@ -80,6 +82,39 @@ def test_failed_validation_leaves_no_project(monkeypatch, target):
     assert gitlab_import.run(*target, URL, TOKEN, True) == 1
     assert not Project.objects.exists()
     assert not RepositoryConnection.objects.exists()
+
+
+def test_verified_empty_repo_can_be_connected_once(monkeypatch, target, capsys):
+    fake_api(
+        monkeypatch,
+        {0: [ROW], 14: []},
+        details=dict(ROW, empty_repo=True),
+        missing_ref=True,
+        branches=[],
+    )
+    assert gitlab_import.run(*target, URL, TOKEN, False) == 0
+    assert not Project.objects.exists()
+    for _ in range(2):
+        assert gitlab_import.run(*target, URL, TOKEN, True) == 0
+    assert RepositoryConnection.objects.get().allowed_refs == ["main"]
+    output = capsys.readouterr().out
+    assert "available_empty" in output and "added_empty" in output and "existing" in output
+
+
+@pytest.mark.parametrize(
+    "empty,branches", [(False, []), (True, 403), (True, [{"name": "dev"}]), (True, None)]
+)
+def test_missing_ref_alone_does_not_grant_access(monkeypatch, target, settings, empty, branches):
+    fake_api(
+        monkeypatch,
+        {0: [ROW], 14: []},
+        details=dict(ROW, empty_repo=empty),
+        missing_ref=True,
+        branches=branches,
+    )
+    assert gitlab_import.run(*target, URL, TOKEN, True) == 1
+    assert not Project.objects.exists()
+    assert not settings.GITLAB_CONFIG_PATH.exists()
 
 
 @pytest.mark.parametrize("apply", [False, True])

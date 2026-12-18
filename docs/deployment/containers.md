@@ -310,9 +310,13 @@ new binding. Anyone granted source access in those Devard projects may see
 imported code. GitLab memberships are not synchronized.
 
 The importer creates one project per accessible repository with a readable
-default branch. It skips existing connections by organization, origin and GitLab
+default branch. An empty repository with a configured default branch can also
+be connected if GitLab confirms it is empty and returns a readable, empty list
+of branches. These appear as `available_empty` or `added_empty` and need a
+first commit on that branch before analysis. The importer skips existing
+connections by organization, origin and GitLab
 ID. Repeating the import does not rotate existing credentials. Update those
-through project settings before the token expires. Empty repositories,
+through project settings before the token expires. Missing default branches,
 unreadable branches and rejected metadata are reported by GitLab ID. Exit code
 1 indicates skipped items or an interrupted import. Earlier successful imports
 remain in place. The connection file has a 1 MiB limit. The importer does not

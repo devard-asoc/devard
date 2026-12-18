@@ -84,8 +84,26 @@ def connect(actor, org, url, token, row, apply):
     if not gitlab.allowed_ref(branch, [branch]) or any(ch in branch for ch in "*?["):
         return "unsupported_branch"
     candidate["allowed_refs"] = [branch]
+    empty = False
     try:
-        gitlab.resolve(candidate, branch)
+        try:
+            gitlab.resolve(candidate, branch)
+        except gitlab.FetchError as error:
+            if error.code != "ref_not_found":
+                raise
+            # A 404 alone can also mean a hidden or stale branch. Require positive
+            # confirmation from GitLab and permission to list repository refs.
+            details = gitlab.get(candidate, "")
+            if (
+                not isinstance(details, dict)
+                or details.get("id") != remote_id
+                or details.get("empty_repo") is not True
+                or details.get("default_branch") != branch
+                or details.get("path_with_namespace") != name
+                or gitlab.get(candidate, "/repository/branches?per_page=1") != []
+            ):
+                raise
+            empty = True
         provision_import(actor, org, candidate, name, branch, apply=apply)
     except gitlab.FetchError as error:
         return error.code
@@ -93,6 +111,8 @@ def connect(actor, org, url, token, row, apply):
         if "лимит хранилища" in str(error):
             raise DiscoveryError("Devard credential storage limit reached") from None
         return "connection_failed"
+    if empty:
+        return "added_empty" if apply else "available_empty"
     return "added" if apply else "available"
 
 
@@ -115,7 +135,9 @@ def run(actor, org, url, token, apply):
         totals[outcome] += 1
         print(f"GitLab #{row['id']}  {outcome}", flush=True)
     print("Projects", totals.total(), dict(totals), flush=True)
-    return int(any(k not in {"added", "available", "existing"} for k in totals))
+    return int(
+        bool(totals.keys() - {"added", "available", "added_empty", "available_empty", "existing"})
+    )
 
 
 def main():
