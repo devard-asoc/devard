@@ -288,3 +288,32 @@ directory (root only, mode 0600). The next Docker deployment adds these RFC 1918
 addresses to the API and fetcher containers only. Keep using the GitLab HTTPS
 hostname so that the certificate and the registered origin are checked. Update
 the mapping when the server moves. Remove the file and redeploy once DNS works.
+
+### Connect the GitLab projects visible to an operator
+
+Run the following from the trusted release directory on a Docker host. Replace
+the example host, Devard administrator and organization UUID. The default is
+a preview. Append `--apply` to create connections.
+
+```sh
+sudo docker exec -it devard-api-1 python -c "$(cat infra/ops/gitlab_import.py)" \
+  --url https://git.company.test --actor devard-admin \
+  --organization 00000000-0000-0000-0000-000000000000
+```
+
+At the hidden prompt, enter a personal access token scoped to `read_api` and
+`read_repository`. Run this only for a trusted Devard organization that may
+receive the repositories. Discovery includes visible internal, public, shared
+and archived projects. Applying the import approves the origin for this
+organization and stores the token in the private connection file for each
+new binding. Anyone granted source access in those Devard projects may see
+imported code. GitLab memberships are not synchronized.
+
+The importer creates one project per accessible repository with a readable
+default branch. It skips existing connections by organization, origin and GitLab
+ID. Repeating the import does not rotate existing credentials. Update those
+through project settings before the token expires. Empty repositories,
+unreadable branches and rejected metadata are reported by GitLab ID. Exit code
+1 indicates skipped items or an interrupted import. Earlier successful imports
+remain in place. The connection file has a 1 MiB limit. The importer does not
+start scans, copy branch contents, grant runner access or change GitLab CI.
