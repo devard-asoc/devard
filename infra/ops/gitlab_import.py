@@ -56,10 +56,8 @@ def discover(url, token):
 
 def connect(actor, org, url, token, row, apply):
     from core import gitlab
-    from core.gitlab_credentials import provision
+    from core.gitlab_credentials import provision_import
     from core.models import RepositoryConnection
-    from core.project_services import create_project
-    from django.db import transaction
     from rest_framework.exceptions import ValidationError
 
     remote_id = row["id"]
@@ -68,12 +66,17 @@ def connect(actor, org, url, token, row, apply):
     ).exists():
         return "existing"
     candidate = dict(url=url, token=token, project_id=remote_id)
+    name = row.get("path_with_namespace")
     if "default_branch" not in row:
         try:
             row = gitlab.get(candidate, "")
         except gitlab.FetchError as error:
             return error.code
-        if not isinstance(row, dict) or row.get("id") != remote_id:
+        if (
+            not isinstance(row, dict)
+            or row.get("id") != remote_id
+            or row.get("path_with_namespace") != name
+        ):
             return "remote_metadata_invalid"
     branch = row.get("default_branch")
     if not branch:
@@ -83,26 +86,14 @@ def connect(actor, org, url, token, row, apply):
     candidate["allowed_refs"] = [branch]
     try:
         gitlab.resolve(candidate, branch)
-        if not apply:
-            gitlab.project(candidate)
+        provision_import(actor, org, candidate, name, branch, apply=apply)
     except gitlab.FetchError as error:
         return error.code
-    if not apply:
-        return "available"
-    name = row.get("path_with_namespace")
-    if not isinstance(name, str) or not name or len(name) > 500 or not name.isprintable():
-        return "remote_metadata_invalid"
-    if len(name) > 200:
-        name = name[:170] + " ... #" + str(remote_id)
-    try:
-        with transaction.atomic():
-            project = create_project(actor, org.id, name)
-            provision(actor, project, url, remote_id, token, [branch], approve_instance=True)
     except ValidationError as error:
         if "лимит хранилища" in str(error):
             raise DiscoveryError("Devard credential storage limit reached") from None
         return "connection_failed"
-    return "added"
+    return "added" if apply else "available"
 
 
 def run(actor, org, url, token, apply):

@@ -1,8 +1,10 @@
+import fcntl
 import json
 
 import pytest
 import requests
-from core.models import AuditEvent, Organization, Project, RepositoryConnection
+from core.models import AuditEvent, Membership, Organization, Project, RepositoryConnection
+from django.db import DatabaseError, connection, transaction
 
 from infra.ops import gitlab_import
 
@@ -11,7 +13,7 @@ TOKEN = "test-only-read"
 ROW = {"id": 14, "path_with_namespace": "team/app", "default_branch": "main"}
 
 
-def fake_api(monkeypatch, pages):
+def fake_api(monkeypatch, pages, *, details=ROW):
     calls = []
 
     def get(session, url, **kwargs):
@@ -30,7 +32,7 @@ def fake_api(monkeypatch, pages):
         elif path.endswith("/languages"):
             data = {"Python": 100.0}
         elif path == "projects/14":
-            data = ROW
+            data = details
         else:
             raise AssertionError(path)
         r = requests.Response()
@@ -78,6 +80,55 @@ def test_failed_validation_leaves_no_project(monkeypatch, target):
     assert gitlab_import.run(*target, URL, TOKEN, True) == 1
     assert not Project.objects.exists()
     assert not RepositoryConnection.objects.exists()
+
+
+@pytest.mark.parametrize("apply", [False, True])
+@pytest.mark.parametrize(
+    "change", [{"path_with_namespace": "team/moved"}, {"default_branch": "dev"}]
+)
+def test_stale_discovery_rejected(monkeypatch, target, settings, change, apply):
+    fake_api(monkeypatch, {}, details={**ROW, **change})
+    result = gitlab_import.connect(*target, URL, TOKEN, ROW, apply)
+    assert result == "remote_metadata_invalid"
+    assert not Project.objects.exists()
+    assert not settings.GITLAB_CONFIG_PATH.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("existing", [False, True])
+def test_commit_failure_restores_config_under_lock(monkeypatch, target, settings, existing):
+    from core.gitlab_credentials import write
+
+    fake_api(monkeypatch, {})
+    path = settings.GITLAB_CONFIG_PATH
+    before = {"instances": {"other": {"url": "https://other.test"}}, "credentials": {}}
+    if existing:
+        write(before)
+
+    def fail_commit():
+        assert json.loads(path.read_text())["credentials"]
+        with path.with_suffix(".json.lock").open() as lock, pytest.raises(BlockingIOError):
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        raise DatabaseError("simulated commit failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(connection, "commit", fail_commit)
+        with pytest.raises(DatabaseError, match="simulated commit failure"):
+            gitlab_import.connect(*target, URL, TOKEN, ROW, True)
+    if existing:
+        assert json.loads(path.read_text()) == before
+    else:
+        assert not path.exists()
+    for model in (Project, Membership, RepositoryConnection, AuditEvent):
+        assert not model.objects.exists()
+
+
+def test_apply_cannot_release_lock_before_outer_commit(monkeypatch, target, settings):
+    fake_api(monkeypatch, {})
+    with transaction.atomic(), pytest.raises(RuntimeError, match="durable"):
+        gitlab_import.connect(*target, URL, TOKEN, ROW, True)
+    assert not settings.GITLAB_CONFIG_PATH.exists()
+    assert not Project.objects.exists()
 
 
 @pytest.mark.parametrize("pages", [{0: 302}, {0: 401}, {0: [ROW], 14: [ROW]}])

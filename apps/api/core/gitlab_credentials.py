@@ -76,15 +76,16 @@ def check_origin(actor, p, url, approve, data):
 
 
 def write(data):
-    if len(json.dumps(data).encode()) > 1024 * 1024:
+    payload = json.dumps(data, separators=(",", ":")).encode()
+    if len(payload) > 1024 * 1024:
         raise ValidationError("Достигнут лимит хранилища подключений. Обратитесь к администратору.")
     path = Path(settings.GITLAB_CONFIG_PATH)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".gitlab-write-")
     try:
-        with os.fdopen(fd, "w") as output:
+        with os.fdopen(fd, "wb") as output:
             os.fchmod(output.fileno(), 0o600)
-            json.dump(data, output, indent=2)
+            output.write(payload)
         os.replace(temp, path)
     finally:
         Path(temp).unlink(missing_ok=True)
@@ -103,6 +104,27 @@ def provision(
         raise ValidationError(
             "Не удалось проверить GitLab. Проверьте URL, числовой Project ID и токен с read_api/read_repository. Подключение не сохранено."
         ) from None
+    return _persist(actor, p, candidate, remote, allowed_refs, approve_instance)
+
+
+def provision_import(actor, organization, candidate, expected_path, branch, *, apply):
+    """Verify discovery before creating a project with only its current default branch."""
+    if not is_system_admin(actor):
+        raise PermissionDenied("GitLab import requires an active administrator")
+    url = candidate["url"]
+    if not url.startswith("https://") or origin(url) != url:
+        raise ValidationError("Canonical HTTPS origin required")
+    remote = remote_project(candidate)
+    if remote["repository_path"] != expected_path or remote["default_branch"] != branch:
+        raise FetchError("remote_metadata_invalid")
+    if apply:
+        return _persist(
+            actor, None, candidate, remote, [branch], approve_instance=True, create_in=organization
+        )
+
+
+def _persist(actor, p, candidate, remote, allowed_refs, approve_instance, *, create_in=None):
+    url, remote_project_id, token = candidate["url"], candidate["project_id"], candidate["token"]
     path = Path(settings.GITLAB_CONFIG_PATH)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     lock_path = path.with_suffix(path.suffix + ".lock")
@@ -114,9 +136,20 @@ def provision(
         data = copy.deepcopy(original)
         persisted = False
         try:
-            with transaction.atomic():
-                Project.objects.select_for_update().get(id=p.id)
+            # The file lock must cover the real commit, never just a savepoint.
+            with transaction.atomic(durable=True):
                 actor.refresh_from_db()
+                if create_in is not None:
+                    from .project_services import create_project
+
+                    if not is_system_admin(actor):
+                        raise PermissionDenied("GitLab import requires an active administrator")
+                    name = remote["repository_path"]
+                    if len(name) > 200:
+                        name = name[:170] + " ... #" + str(remote_project_id)
+                    p = create_project(actor, create_in.id, name)
+                else:
+                    p = Project.objects.select_for_update().get(id=p.id)
                 authorize(actor, p.id, "repository:edit")
                 authorize(actor, p.id, "credential:write")
                 check_origin(actor, p, url, approve_instance, data)
