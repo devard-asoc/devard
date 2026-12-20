@@ -206,10 +206,23 @@ class RunCreate(APIView):
 
 class RunDetail(APIView):
     def get(self, request, id):
-        run = ScanRun.objects.filter(id=id, project__in=accessible_projects(request.user)).first()
-        if run is None:
+        run = (
+            ScanRun.objects.filter(id=id, project__in=accessible_projects(request.user))
+            .select_related("snapshot")
+            .defer("snapshot__manifest")
+            .first()
+        )
+        if run is None or run.snapshot.project_id != run.project_id:
             raise Http404
         result = run_metadata(run)
+        # Explain historical coverage from the saved snapshot, without exposing
+        # file names or recalculating applicability with today's rules.
+        if (
+            run.status == "partial"
+            and has_permission(request.user, run.project, "source:read")
+            and isinstance(run.snapshot.manifest, list)
+        ):
+            result["snapshot_file_count"] = len(run.snapshot.manifest)
         if run.snapshot.origin.get("kind") == "gitlab":
             from .ci import pipeline_progress
 
