@@ -4,21 +4,97 @@ import {Link} from 'react-router-dom';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {api,type Project} from './api';
 import {CISetup} from './CISetup';
+import {GitLabImportForm} from './GitLabImportForm';
 import {GitLabConnectionForm} from './GitLabConnectionForm';
 import type {RepositorySettings,SourceImport} from '../../../packages/contracts/client';
 const labels:Record<string,string>={queued:'В очереди на импорт',resolving:'Проверяем ветку и SHA',fetching:'Получаем точный commit',processing:'Сохраняем snapshot',completed:'Запуск создан',failed:'Импорт не выполнен',cancelled:'Импорт отменён'};
-const diagnostics:Record<string,string>={integration_configuration_unavailable:'Конфигурация внешнего сканера недоступна. Администратору нужно проверить интеграцию, её организацию и credential.',scanner_profile_unavailable:'Исходники получены, но обязательный профиль сканера недоступен или база устарела. Администратору необходимо обновить профили; затем повторите импорт.',ref_not_found:'Ветка не найдена в подключённом репозитории. Проверьте имя ветки; переключение на main не выполняется.',gitlab_visibility_unverified:'GitLab не вернул допустимое значение visibility для проекта. Проверьте ответ API проекта и повторите задание CI.',ref_moved:'Ветка уже указывает на другой SHA. Проверьте ожидаемый commit и создайте новый импорт.',ref_not_allowed:'Ветка не разрешена для этого подключения.',connection_changed:'Подключение или его scope изменились. Проверьте настройки и повторите импорт.',binding_unavailable:'Доступ к репозиторию отозван или credential не настроен.',remote_access_denied:'GitLab отказал в доступе. Проверьте project ID и права credential.',remote_unavailable:'GitLab не ответил. Повторите импорт после восстановления связи.',git_fetch_failed:'Не удалось получить указанный commit. Проверьте read_repository и доступность SHA.',links_or_submodules_disabled:'Репозиторий содержит ссылки или submodules, не поддерживаемые текущим профилем импорта.',submodules_disabled:'Submodules в текущем профиле отключены.',lfs_disabled:'Git LFS в текущем профиле отключён. Snapshot с указателями вместо содержимого не создаётся.',snapshot_size_limit:'Исходники превысили лимит Git snapshot (250 MiB).',fetch_resource_limit:'Достигнут лимит времени или размера загрузки.',import_interrupted:'Импорт прерван или истёк его срок. Создайте новую попытку.',source_import_failed:'Не удалось сохранить импорт. Проверьте подключение и повторите попытку.',cancelled_by_user:'Импорт отменён пользователем.'};
-export function GitLabSource({project}:{project:Project}){
- const cache=useQueryClient();const [binding,setBinding]=useState('');const [ref,setRef]=useState<string|null>(null);const [expected,setExpected]=useState('');const [key,setKey]=useState(crypto.randomUUID());
- const [reviewMode,setReviewMode]=useState('branch');
- const [reviewIID,setReviewIID]=useState('');
- const settings=useQuery({queryKey:['repository',project.id],queryFn:()=>api<RepositorySettings>(`/projects/${project.id}/repository`)});
- const imports=useQuery({queryKey:['source-imports',project.id],queryFn:()=>api<{results:SourceImport[]}>(`/projects/${project.id}/source-imports`),refetchInterval:2000});
- const connect=useMutation({mutationFn:()=>api<RepositorySettings>(`/projects/${project.id}/repository`,{secret_ref:binding||settings.data?.bindings[0]?.secret_ref}),onSuccess:()=>{setRef(null);setExpected('');setKey(crypto.randomUUID());void cache.invalidateQueries({queryKey:['ci-settings',project.id]});void cache.invalidateQueries({queryKey:['ci-trust',project.id]});return cache.invalidateQueries({queryKey:['repository',project.id]});}});
- const start=useMutation({mutationFn:()=>api<SourceImport>(`/projects/${project.id}/source-imports`,{...(reviewMode==="branch"?{ref:ref??settings.data?.connection?.default_branch}:{mr_iid:Number(reviewIID),mr_ref:reviewMode}),...(expected?{expected_sha:expected}:{})},undefined,{'Idempotency-Key':key}),onSuccess:()=>{setKey(crypto.randomUUID());void cache.invalidateQueries({queryKey:['source-imports',project.id]});}});
- const cancel=useMutation({mutationFn:(id:string)=>api('/source-imports/'+id+'/cancel',{}),onSuccess:()=>cache.invalidateQueries({queryKey:['source-imports',project.id]})});
- const c=settings.data?.connection;
- return <><section className="card"><div className="step-heading"><span>01</span><h2>GitLab-репозиторий</h2><span className="badge">Exact SHA</span></div>{settings.isPending?<p>Проверяем настройки…</p>:c?<><p><a href={c.web_url} target="_blank" rel="noreferrer">{c.repository_path}</a> <span className={'badge '+(c.ready?'completed':'failed')}>{c.ready?'Подключён':'Подключение недоступно'}</span></p><p className="muted">{c.instance_url} · Project ID {c.remote_project_id} · проверен {new Date(c.verified_at).toLocaleString('ru-RU')}</p><p className="muted">Языки по данным GitLab: {c.languages.join(', ')||'не определены'}. Разрешённые ветки: {c.allowed_refs.join(', ')}</p></>:<p className="notice">GitLab ещё не подключён. Добавьте адрес сервера, Project ID и токен в форме ниже. Настройка доступна Maintainer/Owner; новый сервер разрешает Owner организации.</p>}{settings.data?.can_manage&&<GitLabConnectionForm projectId={project.id} settings={settings.data} onConnected={()=>{void cache.invalidateQueries({queryKey:['ci-settings',project.id]});void cache.invalidateQueries({queryKey:['ci-trust',project.id]});setRef(null);setExpected('');setKey(crypto.randomUUID());}}/>}{settings.data?.can_manage&&settings.data.bindings.length>0&&<details><summary>Использовать ранее настроенный доступ</summary><form className="admin-grid" onSubmit={e=>{e.preventDefault();connect.mutate();}}><label>Утверждённый доступ<select value={binding||settings.data.bindings[0].secret_ref} onChange={e=>setBinding(e.target.value)}>{settings.data.bindings.map(b=><option key={b.secret_ref} value={b.secret_ref}>{b.instance_id} · Project {b.remote_project_id} · {b.secret_ref}</option>)}</select></label><button disabled={connect.isPending}>{connect.isPending?'Проверяем доступ…':'Проверить и подключить'}</button></form></details>}{project.permissions.includes('scan:run:static')&&c?.ready&&<form onSubmit={e=>{e.preventDefault();start.mutate();}}><div className="admin-grid"><label>Источник анализа<select aria-label="Источник анализа" value={reviewMode} onChange={e=>{setReviewMode(e.target.value);setExpected('');setKey(crypto.randomUUID());}}>
- <option value="branch">Ветка Git</option><option value="head">Merge request · исходный коммит</option><option value="merge">Merge request · результат слияния</option><option value="train">Merge train · ref train</option></select></label>
- {reviewMode!=="branch"?<label>Номер MR в целевом проекте<input type="number" min={1} max={2147483647} required value={reviewIID} onChange={e=>{setReviewIID(e.target.value);setKey(crypto.randomUUID());}}/></label>:<label>Ветка<input required value={ref??c.default_branch} onChange={e=>{setRef(e.target.value);setKey(crypto.randomUUID());}} maxLength={200} placeholder="main или release/v1.0"/></label>}<label>{reviewMode==="branch"?"Ожидаемый SHA (необязательно)":"Точный SHA выбранного ref"}<input required={reviewMode!=="branch"} value={expected} onChange={e=>{setExpected(e.target.value);setKey(crypto.randomUUID());}} pattern="[a-f0-9]{40}" maxLength={40} placeholder="Защита от изменения HEAD ветки"/></label></div><p className="muted">{reviewMode==="branch"?"Ветка разрешается в SHA при получении исходников.":"Предварительный анализ источников MR. Для форка используется ref в целевом проекте. Выберите ref, который показывает GitLab, и добавьте его в область разрешённых refs подключения. Результат предназначен для триажа."}</p><button disabled={start.isPending}>{start.isPending?'Сохраняем импорт…':'Получить исходники и запустить анализ'}</button></form>}{(settings.error||connect.error||start.error||cancel.error)&&<p role="alert" className="error">{(settings.error||connect.error||start.error||cancel.error)?.message}</p>}<p className="muted footnote">Submodules, Git LFS и выполнение кода проекта отключены. GitLab credential используется для чтения метаданных, проверки CI-контекста и получения исходников.</p></section><CISetup key={project.id} projectId={project.id}/><section className="card"><h2>Импорт исходников</h2>{imports.error&&<p role="alert" className="error">{imports.error.message}</p>}{imports.data?.results.length===0&&<p className="muted">Импортов пока нет.</p>}{imports.data?.results.map(i=><article className="source-import" key={i.id}><div><strong>{i.ref}</strong><span className={'badge '+(i.status==='completed'?'completed':i.status==='failed'?'failed':'')}>{labels[i.status]}</span></div>{i.commit_sha&&<p><code>{i.commit_sha}</code></p>}{i.diagnostic_code&&<p className="notice">{diagnostics[i.diagnostic_code]??'Импорт не завершён. Проверьте источник и создайте новую попытку.'}</p>}{i.run_id?<Link to={'/scan-runs/'+i.run_id}>Открыть запуск →</Link>:!['failed','cancelled','completed'].includes(i.status)&&project.permissions.includes('scan:run:static')&&<button className="ghost" onClick={()=>cancel.mutate(i.id)} disabled={cancel.isPending}>Отменить импорт</button>}</article>)}<GitLabRelease projectId={project.id}/></section></>;
+const diagnostics:Record<string,string>={integration_configuration_unavailable:'Конфигурация внешнего сканера недоступна. Администратору нужно проверить интеграцию, её организацию и credential.',scanner_profile_unavailable:'Исходники получены, но обязательный профиль сканера недоступен или база устарела. Администратору необходимо обновить профили; затем повторите импорт.',ref_not_found:'Ветка не найдена в подключённом репозитории. Проверьте имя ветки; переключение на main не выполняется.',gitlab_visibility_unverified:'GitLab не вернул допустимое значение visibility для проекта. Проверьте ответ API проекта и повторите задание CI.',historical_commit_not_reachable:'Выбранного коммита больше нет в истории этой ветки. Обновите список коммитов и выберите версию заново.',ref_moved:'Ветка уже указывает на другой SHA. Проверьте ожидаемый commit и создайте новый импорт.',ref_not_allowed:'Ветка не разрешена для этого подключения.',connection_changed:'Подключение или его scope изменились. Проверьте настройки и повторите импорт.',binding_unavailable:'Доступ к репозиторию отозван или credential не настроен.',remote_access_denied:'GitLab отказал в доступе. Проверьте project ID и права credential.',remote_unavailable:'GitLab не ответил. Повторите импорт после восстановления связи.',git_fetch_failed:'Не удалось получить указанный commit. Проверьте read_repository и доступность SHA.',links_or_submodules_disabled:'Репозиторий содержит ссылки или submodules, не поддерживаемые текущим профилем импорта.',submodules_disabled:'Submodules в текущем профиле отключены.',lfs_disabled:'Git LFS в текущем профиле отключён. Snapshot с указателями вместо содержимого не создаётся.',snapshot_size_limit:'Исходники превысили лимит Git snapshot (250 MiB).',fetch_resource_limit:'Достигнут лимит времени или размера загрузки.',import_interrupted:'Импорт прерван или истёк его срок. Создайте новую попытку.',source_import_failed:'Не удалось сохранить импорт. Проверьте подключение и повторите попытку.',cancelled_by_user:'Импорт отменён пользователем.'};
+
+export function GitLabSource({project, ci = false}: {project: Project; ci?: boolean}) {
+  const cache = useQueryClient();
+  const [binding, setBinding] = useState('');
+  const settings = useQuery({
+    queryKey: ['repository', project.id],
+    queryFn: () => api<RepositorySettings>(`/projects/${project.id}/repository`),
+  });
+  const imports = useQuery({
+    queryKey: ['source-imports', project.id],
+    queryFn: () => api<{results: SourceImport[]}>(`/projects/${project.id}/source-imports`),
+    refetchInterval: 2000,
+    enabled: !ci,
+  });
+
+  function onConnected(data: RepositorySettings) {
+    cache.setQueryData(['repository', project.id], data);
+    for (const name of ['ci-settings', 'ci-trust', 'release-publications', 'repository', 'capabilities']) {
+      void cache.invalidateQueries({queryKey: [name, project.id]});
+    }
+  }
+  const connect = useMutation({
+    mutationFn: () => api<RepositorySettings>(`/projects/${project.id}/repository`, {
+      secret_ref: binding || settings.data?.bindings[0]?.secret_ref,
+    }),
+    onSuccess: onConnected,
+  });
+  const cancel = useMutation({
+    mutationFn: (id: string) => api('/source-imports/' + id + '/cancel', {}),
+    onSuccess: () => cache.invalidateQueries({queryKey: ['source-imports', project.id]}),
+  });
+  const c = settings.data?.connection;
+  const version = c ? `${c.id}/${c.revision}/${c.verified_at}` : 'new';
+  const canRun = project.permissions.includes('scan:run:static');
+  if (settings.error) return <section className="card">
+    <p role="alert" className="error">{settings.error.message}</p>
+    <button type="button" className="ghost" onClick={() => void settings.refetch()}>Обновить подключение</button>
+  </section>;
+  const error = connect.error || cancel.error;
+  return <>
+    <section className="card">
+      <div className="step-heading"><span>01</span><h2>GitLab-репозиторий</h2><span className="badge">Exact SHA</span></div>
+      {settings.isPending ? <p>Проверяем настройки…</p> : c ? <>
+        <p><a href={c.web_url} target="_blank" rel="noreferrer">{c.repository_path}</a>{' '}
+          <span className={'badge ' + (c.ready ? 'completed' : 'failed')}>{c.ready ? 'Подключён' : 'Подключение недоступно'}</span>
+        </p>
+        <p className="muted">{c.instance_url} · Project ID {c.remote_project_id} · проверен {new Date(c.verified_at).toLocaleString('ru-RU')}</p>
+        <p className="muted gitlab-refs-summary">Языки по данным GitLab: {c.languages.join(', ') || 'не определены'}. Разрешённые ветки: {c.allowed_refs.join(', ')}</p>
+      </> : <p className="notice">GitLab ещё не подключён. Укажите адрес сервера, Project ID и токен, затем выберите ветки. Подключение настраивает Maintainer или Owner. Новый сервер разрешает Owner организации.</p>}
+      {settings.data?.can_manage &&
+        <GitLabConnectionForm key={version} projectId={project.id} settings={settings.data} onConnected={onConnected}/>}
+      {settings.data?.can_manage && settings.data.bindings.length > 0 &&
+        <details>
+          <summary>Использовать ранее настроенный доступ</summary>
+          <form className="admin-grid" onSubmit={e => {e.preventDefault(); connect.mutate();}}>
+            <label>Утверждённый доступ
+              <select value={binding || settings.data.bindings[0].secret_ref} onChange={e => setBinding(e.target.value)}>
+                {settings.data.bindings.map(b =>
+                  <option key={b.secret_ref} value={b.secret_ref}>{b.instance_id} · Project {b.remote_project_id} · {b.secret_ref}</option>
+                )}
+              </select>
+            </label>
+            <button disabled={connect.isPending}>{connect.isPending ? 'Проверяем доступ…' : 'Проверить и подключить'}</button>
+          </form>
+        </details>}
+      {!ci && canRun && c?.ready && <GitLabImportForm key={version} projectId={project.id} connection={c}/>}
+      {ci && c?.ready && <p className="muted">Репозиторий подключён. Для запуска из pipeline нужна отдельная настройка GitLab CI.</p>}
+      {error && <p role="alert" className="error">{error.message}</p>}
+      <p className="muted footnote">Submodules, Git LFS и выполнение кода проекта отключены. Devard использует токен GitLab для чтения метаданных, проверки CI-контекста и получения исходников.</p>
+    </section>
+    {ci ? <>
+      <CISetup key={'ci-' + version} projectId={project.id}/>
+      <GitLabRelease key={'release-' + version} projectId={project.id}/>
+    </> : <section className="card">
+      <h2>Импорт исходников</h2>
+      {imports.error && <p role="alert" className="error">{imports.error.message}</p>}
+      {imports.data?.results.length === 0 && <p className="muted">Импортов пока нет.</p>}
+      {imports.data?.results.map(i => <article className="source-import" key={i.id}>
+        <div><strong>{i.ref}</strong><span className={'badge ' + (i.status === 'completed' ? 'completed' : i.status === 'failed' ? 'failed' : '')}>{labels[i.status]}</span></div>
+        {i.commit_sha && <p><code>{i.commit_sha}</code></p>}
+        {i.diagnostic_code && <p className="notice">{diagnostics[i.diagnostic_code] ?? 'Импорт не завершён. Проверьте источник и повторите попытку.'}</p>}
+        {i.run_id
+          ? <Link to={'/scan-runs/' + i.run_id}>Открыть запуск →</Link>
+          : !['failed', 'cancelled', 'completed'].includes(i.status) && canRun &&
+            <button className="ghost" onClick={() => cancel.mutate(i.id)} disabled={cancel.isPending}>Отменить импорт</button>}
+      </article>)}
+    </section>}
+  </>;
 }

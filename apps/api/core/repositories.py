@@ -3,14 +3,16 @@
 import hashlib
 import json
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.http import Http404
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import gitlab_review
+from . import gitlab, gitlab_review
 from .authorization import authorize, has_permission
 from .gitlab import FetchError, SourceUnavailable, allowed_ref, binding, project, public_bindings
 from .models import AuditEvent, Project, RepositoryConnection, SourceImport
@@ -22,14 +24,11 @@ class ConnectionInput(StrictInput):
     secret_ref = serializers.CharField(max_length=100)
 
 
-class CredentialInput(StrictInput):
+class GitLabAccessInput(StrictInput):
     instance_url = serializers.CharField(max_length=500)
     remote_project_id = serializers.IntegerField(min_value=1)
     token = serializers.CharField(
         min_length=8, max_length=4096, write_only=True, trim_whitespace=False
-    )
-    allowed_refs = serializers.ListField(
-        child=serializers.CharField(min_length=1, max_length=200), min_length=1, max_length=20
     )
     approve_instance = serializers.BooleanField(default=False)
 
@@ -41,8 +40,32 @@ class CredentialInput(StrictInput):
         return value
 
 
+class CredentialInput(GitLabAccessInput):
+    allowed_refs = serializers.ListField(
+        child=serializers.CharField(min_length=1, max_length=200), min_length=1, max_length=20
+    )
+
+
+class BranchPreviewInput(GitLabAccessInput):
+    page = serializers.IntegerField(min_value=1, default=1)
+
+
+class BranchQuery(StrictInput):
+    page = serializers.IntegerField(min_value=1, default=1)
+    revision = serializers.IntegerField(min_value=1, required=False)
+
+
+class CommitQuery(BranchQuery):
+    ref = serializers.CharField(max_length=200, trim_whitespace=False)
+    head_sha = serializers.RegexField(r"^[a-f0-9]{40}$", required=False)
+
+
+STALE_CONNECTION = "Подключение GitLab изменилось. Обновите страницу и выберите ветку заново."
+
+
 class ImportInput(StrictInput):
     historical = serializers.BooleanField(required=False, default=False)
+    connection_revision = serializers.IntegerField(min_value=1, required=False)
     ref = serializers.CharField(max_length=200, required=False)
     mr_iid = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
     mr_ref = serializers.ChoiceField(choices=["head", "merge", "train"], required=False)
@@ -50,7 +73,9 @@ class ImportInput(StrictInput):
 
     def validate(self, attrs):
         if attrs.get("historical") and not {"ref", "expected_sha"}.issubset(attrs):
-            raise serializers.ValidationError("Historical analysis requires an allowed branch and exact SHA")
+            raise serializers.ValidationError(
+                "Historical analysis requires an allowed branch and exact SHA"
+            )
         if "ref" in attrs:
             if "mr_iid" in attrs or "mr_ref" in attrs:
                 raise serializers.ValidationError("Choose a branch or a merge request")
@@ -194,6 +219,95 @@ class Credentials(APIView):
         return Response(settings_metadata(request.user, p))
 
 
+class RepositoryChoices(APIView):
+    """Authorize before and after retrieving metadata from the current connection."""
+
+    query_class = BranchQuery
+
+    def current_actor(self, request):
+        return get_object_or_404(get_user_model(), pk=request.user.pk, is_active=True)
+
+    def get(self, request, id):
+        authorize(request.user, id, "source:read")
+        authorize(request.user, id, "scan:run:static")
+        query = self.query_class(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        revision = query.validated_data.pop("revision", None)
+        connection = RepositoryConnection.objects.filter(project_id=id).first()
+        if not connection or (revision is not None and revision != connection.revision):
+            raise Conflict(STALE_CONNECTION)
+        try:
+            b = verified_binding(connection)
+            result = self.choices(b, **query.validated_data)
+            # A grant or its scope may have changed during the remote request.
+            actor = self.current_actor(request)
+            authorize(actor, id, "source:read")
+            authorize(actor, id, "scan:run:static")
+            current = RepositoryConnection.objects.filter(
+                pk=connection.pk, project_id=id, revision=connection.revision
+            ).first()
+            if current is None or verified_binding(current) != b:
+                raise Conflict(STALE_CONNECTION)
+        except FetchError as exc:
+            if exc.code in {"connection_changed", "binding_unavailable"}:
+                raise Conflict(STALE_CONNECTION) from None
+            if exc.code in {"ref_not_found", "ref_moved"}:
+                raise Conflict(
+                    "Ветка изменилась или удалена. Обновите список и повторите выбор."
+                ) from None
+            if exc.code == "ref_not_allowed":
+                raise serializers.ValidationError(
+                    "Ветка не разрешена для этого подключения."
+                ) from None
+            if exc.code == "remote_access_denied":
+                raise serializers.ValidationError(
+                    "GitLab отказал в доступе. Проверьте права подключения."
+                ) from None
+            raise SourceUnavailable() from None
+        return Response(result, headers={"Cache-Control": "private, no-store"})
+
+
+class RepositoryCommits(RepositoryChoices):
+    query_class = CommitQuery
+
+    def choices(self, b, **params):
+        return gitlab.commit_choices(b, **params)
+
+
+class RepositoryBranches(RepositoryChoices):
+    def choices(self, b, page):
+        return gitlab.branch_choices(b, page)
+
+    def post(self, request, id):
+        from .gitlab_credentials import checked_origin
+
+        p = authorize(request.user, id, "repository:edit")
+        authorize(request.user, id, "credential:write")
+        data = BranchPreviewInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        values = data.validated_data
+        try:
+            url = checked_origin(
+                request.user, p, values["instance_url"], values["approve_instance"]
+            )
+            candidate = {
+                "url": url,
+                "project_id": values["remote_project_id"],
+                "token": values["token"],
+            }
+            result = gitlab.branch_choices(candidate, values["page"])
+            actor = self.current_actor(request)
+            current = authorize(actor, id, "repository:edit")
+            authorize(actor, id, "credential:write")
+            checked_origin(actor, current, url, values["approve_instance"])
+        except FetchError:
+            raise serializers.ValidationError(
+                "Не удалось загрузить ветки. Проверьте адрес GitLab, Project ID и права токена. "
+                "Подключение не сохранено."
+            ) from None
+        return Response(result, headers={"Cache-Control": "private, no-store"})
+
+
 class Imports(APIView):
     def get(self, request, id):
         authorize(request.user, id, "run:read")
@@ -241,6 +355,8 @@ class Imports(APIView):
             try:
                 b = verified_binding(c)
                 payload = dict(data.validated_data)
+                if payload.pop("connection_revision", c.revision) != c.revision:
+                    raise Conflict(STALE_CONNECTION)
                 if "mr_iid" in payload:
                     review = gitlab_review.capture(b, payload.pop("mr_iid"), payload.pop("mr_ref"))
                     if review["analyzed_sha"] != payload["expected_sha"]:

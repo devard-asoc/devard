@@ -11,12 +11,13 @@ test('real Docker GitLab: connect and issue CI identity through UI',async({page}
  const secret=JSON.parse(fs.readFileSync(path.join(p,'secrets.json'),'utf8'));
  await login(page,'owner',c.APPSEC_DEMO_PASSWORD);
  await page.goto('/projects/'+state.project_id+'/scanning');
- await page.getByRole('button',{name:'GitLab',exact:true}).click();
+ await page.getByRole('button',{name:'GitLab CI',exact:true}).click();
  await page.getByLabel('URL GitLab',{exact:true}).fill(state.instance_url);
  await page.getByLabel('Project ID в GitLab',{exact:true}).fill(String(state.remote_project_id));
  const approve=page.getByLabel('Разрешить этот сервер GitLab для организации',{exact:true});
  if(await approve.count())await approve.check();
  await page.getByLabel('Токен доступа',{exact:true}).fill(secret.source_token);
+ await page.getByRole('button',{name:'Загрузить ветки',exact:true}).click();
  await page.getByRole('button',{name:'Проверить и сохранить подключение',exact:true}).click();
  await expect(page.getByText('Подключён',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Создать CI-токен',exact:true}).click();

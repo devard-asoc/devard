@@ -6,7 +6,7 @@ import os
 import re
 import stat
 import time
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import requests
 from django.conf import settings
@@ -196,6 +196,50 @@ def project(b, *, verify_visibility=False):
         raise FetchError("remote_metadata_invalid") from None
 
 
+def branch_choices(b, page=1):
+    """Read a bounded batch. Never expose GitLab commit or author metadata to the UI."""
+    names = {}
+    default = None
+    empty = False
+    start = time.monotonic()
+    for _ in range(5):
+        rows = get(b, f"/repository/branches?per_page=100&page={page}")
+        if not isinstance(rows, list) or len(rows) > 100:
+            raise FetchError("remote_metadata_invalid")
+        if not rows and page == 1:
+            empty = True
+            # New, empty projects may have a configured default but no actual ref.
+            # It can be reserved on connection, never offered for an import.
+            if "allowed_refs" not in b:
+                info = get(b, "")
+                if not isinstance(info, dict) or info.get("id") != b["project_id"]:
+                    raise FetchError("remote_metadata_invalid")
+                if info.get("empty_repo") is True and allowed_ref(
+                    info.get("default_branch"), ["*"]
+                ):
+                    default = info["default_branch"]
+        for row in rows:
+            if (
+                not isinstance(row, dict)
+                or not isinstance(row.get("name"), str)
+                or not row["name"]
+                or type(row.get("default", False)) is not bool
+            ):
+                raise FetchError("remote_metadata_invalid")
+            name = row["name"]
+            if allowed_ref(name, b.get("allowed_refs", ["*"])):
+                names[name] = None
+                if row.get("default"):
+                    default = name
+        if len(rows) < 100:
+            page = None
+            break
+        page += 1
+        if time.monotonic() - start >= 8:
+            break
+    return {"branches": list(names), "default_branch": default, "next_page": page, "empty": empty}
+
+
 def resolve(b, ref):
     if not allowed_ref(ref, b["allowed_refs"]):
         raise FetchError("ref_not_allowed")
@@ -209,9 +253,40 @@ def resolve(b, ref):
         raise FetchError("remote_metadata_invalid") from None
 
 
-def historical_commit(b, ref, sha):
-    from urllib.parse import urlencode
+def commit_choices(b, ref, page=1, head_sha=None):
+    """Anchor pagination to the resolved allowed branch, never to a user-supplied SHA."""
+    head = resolve(b, ref)
+    if head_sha is not None and head_sha != head:
+        raise FetchError("ref_moved")
+    query = urlencode({"ref_name": head, "per_page": 30, "page": page})
+    rows = get(b, "/repository/commits?" + query)
+    if not isinstance(rows, list) or len(rows) > 30:
+        raise FetchError("remote_metadata_invalid")
+    commits = []
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("id"), str)
+            or not SHA.fullmatch(row["id"])
+            or not isinstance(row.get("title"), str)
+            or not isinstance(row.get("committed_date", ""), str)
+        ):
+            raise FetchError("remote_metadata_invalid")
+        commits.append(
+            {
+                "sha": row["id"],
+                "title": " ".join(row["title"][:200].split()),
+                "committed_at": row.get("committed_date", "")[:40],
+            }
+        )
+    return {
+        "commits": commits,
+        "head_sha": head,
+        "next_page": page + 1 if len(rows) == 30 else None,
+    }
 
+
+def historical_commit(b, ref, sha):
     if not SHA.fullmatch(str(sha)) or not allowed_ref(ref, b["allowed_refs"]):
         raise FetchError("ref_not_allowed")
     head = resolve(b, ref)

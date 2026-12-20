@@ -179,6 +179,8 @@ urlpatterns = [
     path("api/v1/ci/checks", ci.Checks.as_view()),
     path("api/v1/ci/checks/<uuid:id>", ci.Check.as_view()),
     path("api/v1/projects/<uuid:id>/repository/credentials", repositories.Credentials.as_view()),
+    path("api/v1/projects/<uuid:id>/repository/branches", repositories.RepositoryBranches.as_view()),
+    path("api/v1/projects/<uuid:id>/repository/commits", repositories.RepositoryCommits.as_view()),
     path("api/v1/projects/<uuid:id>/repository", repositories.Repository.as_view()),
     path("api/v1/projects/<uuid:id>/source-imports", repositories.Imports.as_view()),
     path("api/v1/source-imports/<uuid:id>/cancel", repositories.CancelImport.as_view()),

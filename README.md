@@ -38,6 +38,27 @@ SonarScanner requires SonarQube. GitLab features depend on the server edition an
 Connecting GitLab does not automatically block direct merges or releases.
 GitLab-side enforcement must be configured and verified separately.
 
+### Static analysis in the workspace
+
+Open **Scanning → Static Analysis** and choose how to start the check.
+
+| Path | What it does |
+|---|---|
+| Manual | Upload a ZIP archive or choose an allowed GitLab branch, a commit from its history, or a merge request. Review the available project profiles before submitting. |
+| GitLab CI | Manage pipeline integration, identity settings, Security Gate and release checks. |
+
+When connecting a repository, load branches from GitLab and select the ones to allow.
+Previewing the names does not store the token. Saving an existing connection preserves
+its scope unless the operator edits the selection. The manual picker lists only
+supported, allowed branches returned by GitLab. Refresh the list after a rename or
+the first commit in an empty repository.
+
+Choosing a historical commit creates a preliminary check when submitted. Its result
+cannot authorize a merge of the current head. Changing branches clears the previous
+SHA. Connecting a repository alone does not start a scan, grant access to a runner
+or change GitLab CI. Actual coverage depends on the project policy, available
+workers, licensed integrations and the files in the selected revision.
+
 ## Architecture
 
 ![Devard system architecture](docs/architecture/devard-system-architecture.svg)

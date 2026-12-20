@@ -7,7 +7,7 @@ import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
@@ -53,6 +53,9 @@ def gitlab_server(tmp_path):
         first=first,
         token=token,
         requests=[],
+        branches=[{"name": "main", "default": True, "commit": {"id": first}}],
+        commits=[{"id": first, "title": "first", "committed_date": "2026-01-12T11:12:13Z"}],
+        commit_queries=[],
         move_on_resolve=False,
         protected=True,
         pipeline={
@@ -86,14 +89,33 @@ def gitlab_server(tmp_path):
                     data = {"id": 7, "path_with_namespace": "org/repo", "default_branch": "main"}
                     if hasattr(state, "visibility"):
                         data["visibility"] = state.visibility
+                    if hasattr(state, "empty_repo"):
+                        data["empty_repo"] = state.empty_repo
                 elif url.path == "/api/v4/projects/7/languages":
                     data = {"Python": 100.0}
+                elif url.path == "/api/v4/projects/7/repository/branches":
+                    query = parse_qs(url.query)
+                    page = int(query.get("page", ["1"])[0])
+                    size = int(query.get("per_page", ["20"])[0])
+                    data = state.branches[(page - 1) * size : page * size]
                 elif unquote(url.path) == "/api/v4/projects/7/repository/branches/main":
                     data = {
                         "name": "main",
                         "protected": state.protected,
                         "commit": {"id": state.sha},
                     }
+                elif url.path.startswith("/api/v4/projects/7/repository/branches/"):
+                    name = unquote(url.path.removeprefix("/api/v4/projects/7/repository/branches/"))
+                    data = next((row for row in state.branches if row["name"] == name), None)
+                    if data is None:
+                        self.send_error(404)
+                        return
+                elif url.path == "/api/v4/projects/7/repository/commits":
+                    query = parse_qs(url.query)
+                    state.commit_queries.append(query)
+                    page = int(query.get("page", ["1"])[0])
+                    size = int(query.get("per_page", ["20"])[0])
+                    data = state.commits[(page - 1) * size : page * size]
                 elif url.path == "/api/v4/projects/7/pipelines/101":
                     data = state.pipeline
                 else:

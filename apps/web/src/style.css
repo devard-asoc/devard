@@ -62,6 +62,44 @@ tbody tr:hover{background:#192337}
 .section-title>a{font-size:12px;text-decoration:none}
 .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;align-items:end}
 .admin-grid button{margin-bottom:12px}
+.gitlab-import-grid>label,.gitlab-branch-menu label{min-width:0}
+.gitlab-branch-menu{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;min-width:0}
+.gitlab-branch-menu button{height:39px;width:39px;padding:0;margin-bottom:12px}
+.gitlab-branch-menu select,.gitlab-import-grid select{text-overflow:ellipsis}
+.gitlab-access{padding:0;border:0;min-width:0;margin:0}
+.gitlab-access .gitlab-branch-menu{max-width:620px}
+.gitlab-access details{margin:12px 0 20px}
+.gitlab-refs-summary,.gitlab-chosen span{overflow-wrap:anywhere}
+.gitlab-commit-controls{display:flex;flex-wrap:wrap;gap:8px}
+.gitlab-chosen{display:flex;flex-wrap:wrap;gap:8px}
+.gitlab-chosen button.ghost{max-width:100%;background:#1b2844;border-color:#394d7d;color:#d8e4ff;font-size:12px;padding:5px 10px}
+.gitlab-chosen button.ghost:hover{border-color:#899df5}
+.gitlab-chosen button span:last-child{font-size:17px;line-height:1;color:var(--accent)}
+.static-paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0 18px}
+.static-paths button{justify-content:flex-start;text-align:left;gap:14px;padding:16px 18px;background:var(--surface);border:1px solid #33415a;color:#cdd6e7;border-radius:11px}
+.static-paths button svg{flex:none;color:#a7b3ca}
+.static-paths button span{display:grid;gap:5px}
+.static-paths button strong{font-size:15px}
+.static-paths button small,.static-contact .muted{font-size:12px;color:#a6b4c9;font-weight:450}
+.static-paths button:hover:not(:disabled){background:#19263c;border-color:#62739c}
+.static-paths button[aria-pressed=true]{border-color:#8488f4;background:#1c2343;color:#f4f5ff;box-shadow:inset 0 0 0 1px #8488f433}
+.static-paths button[aria-pressed=true] svg{color:#b9baff}
+.static-paths button[aria-pressed=true] small{color:#c5c9f4}
+.static-paths+.source-tabs{margin-top:0;flex-wrap:wrap}
+.static-contact{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 20px}
+.static-contact a{text-decoration:none}
+.zip-profile{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,1.6fr);gap:20px;align-items:center;margin-bottom:16px}
+.zip-profile .muted{font-size:13px}
+@media(max-width:720px){
+  .static-paths{gap:8px}
+  .static-paths button{padding:12px;align-items:flex-start;gap:8px}
+  .static-paths button strong{font-size:13px}
+  .static-paths button small{font-size:11px;line-height:1.4}
+  .static-paths button svg{display:none}
+  .static-paths+.source-tabs button{padding:10px}
+  .zip-profile{grid-template-columns:minmax(0,1fr);gap:0}
+  .zip-profile .muted{margin:0}
+}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin-top:25px}
 .project{text-decoration:none;transition:border-color .15s}
 .project:hover{border-color:#6d73c8}
