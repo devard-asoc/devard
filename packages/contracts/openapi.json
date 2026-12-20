@@ -10061,6 +10061,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "snapshot_file_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Saved manifest size on partial run details for users with source:read. This is not the number of scanned files."
+          },
           "status": {
             "type": "string"
           },

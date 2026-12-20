@@ -113,7 +113,17 @@ tbody tr:hover{background:#192337}
 .workspace-actions{margin:22px 0}
 .workspace-actions a{text-decoration:none}
 .back{display:inline-block;font-size:12px;margin-bottom:12px}
-.job-card{margin-top:14px}
+.run-coverage{margin:16px 0 22px;border:1px solid #394762;border-radius:10px;background:#101827;font-size:13px;line-height:1.5}
+.run-coverage-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;padding:12px 16px;background:#192338;border-radius:9px 9px 0 0;color:#bac7dc}
+.run-coverage-heading h3{margin:0;color:#eef2ff}
+.run-coverage-heading strong{white-space:nowrap;color:#f6d17e}
+.run-coverage ul{list-style:none;margin:0;padding:0 16px}
+.run-coverage li{display:grid;grid-template-columns:170px minmax(0,1fr);gap:3px 12px;padding:10px 0;color:#d0daeb;overflow-wrap:anywhere}
+.run-coverage li+li{border-top:1px solid var(--border)}
+.run-coverage-scanners{display:flex;flex-wrap:wrap;gap:3px 12px;font-weight:600}
+@media(max-width:760px){.run-coverage li{grid-template-columns:minmax(0,1fr)}}
+.job-card{margin-top:14px;scroll-margin-top:110px}
+.job-card:target{border-color:var(--accent)}
 .job-card h3{margin-top:0}
 .attempt-card{border-left:2px solid #59658a;padding:2px 0 2px 18px;margin:18px 0}
 .finding-links li{margin:14px 0}

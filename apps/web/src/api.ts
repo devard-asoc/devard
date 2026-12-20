@@ -35,4 +35,4 @@ export async function startRun(project:string,snapshot:string,key:string) {
 }
 export const terminal = (status:string) => ['completed','partial','failed','cancelled','timed_out'].includes(status);
 export const statuses:Record<string,string>={pending:'Ожидает настройки сканера',preparing:'Подготовка запуска',queued:'В очереди',running:'Сканируется',processing:'Обработка',cancelling:'Отмена',completed:'Завершено',partial:'Неполное покрытие',failed:'Ошибка',cancelled:'Отменено',timed_out:'Время истекло'};
-export const coverageLabels:Record<string,string>={complete:'Полное',partial:'Неполное',unsupported:'Язык не поддержан',error:'Ошибка анализа',unknown:'Не подтверждено'};
+export const coverageLabels:Record<string,string>={complete:'Полное',partial:'Неполное',unsupported:'Нет подходящих данных',error:'Ошибка анализа',unknown:'Не подтверждено'};

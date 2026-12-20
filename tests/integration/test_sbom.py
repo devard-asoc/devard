@@ -91,6 +91,70 @@ def test_failed_missing_or_empty_upstream_does_not_become_success(job):
     assert child.diagnostic_code == "dependency_artifact_missing"
 
 
+def test_partial_run_explains_empty_inventory_without_revealing_source_paths(job):
+    from core.models import ScanRun, SourceSnapshot
+
+    # Only saved metadata is available. Reading this run must not open an archive.
+    original, _, developer, viewer = job
+    snapshot = SourceSnapshot.objects.create(
+        project=original.project,
+        uploaded_by=developer,
+        manifest=[{"path": "private.pdf"}, {"path": "inventory.csv"}],
+        archive_sha256="c" * 64,
+        object_key="unavailable.zip",
+    )
+    run = ScanRun.objects.create(
+        project=original.project,
+        snapshot=snapshot,
+        created_by=developer,
+        idempotency_key="documents",
+        request_sha256="d" * 64,
+        status="running",
+        profile=original.profile,
+    )
+    parent, _, sbom = parent_bom(run, coverage="unsupported")
+    sbom.components.all().delete()
+    sbom.component_count = 0
+    sbom.save()
+    run.jobs.create(scanner="trivy", depends_on=parent, status="blocked")
+    run.jobs.create(scanner="semgrep", status="succeeded", coverage="unsupported")
+    run.jobs.create(scanner="gitleaks", status="succeeded", coverage="complete")
+    with transaction.atomic():
+        aggregate_run(ScanRun.objects.select_for_update().get(id=run.id))
+
+    api = APIClient()
+    api.force_authenticate(developer)
+    url = f"/api/v1/scan-runs/{run.id}"
+    assert "snapshot_file_count" not in api.get(f"/api/v1/scan-runs/{original.id}").data
+    listing = api.get(f"/api/v1/projects/{run.project_id}/scan-runs")
+    assert listing.status_code == 200
+    assert b"snapshot_file_count" not in listing.content
+    detail = api.get(url)
+    assert detail.status_code == 200
+    assert (detail.data["status"], detail.data["coverage"]) == ("partial", "partial")
+    assert detail.data["snapshot_file_count"] == 2
+    assert b"private.pdf" not in detail.content and b"inventory.csv" not in detail.content
+    jobs = {j["scanner"]: j for j in api.get(url + "/jobs").data["results"]}
+    assert len(jobs) == 5
+    for scanner in ("grype", "trivy"):
+        assert jobs[scanner]["diagnostic_code"] == "dependency_empty"
+        assert jobs[scanner]["status"] == "skipped"
+        assert jobs[scanner]["attempts"] == []
+    api.force_authenticate(viewer)
+    restricted = api.get(url)
+    assert restricted.status_code == 200
+    assert "snapshot_file_count" not in restricted.data
+    assert b"private.pdf" not in restricted.content
+    api.force_authenticate(developer)
+    snapshot.manifest = {}
+    snapshot.save(update_fields=["manifest"])
+    assert "snapshot_file_count" not in api.get(url).data
+    other = type(run.project).objects.create(organization=run.project.organization, name="Other")
+    snapshot.project = other
+    snapshot.save(update_fields=["project"])
+    assert api.get(url).status_code == 404
+
+
 def test_sbom_components_are_scoped_and_raw_download_is_source_guarded(job):
     run, _, developer, viewer = job
     _, _, sbom = parent_bom(run)
