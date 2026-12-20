@@ -235,6 +235,13 @@ function ProjectScanning({project}: {project: Project}) {
                 </fieldset>}
               </article>;
             })}
+            {!profiles.some(s => s.scanner === 'codeql') && <article className="engine-card">
+              <div className="engine-title"><Icon name="code"/><h3>CodeQL</h3><span className="badge">SAST</span></div>
+              <p>Участие CodeQL зависит от политики проекта и файлов в снимке. Статус указан в карточке запуска.</p>
+              <div className="engine-profile">
+                <small>{ci ? 'Этап GitLab CI' : 'Выбор вручную в этом списке не предусмотрен'}</small>
+              </div>
+            </article>}
           </div>
           {!ci && <PersonalCodeQL projectId={project.id} snapshotId={zip ? snapshot : null}/>}
           <StaticScannerAvailability/>

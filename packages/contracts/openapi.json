@@ -10066,6 +10066,19 @@
             "minimum": 0,
             "description": "Saved manifest size on partial run details for users with source:read. This is not the number of scanned files."
           },
+          "not_applicable_scanners": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Scanners explicitly recorded as inapplicable when planning this run. No jobs were created for them.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "codeql",
+                "osv",
+                "checkov"
+              ]
+            }
+          },
           "status": {
             "type": "string"
           },

@@ -1,4 +1,4 @@
-import type {JobList} from './api';
+import {terminal, type JobList, type Run} from './api';
 
 type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code'>;
 
@@ -6,6 +6,23 @@ const names: Record<string, string> = {
   semgrep: 'Semgrep', syft: 'Syft', grype: 'Grype', trivy: 'Trivy',
   gitleaks: 'Gitleaks', checkov: 'Checkov', osv: 'OSV-Scanner', codeql: 'CodeQL',
 };
+
+export function RunApplicability({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
+  const represented = new Set([
+    ...jobs.map(job => job.scanner),
+    ...(run.ci?.stages.map(stage => stage.scanner) ?? []),
+  ]);
+  const inapplicable = (run.not_applicable_scanners ?? []).filter(name => !represented.has(name));
+  const absent = terminal(run.status) && !represented.has('codeql') && !inapplicable.includes('codeql');
+  if (!inapplicable.length && !absent) return null;
+  return <div className="run-applicability">
+    {inapplicable.length > 0 && <p>
+      <strong>{inapplicable.map(name => names[name]).join(', ')}</strong> · В снимке нет подходящих файлов.
+      Задания для этих инструментов не создавались и в подсчёт покрытия не входят.
+    </p>}
+    {absent && <p><strong>CodeQL</strong> не входил в этот запуск.</p>}
+  </div>;
+}
 
 function complete(job: CoverageJob) {
   return job.status === 'succeeded' && job.coverage === 'complete';

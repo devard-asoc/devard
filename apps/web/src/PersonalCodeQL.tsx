@@ -12,10 +12,14 @@ export function PersonalCodeQL({projectId,snapshotId}:{projectId:string;snapshot
     refetchInterval:q=>q.state.data?.jobs.some(j=>['queued','running'].includes(j.status))?2000:false});
   const start=useMutation({mutationFn:()=>api(path,{snapshot_id:snapshotId}),onSuccess:()=>cache.invalidateQueries({queryKey:['personal-codeql',projectId]})});
   if(history.error)return <p role="alert">{history.error.message}</p>;
-  if(!history.data?.enabled)return null;
+  if(history.data?.enabled===false)return <p className="muted">
+    Личный CodeQL недоступен для вашей учётной записи в этом проекте. Участие CodeQL в общем запуске определяется отдельно.
+  </p>;
+  if(history.data?.enabled!==true)return null;
   const jobs=history.data.jobs.filter(j=>!snapshotId||j.snapshot_id===snapshotId);
   const busy=jobs.some(j=>j.snapshot_id===snapshotId&&['queued','running'].includes(j.status));
   return <section className="card"><h2>CodeQL · SAST</h2>
+    <p className="muted">Личные проверки {snapshotId?'этого снимка':'проекта'} учитываются отдельно от общего запуска.</p>
     <p>Security and Quality · Python, JavaScript/TypeScript, Java, C/C++, C#, Go, Ruby, Rust (Cargo) и GitHub Actions. Языки определяются по файлам снимка. Для Rust используются зависимости из снимка или vendoring; сетевой доступ отключён.</p>
     {snapshotId?<button disabled={busy||start.isPending} onClick={()=>start.mutate()}>Запустить CodeQL</button>
       :<p className="muted">Загрузите ZIP выше или откройте карточку запуска GitLab, чтобы выбрать снимок исходников.</p>}

@@ -29,12 +29,13 @@ const savedJobs = [
   job('j5', 'gitleaks', 'succeeded', 'complete'),
 ];
 
-function renderRun(status: string, fileCount?: number, jobs = savedJobs) {
+function renderRun(status: string, fileCount?: number, jobs = savedJobs, metadata: Partial<Run> = {}) {
   const run: Run = {
     id: 'run', project_id: 'project', snapshot_id: 'snapshot', source: {kind: 'zip'},
     status, coverage: 'partial', blocked_reason: null, scanner_profile: profile,
     created_at: '2026-01-01T12:00:00Z', started_at: null, finished_at: null,
     ...(fileCount === undefined ? {} : {snapshot_file_count: fileCount}),
+    ...metadata,
   };
   const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
   client.setQueryData(['run', run.id], run);
@@ -49,6 +50,34 @@ function renderRun(status: string, fileCount?: number, jobs = savedJobs) {
   client.clear();
   return html;
 }
+
+it('keeps inapplicable scanners out of the job denominator even in manual runs', () => {
+  const page = renderRun('partial', 7, savedJobs, {not_applicable_scanners: ['codeql', 'osv', 'checkov']});
+  expect(page).toContain('CodeQL, OSV-Scanner, Checkov');
+  expect(page).toContain('В снимке нет подходящих файлов');
+  expect(page).toContain('1 из 5');
+  expect(page).not.toContain('не входил в этот запуск');
+  expect(page).not.toContain('href="#scanner-job-codeql"');
+});
+
+it('does not confuse a missing personal panel with a skipped or unsuccessful CodeQL job', () => {
+  const old = renderRun('partial');
+  expect(old).toContain('не входил в этот запуск');
+  expect(old).not.toContain('В снимке нет подходящих файлов');
+  expect(renderRun('running')).not.toContain('не входил в этот запуск');
+  const active = renderRun('partial', 7, [...savedJobs, job('extra', 'codeql', 'failed', 'error')]);
+  expect(active).toContain('1 из 6');
+  expect(active).not.toContain('не входил в этот запуск');
+});
+
+it('preserves a recorded CI stage without duplicating the inapplicable message', () => {
+  const page = renderRun('partial', 7, savedJobs, {
+    not_applicable_scanners: ['codeql'],
+    ci: {pipeline_id: 123, status: 'error', stages: [{scanner: 'codeql', status: 'not_applicable', reason: 'Recorded reason'}]},
+  });
+  expect(page).toContain('Recorded reason');
+  expect(page).not.toContain('run-applicability');
+});
 
 it('explains the saved outcomes and groups both jobs skipped for the empty inventory', () => {
   const page = renderRun('partial', 7);
