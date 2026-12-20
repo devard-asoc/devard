@@ -2507,7 +2507,7 @@
             "description": "Not accessible"
           },
           "409": {
-            "description": "Idempotency or source changed conflict"
+            "description": "Idempotency or source conflict. A missing branch returns ref_not_found or repository_empty before an import is queued."
           },
           "503": {
             "description": "Approved source unavailable"
@@ -11855,7 +11855,15 @@
             "minimum": 2
           },
           "empty": {
+            "description": "GitLab returned an empty first page before branch filtering.",
             "type": "boolean"
+          },
+          "empty_repo": {
+            "description": "Only checked for an empty first page. True confirms the repository has no commits. Null means GitLab did not report this state.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [

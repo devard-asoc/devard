@@ -99,6 +99,9 @@ def gitlab_server(tmp_path):
                     size = int(query.get("per_page", ["20"])[0])
                     data = state.branches[(page - 1) * size : page * size]
                 elif unquote(url.path) == "/api/v4/projects/7/repository/branches/main":
+                    if not any(row["name"] == "main" for row in state.branches):
+                        self.send_error(404)
+                        return
                     data = {
                         "name": "main",
                         "protected": state.protected,

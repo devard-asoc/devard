@@ -1,8 +1,9 @@
 import {useEffect, useState} from 'react';
 import {useInfiniteQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {RepositoryBranches, RepositoryCommits, RepositoryConnection, SourceImport} from '../../../packages/contracts/client';
-import {api} from './api';
+import {api, ApiError} from './api';
 import {BranchMenu, BranchNotice, branchOptions, selectedBranch} from './GitLabBranches';
+import {Icon} from './Icons';
 
 export function GitLabImportForm({projectId, connection}: {
   projectId: string;
@@ -35,6 +36,14 @@ export function GitLabImportForm({projectId, connection}: {
   useEffect(() => {
     if (branchMode && selected === null && options.preferred) setSelected(options.preferred);
   }, [branchMode, selected, options.preferred]);
+  useEffect(() => {
+    if (options.noCommits) {
+      setTemplate('branch');
+      setSelected(null);
+      setReviewIID('');
+      setExpected('');
+    }
+  }, [options.noCommits]);
 
   const branchReady = !!ref && !branches.isFetching && !branches.isError;
   const history = useInfiniteQuery({
@@ -67,10 +76,36 @@ export function GitLabImportForm({projectId, connection}: {
       setKey(crypto.randomUUID());
       void cache.invalidateQueries({queryKey: ['source-imports', projectId]});
     },
+    onError: error => {
+      if (error instanceof ApiError && (error.code === 'repository_empty' || error.code === 'ref_not_found')) {
+        setExpected('');
+        void branches.refetch();
+      }
+    },
   });
   function changed() {
     start.reset();
     setKey(crypto.randomUUID());
+  }
+
+  if (branchMode && branches.isPending) {
+    return <p role="status" className="muted">Проверяем список веток в GitLab…</p>;
+  }
+  if (branchMode && options.noCommits) {
+    return <div className="gitlab-empty" aria-busy={branches.isFetching}>
+      <span className="gitlab-empty-icon"><Icon name="folder" size={22}/></span>
+      <div>
+        <h3>Репозиторий подключён, но пока пуст</h3>
+        <p className="muted" role="status">В GitLab ещё нет коммитов. После первого коммита обновите список веток. Подключать проект заново не нужно.</p>
+        <div className="gitlab-empty-actions">
+          <button type="button" className="secondary" disabled={branches.isFetching}
+            onClick={() => {changed(); void branches.refetch();}}>
+            {branches.isFetching ? 'Обновляем ветки…' : 'Обновить ветки'}
+          </button>
+          <a href={connection.web_url} target="_blank" rel="noreferrer">Открыть в GitLab ↗</a>
+        </div>
+      </div>
+    </div>;
   }
 
   return <form onSubmit={e => e.preventDefault()}>
@@ -102,7 +137,7 @@ export function GitLabImportForm({projectId, connection}: {
             <input type="number" min={1} max={2147483647} required value={reviewIID}
               disabled={start.isPending} onChange={e => {setReviewIID(e.target.value); changed();}}/>
           </label>}
-      {historical
+      {branchMode && !ref ? null : historical
         ? <label>Коммит
             <select aria-label="Коммит" required value={commit?.sha ?? ''} aria-busy={history.isFetching}
               disabled={start.isPending || !branchReady || history.isFetching || history.isError || !commits.length}

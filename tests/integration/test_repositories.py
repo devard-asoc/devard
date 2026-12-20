@@ -116,6 +116,19 @@ def test_import_idempotency_ref_scope_and_stale_expected_sha(source):
     assert submit(source, key="new-attempt").status_code == 202
 
 
+def test_import_retry_does_not_recheck_gitlab_or_duplicate_job(source):
+    _, _, _, _, server, _ = source
+    first = submit(source)
+    assert first.status_code == 202
+    server.branches = []
+    server.empty_repo = True
+    previous = len(server.requests)
+    repeat = submit(source)
+    assert repeat.status_code == 202 and repeat.json()["id"] == first.json()["id"]
+    assert submit(source, key="invalid", ref="not-allowed").status_code == 400
+    assert len(server.requests) == previous and SourceImport.objects.count() == 1
+
+
 def test_revoked_membership_and_changed_connection_do_not_import(source):
     first, user, _, _, _, _ = source
     submit(source)
