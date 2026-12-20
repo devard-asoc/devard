@@ -161,3 +161,45 @@ it('omits the summary when there are no jobs or nothing to explain', () => {
   expect(renderToStaticMarkup(<RunCoverage jobs={[]}/>)).toBe('');
   expect(renderToStaticMarkup(<RunCoverage jobs={[job('j', 'gitleaks', 'succeeded', 'complete')]}/>)).toBe('');
 });
+
+function failedJob(scanner: string, code: string, exitCode: number | null): Job {
+  const attempt = {
+    id: 'a-' + scanner, attempt_number: 1, status: 'failed', diagnostic_code: code,
+    exit_code: exitCode, lease_expires_at: null, hard_deadline: null, finished_at: null,
+  };
+  return {...job(scanner, scanner, 'failed', 'error'), attempt, attempts: [attempt]};
+}
+
+it('separates rejected reports from runner errors even when the process exit code is zero', () => {
+  const page = renderRun('failed', undefined, [
+    failedJob('trivy', 'report_validation_failed', 0),
+    failedJob('codeql', 'runner_error', 99),
+    failedJob('checkov', 'runner_error', null),
+    syft,
+  ]);
+  const summary = page.split('id="run-failures-title"')[1].split('</section>')[0];
+  expect(summary).toContain('Devard не принял отчёт на этапе проверки. Код завершения процесса — 0.');
+  expect(summary).toContain('Исполнитель сообщил об ошибке выполнения. Код завершения процесса — 99.');
+  expect(summary).toContain('href="#scanner-job-checkov"');
+  expect(summary).not.toMatch(/null|undefined|Syft|полным покрытием/);
+});
+
+it('never assigns an earlier failed attempt to a subsequent successful job', () => {
+  const retried = {...failedJob('trivy', 'report_validation_failed', 0), status: 'succeeded', coverage: 'complete'};
+  const page = renderRun('failed', undefined, [retried, failedJob('codeql', 'runner_error', 99)]);
+  const summary = page.split('id="run-failures-title"')[1].split('</section>')[0];
+  expect(summary).not.toContain('Trivy');
+  expect(summary).not.toContain('не принял отчёт');
+  expect(summary).toContain('CodeQL');
+});
+
+it('uses a recorded dependency failure even without an attempt and shows timeouts separately', () => {
+  const dependency = {...job('g', 'grype', 'failed', 'error'), diagnostic_code: 'dependency_failed'};
+  expect(renderRun('failed', undefined, [dependency])).toContain('Предыдущее задание завершилось без результата');
+  const timedOut = job('s', 'syft', 'timed_out', 'error');
+  expect(renderRun('timed_out', undefined, [timedOut])).toContain('Истекло время выполнения задания');
+  const expired = failedJob('syft', 'lease_expired', null);
+  expired.status = 'timed_out';
+  expired.attempt!.status = 'timed_out';
+  expect(renderRun('timed_out', undefined, [expired])).toContain('Истёк срок закрепления задания');
+});

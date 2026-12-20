@@ -8,7 +8,7 @@ import {SourceCheckActions} from './SourceCheckActions';
 import {GatePanel} from './GatePanel';
 import {SBOMPanel} from './SBOMPanel';
 import {useRunEvents} from './useRunEvents';
-import {RunApplicability,RunCoverage} from './RunCoverage';
+import {RunApplicability,RunCoverage,RunFailures} from './RunCoverage';
 
 export function timestamp(value:string|null){return value?new Date(value).toLocaleString('ru-RU'):'—';}
 export function duration(run:Run){
@@ -36,6 +36,7 @@ function RunContent({id}:{id:string}){
  {r.status==='pending'&&<p className="notice">Для запуска требуется настроенный и проверенный профиль сканера. Обратитесь к администратору.</p>}
  {jobs.isSuccess&&<>
    {r.status==='partial'&&<RunCoverage jobs={jobs.data.results} fileCount={r.snapshot_file_count}/>}
+   {(r.status==='failed'||r.status==='timed_out')&&<RunFailures jobs={jobs.data.results}/>}
    <RunApplicability run={r} jobs={jobs.data.results}/>
  </>}
  <dl><dt>ID запуска</dt><dd><code>{r.id}</code></dd><dt>Snapshot</dt><dd><code>{r.snapshot_id}</code></dd><dt>Создано</dt><dd>{timestamp(r.created_at)}</dd><dt>Начало анализа</dt><dd>{timestamp(r.started_at)}</dd><dt>Завершено</dt><dd>{timestamp(r.finished_at)}</dd><dt>Длительность анализа</dt><dd>{duration(r)}</dd><dt>Профиль</dt><dd><code>{r.scanner_profile.id}</code></dd><dt>Языки, которые поддерживает профиль</dt><dd>{r.scanner_profile.languages.join(', ')||'Не указаны в сохранённом профиле'}</dd><dt>Число правил</dt><dd>{r.scanner_profile.rule_count??'Не указано'}</dd><dt>Версия Semgrep</dt><dd>{r.scanner_profile.scanner_version??'—'}</dd><dt>Покрытие</dt><dd>{coverageLabels[r.coverage]??r.coverage}</dd></dl>
