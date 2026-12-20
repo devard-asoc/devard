@@ -85,3 +85,23 @@ def test_rejected_attestation_is_finalized_as_failure(monkeypatch):
         next(c for c in completions[1]["checks"] if c["kind"] == "application")["code"]
         == "deployment_evidence_rejected"
     )
+
+
+@pytest.mark.parametrize("state", [{"ready": False}, None, [], {"ready": "true"}])
+def test_worker_without_explicit_approval_only_reports_presence(monkeypatch, state):
+    from services.dast import __main__ as worker
+
+    calls = []
+
+    def call(self, path, data, token):
+        calls.append((self.base, path))
+        return state
+
+    monkeypatch.setattr(worker.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(worker, "identity", lambda _: {"token": "test-only"})
+    monkeypatch.setattr(worker.API, "call", call)
+    monkeypatch.setattr(
+        "sys.argv", ["worker", "--api", "https://fixture.test", "--identity", "fixture", "--once"]
+    )
+    worker.main()
+    assert calls == [("https://fixture.test/api/v1/internal/runner/", "connection")]

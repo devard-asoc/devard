@@ -43,7 +43,7 @@ def test_active_requires_binding_authorization_and_persists_unknown_rating(targe
     runner = RunnerIdentity.objects.create(
         project=run.project,
         created_by=user,
-        admission="approved", admitted_by=user,
+        admission="approved", admitted_by=approver,
         name="Nikto worker",
         scanners=["nikto"],
         token_sha256="b" * 64,

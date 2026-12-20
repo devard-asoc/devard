@@ -43,6 +43,8 @@ def test_starter_is_idempotent_scoped_and_respects_revocation(
     assert Organization.objects.count() == Project.objects.count() == 1
     assert RunnerIdentity.objects.count() == (3 if with_dast else 2)
     if with_dast:
+        dynamic = RunnerIdentity.objects.get(name="Built-in DAST runner")
+        assert dynamic.admission == "pending" and dynamic.admitted_by is None
         binding = next(iter(json.loads(settings.DAST_CONFIG_PATH.read_text())["networks"].values()))
         assert binding["project_id"] == str(Project.objects.get().id)
         assert "origin" not in binding and "allowed_cidrs" not in binding

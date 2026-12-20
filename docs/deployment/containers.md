@@ -225,6 +225,25 @@ logs and retry after correcting the cause; do not delete keys/volumes to reset i
 Back up before upgrading. This first version does not implement zero-downtime
 upgrades or automatic multi-node scheduling.
 
+## Project runner status and approval
+
+Project creation and GitLab import reserve a Static Runner and a DAST Runner
+in the same transaction as the new project. An `unbound` record has no usable
+credential, no attached machine and no permission to receive jobs. The first
+matching registration uses that record. Existing projects keep their identities.
+The static enrollment approval policy is unchanged.
+
+New DAST registrations require an independent Security Approver or a different
+ASOC administrator. This also applies to direct registration, the starter DAST
+worker and credential rotation. A worker awaiting approval can report its
+presence. It cannot accept jobs. A successful installation heartbeat does
+not imply approval. Approval of a target remains a separate decision.
+
+After upgrade, DAST registrations with a self-approval or an approver who lacks
+the required permission appear as pending and cannot receive work. Review
+these before scheduling maintenance. A new registration cannot combine DAST
+with other engine types.
+
 ## Scaling later
 
 Add project-scoped runners through the normal enrollment/admission workflow.

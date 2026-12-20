@@ -31,6 +31,13 @@ def batch_target(target, settings):
         format="json",
     )
     assert identity.status_code == 201
+    assert identity.data["runner"]["admission"] == "pending"
+    decision = client(approver).post(
+        f"/api/v1/projects/{run.project_id}/runners/{identity.data['runner']['id']}/admission",
+        {"action": "approve", "reason": "Independent review of the fixture worker"},
+        format="json",
+    )
+    assert decision.status_code == 200, decision.data
     worker = APIClient()
     worker.credentials(HTTP_AUTHORIZATION="Bearer " + identity.data["token"])
     return owner, prefix, tid, worker

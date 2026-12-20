@@ -44,7 +44,10 @@ def worker(pool, admin, project, name="pool-worker"):
         pool=pool,
         project=project,
         created_by=admin,
-        admission="approved", admitted_by=admin,
+        admission="approved",
+        admitted_by=get_user_model().objects.get_or_create(
+            username="independent-reviewer", defaults={"is_superuser": True}
+        )[0],
         name=name,
         scanners=pool.scanners,
         token_sha256=digest(raw),

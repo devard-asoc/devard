@@ -106,7 +106,7 @@ def test_workflow_report_expected_404_failed_assertion_and_redaction(target, set
     runner = RunnerIdentity.objects.create(
         project=run.project,
         created_by=user,
-        admission="approved", admitted_by=user,
+        admission="approved", admitted_by=approver,
         name="workflow worker",
         scanners=["zap"],
         token_sha256=digest(raw_token),

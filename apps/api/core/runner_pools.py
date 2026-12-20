@@ -244,6 +244,8 @@ class WorkerSettings(APIView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         row = get_object_or_404(RunnerIdentity.objects.select_for_update(), pk=runner_id)
+        if row.admission == "unbound":
+            raise serializers.ValidationError("Runner is not connected")
         if row.revoked_at:
             raise serializers.ValidationError("Исполнитель отозван; зарегистрируйте новый")
         if "pool_id" in data and data["pool_id"] != row.pool_id:
@@ -260,8 +262,8 @@ class WorkerSettings(APIView):
                 raise serializers.ValidationError(
                     "Проект и сканеры исполнителя должны входить в область пула"
                 )
+            # Retain the original registrant for independent admission checks.
             row.pool = pool
-            row.created_by = actor
         for field in ["paused", "max_concurrent"]:
             if field in data:
                 setattr(row, field, data[field])

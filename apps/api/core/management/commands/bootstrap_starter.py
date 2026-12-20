@@ -28,11 +28,18 @@ class Command(BaseCommand):
             data = json.loads(saved.read_text())
             expected = [data[k] for k in ("runner", "dast_runner", "sonar_runner") if k in data]
             rows = list(RunnerIdentity.objects.filter(id__in=expected))
-            from core.runner_identities import usable
+            from core.runner_identities import admission_state, identity_current, usable
 
             started = int((directory / "started-at").read_text())
             if len(rows) != len(expected) or any(
-                not usable(row)
+                not (
+                    usable(row)
+                    or (
+                        str(row.id) == data.get("dast_runner")
+                        and identity_current(row)
+                        and admission_state(row) in {"pending", "rejected"}
+                    )
+                )
                 or row.paused
                 or row.last_seen_at is None
                 or row.last_seen_at.timestamp() < started
@@ -175,16 +182,13 @@ class Command(BaseCommand):
                     "name": "Built-in DAST runner",
                     "scanners": ["nuclei", "zap", "nikto"],
                     "token_sha256": hashlib.sha256(data["dast_token"].encode()).hexdigest(),
-                    "admission": "approved",
-                    "admitted_by": actor,
-                    "admitted_at": timezone.now(),
-                    "admission_reason": "Explicit installation; target scope requires independent approval",
+                    "admission": "pending",
                 },
             )
             if (
                 dast.revoked_at
                 or dast.paused
-                or dast.admission != "approved"
+                or dast.admission not in {"approved", "pending", "rejected"}
                 or dast.project_id != project.id
                 or dast.token_sha256 != hashlib.sha256(data["dast_token"].encode()).hexdigest()
             ):

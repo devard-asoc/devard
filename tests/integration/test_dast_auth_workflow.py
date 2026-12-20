@@ -100,12 +100,12 @@ def approve_and_queue(auth_target, scanner="zap", mode="baseline"):
 
 
 def enroll_worker(auth_target):
-    run, user, *_ = auth_target
+    run, user, approver, *_ = auth_target
     token = "asoc_runner_" + "w" * 43
     RunnerIdentity.objects.create(
         project=run.project,
         created_by=user,
-        admission="approved", admitted_by=user,
+        admission="approved", admitted_by=approver,
         name="auth-workflow-worker",
         scanners=["zap"],
         token_sha256=digest(token),

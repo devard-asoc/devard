@@ -22,7 +22,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 class API:
     def __init__(self, base, service="dast"):
-        if service not in {"dast", "environments"}:
+        if service not in {"dast", "environments", "runner"}:
             raise ValueError("Invalid internal service")
         parsed = urlsplit(base)
         if parsed.scheme != "https" and not (
@@ -258,9 +258,17 @@ def main():
     args = parser.parse_args()
     api = API(args.api)
     environment_api = API(args.api, "environments")
+    connection_api = API(args.api, "runner")
     while True:
         try:
             principal = identity(args.identity)
+            # Report presence without asking for work while awaiting independent approval.
+            state = connection_api.call("connection", {}, principal["token"])
+            if not isinstance(state, dict) or state.get("ready") is not True:
+                if args.once:
+                    return
+                time.sleep(10)
+                continue
             try:
                 worked = process_environment(environment_api, principal)
             except urllib.error.HTTPError as error:

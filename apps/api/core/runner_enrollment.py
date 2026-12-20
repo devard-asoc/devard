@@ -15,8 +15,8 @@ from rest_framework.views import APIView
 from .authorization import authorize, has_permission
 from .models import AuditEvent, Project
 from .project_views import StrictInput
-from .runner_identities import RunnerInput, digest, metadata
-from .runner_models import RunnerEnrollment, RunnerIdentity
+from .runner_identities import RunnerInput, digest, metadata, record_registration
+from .runner_models import RunnerEnrollment
 
 PATTERN = re.compile(r"^devard_enroll_[A-Za-z0-9_-]{43}$")
 
@@ -152,8 +152,8 @@ class Exchange(APIView):
             ):
                 raise AuthenticationFailed("Invalid or expired enrollment")
             raw_identity = "asoc_runner_" + secrets.token_urlsafe(32)
-            runner = RunnerIdentity.objects.create(
-                project=row.project,
+            runner = record_registration(
+                project_id=row.project_id,
                 created_by=row.created_by,
                 name=row.name,
                 scanners=row.scanners,

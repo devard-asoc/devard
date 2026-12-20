@@ -4,11 +4,12 @@ import hashlib
 import re
 import secrets
 
+from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -33,6 +34,68 @@ SCANNERS = {
 }
 TOKEN = re.compile(r"^asoc_runner_[A-Za-z0-9_-]{43}$")
 ACTIONS = ("credential:write", "source:read", "scan:run:static")
+DAST = {"nuclei", "zap", "nikto"}
+STATIC = SCANNERS - DAST - {"sonar"}
+
+
+def reserve_project_runners(project, creator):
+    """Called once inside project creation. No worker credentials exist at this point."""
+    for name, scanners in (("Static Runner", STATIC), ("DAST Runner", DAST)):
+        row = RunnerIdentity.objects.create(
+            project=project,
+            created_by=creator,
+            name=name,
+            scanners=sorted(scanners),
+            admission="unbound",
+            token_sha256=make_password(None),
+        )
+        AuditEvent.objects.create(
+            project=project, actor=creator, action="runner.reserved", resource_id=row.id
+        )
+
+
+def record_registration(*, project_id, created_by, scanners, **fields):
+    """Both existing registration paths hold the project lock before binding a worker."""
+    for family in (STATIC, DAST):
+        if scanners and set(scanners) <= family:
+            slot = (
+                RunnerIdentity.objects.select_for_update()
+                .filter(
+                    project_id=project_id,
+                    admission="unbound",
+                    revoked_at=None,
+                    scanners=sorted(family),
+                )
+                .first()
+            )
+            if slot is not None:
+                slot.created_by = created_by
+                slot.scanners = scanners
+                for key, value in fields.items():
+                    setattr(slot, key, value)
+                slot.save()
+                return slot
+    return RunnerIdentity.objects.create(
+        project_id=project_id, created_by=created_by, scanners=scanners, **fields
+    )
+
+
+def can_decide(user, row):
+    if DAST.intersection(row.scanners):
+        return (
+            user.pk != row.created_by_id
+            and has_permission(user, row.project, "runner:admit:dast")
+            and (set(row.scanners) <= DAST or has_permission(user, row.project, "runner:admit"))
+        )
+    return has_permission(user, row.project, "runner:admit")
+
+
+def admission_state(row):
+    # Previously self-approved DAST identities require an independent review.
+    if row.admission == "approved" and DAST.intersection(row.scanners):
+        if not row.admitted_by_id or not can_decide(row.admitted_by, row):
+            return "pending"
+    return row.admission
 
 
 def manager(user, project):
@@ -45,6 +108,7 @@ def manager(user, project):
 def identity_current(row):
     return (
         row is not None
+        and row.admission != "unbound"
         and row.revoked_at is None
         and has_permission(row.created_by, row.project, "runner:register")
     )
@@ -54,10 +118,8 @@ def usable(row):
     return (
         identity_current(row)
         and row.admission == "approved"
-        and (
-            row.admitted_by_id is not None
-            and has_permission(row.admitted_by, row.project, "runner:admit")
-        )
+        and row.admitted_by_id is not None
+        and can_decide(row.admitted_by, row)
     )
 
 
@@ -142,7 +204,10 @@ def invalidate_ids(ids, diagnostic):
         execution.aggregate_run(run)
 
 
-def metadata(row):
+def metadata(row, actor=None):
+    from .runner_pools import in_flight
+
+    state = admission_state(row)
     return {
         "id": row.id,
         "project_id": row.project_id,
@@ -154,14 +219,18 @@ def metadata(row):
         "last_seen_at": row.last_seen_at,
         "revoked_at": row.revoked_at,
         "usable": usable(row),
-        "admission": row.admission,
+        "admission": state,
+        "requires_security_approval": bool(DAST.intersection(row.scanners)),
+        "can_decide": bool(
+            actor and state == "pending" and identity_current(row) and can_decide(actor, row)
+        ),
         "admitted_by": row.admitted_by.username if row.admitted_by_id else None,
         "admitted_at": row.admitted_at,
         "admission_reason": row.admission_reason,
         "pool_id": str(row.pool_id) if row.pool_id else None,
         "paused": row.paused,
         "max_concurrent": row.max_concurrent,
-        "active_jobs": __import__("core.runner_pools", fromlist=["in_flight"]).in_flight(row),
+        "active_jobs": 0 if state == "unbound" else in_flight(row),
     }
 
 
@@ -176,6 +245,8 @@ class RunnerInput(StrictInput):
     def validate_scanners(self, value):
         if len(set(value)) != len(value):
             raise serializers.ValidationError("Duplicate scanner capability")
+        if DAST.intersection(value) and not set(value) <= DAST:
+            raise serializers.ValidationError("DAST requires a separate registration")
         return sorted(value)
 
 
@@ -185,9 +256,9 @@ class Runners(APIView):
         return Response(
             {
                 "results": [
-                    metadata(r)
+                    metadata(r, request.user)
                     for r in RunnerIdentity.objects.filter(project=p)
-                    .select_related("project", "created_by")
+                    .select_related("project", "created_by", "admitted_by")
                     .order_by("-created_at")
                 ],
                 "can_register": has_permission(request.user, p, "runner:register"),
@@ -212,14 +283,17 @@ class Runners(APIView):
                 runnerattemptbinding__isnull=True,
             ).values_list("id", flat=True)
             invalidate_ids(list(legacy), "runner_enrollment_required")
-            row = RunnerIdentity.objects.create(
+            dynamic = bool(DAST.intersection(data.validated_data["scanners"]))
+            row = record_registration(
                 project_id=id,
                 created_by=request.user,
                 token_sha256=digest(raw),
-                admission="approved",
-                admitted_by=request.user,
-                admitted_at=timezone.now(),
-                admission_reason="Direct registration by project credential manager",
+                admission="pending" if dynamic else "approved",
+                admitted_by=None if dynamic else request.user,
+                admitted_at=None if dynamic else timezone.now(),
+                admission_reason=""
+                if dynamic
+                else "Direct registration by project credential manager",
                 **data.validated_data,
             )
             AuditEvent.objects.create(
@@ -252,11 +326,21 @@ class Rotate(APIView):
                 require_admin(request.user)
             if row.revoked_at is not None:
                 raise serializers.ValidationError("Revoked runners cannot be reactivated")
+            if row.admission == "unbound":
+                raise serializers.ValidationError(
+                    "Unbound registration has no credential to rotate"
+                )
+            if row.admission == "rejected":
+                raise serializers.ValidationError("Rejected registration cannot be rotated")
             invalidate_attempts(row, "runner_credential_rotated")
             row.token_sha256 = digest(raw)
             row.revision += 1
             row.created_by = request.user
-            row.save(update_fields=["token_sha256", "revision", "created_by"])
+            if DAST.intersection(row.scanners):
+                row.admission = "pending"
+                row.admitted_by = row.admitted_at = None
+                row.admission_reason = ""
+            row.save()
             AuditEvent.objects.create(
                 project_id=id, actor=request.user, action="runner.rotated", resource_id=row.id
             )
@@ -297,7 +381,7 @@ class Revoke(APIView):
 
 class Admission(APIView):
     def post(self, request, id, runner_id):
-        authorize(request.user, id, "runner:admit")
+        authorize(request.user, id, "run:read")
         action = request.data.get("action")
         reason = request.data.get("reason", "")
         if (
@@ -311,7 +395,7 @@ class Admission(APIView):
             )
         with transaction.atomic():
             Project.objects.select_for_update(no_key=True).get(id=id)
-            authorize(request.user, id, "runner:admit")
+            authorize(request.user, id, "run:read")
             row = (
                 RunnerIdentity.objects.select_for_update()
                 .filter(id=runner_id, project_id=id)
@@ -319,7 +403,9 @@ class Admission(APIView):
             )
             if row is None:
                 raise Http404
-            if row.revoked_at or row.admission != "pending":
+            if not can_decide(request.user, row):
+                raise PermissionDenied("Independent project approval authority required")
+            if row.revoked_at or admission_state(row) != "pending":
                 raise serializers.ValidationError("Runner already decided or revoked")
             if not identity_current(row):
                 raise serializers.ValidationError("Registration authority changed")
@@ -356,7 +442,7 @@ class Connection(APIView):
 
             touch(row)
             response = Response(
-                {"admission": row.admission, "ready": usable(row) and not row.paused}
+                {"admission": admission_state(row), "ready": usable(row) and not row.paused}
             )
             response["Cache-Control"] = "no-store"
             return response

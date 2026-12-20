@@ -59,6 +59,9 @@ def create_project(user, organization_id, name, group_id=None, technology_stack=
         team_name=team_name,
     )
     Membership.objects.create(project=project, user=user, role=Membership.Role.OWNER)
+    from .runner_identities import reserve_project_runners
+
+    reserve_project_runners(project, user)
     AuditEvent.objects.create(
         project=project, actor=user, action="project.created", resource_id=project.id
     )

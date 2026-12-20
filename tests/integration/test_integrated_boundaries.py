@@ -125,7 +125,7 @@ def boundary(settings, tmp_path):
     runner = RunnerIdentity.objects.create(
         project=a,
         created_by=users["owner"],
-        admission="approved", admitted_by=users["owner"],
+        admission="approved", admitted_by=users["approver"],
         name="DAST acceptance",
         scanners=["nuclei", "zap"],
         token_sha256=digest(token),

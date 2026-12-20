@@ -32,7 +32,7 @@ def setup(target, settings):
     runner = RunnerIdentity.objects.create(
         project=run.project,
         created_by=user,
-        admission="approved", admitted_by=user,
+        admission="approved", admitted_by=approver,
         name="selected worker",
         scanners=["zap", "nuclei"],
         token_sha256=digest(raw),
@@ -166,7 +166,7 @@ def test_full_lifecycle_and_selected_runner_for_scan(setup):
     RunnerIdentity.objects.create(
         project=s["run"].project,
         created_by=s["user"],
-        admission="approved", admitted_by=s["user"],
+        admission="approved", admitted_by=s["approver"],
         name="other worker",
         scanners=["zap"],
         token_sha256=digest(other_token),
