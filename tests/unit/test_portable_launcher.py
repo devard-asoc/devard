@@ -77,4 +77,20 @@ def test_existing_unmanaged_volume_is_not_adopted(tmp_path):
     assert result.returncode != 0
     assert "unmanaged state volume" in result.stderr
     calls = [json.loads(x) for x in (tmp_path / "calls").read_text().splitlines()]
-    assert not any(x[0] == "run" for x in calls)
+    # The host check runs before provisioning. Only that isolated, mount-free
+    # invocation is permitted when the existing state volume is unmanaged.
+    checks = ROOT / "infra" / "production"
+    image = json.loads((checks / "images.lock.json").read_text())["python"]["image"]
+    assert [call for call in calls if call[0] == "run"] == [
+        [
+            "run",
+            "--rm",
+            "-i",
+            "--network=none",
+            image,
+            "python",
+            "-c",
+            (checks / "host_checks.py").read_text().rstrip("\n"),
+        ]
+    ]
+    assert not any(call[:2] == ["volume", "create"] for call in calls)
