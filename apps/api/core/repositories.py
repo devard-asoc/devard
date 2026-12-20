@@ -308,6 +308,32 @@ class RepositoryBranches(RepositoryChoices):
         return Response(result, headers={"Cache-Control": "private, no-store"})
 
 
+def check_import_branch(project_id, data):
+    """Reject stale selections before queueing, without holding a project lock over HTTP."""
+    connection = RepositoryConnection.objects.filter(project_id=project_id).first()
+    if connection is None:
+        raise serializers.ValidationError("Сначала подключите GitLab-репозиторий.")
+    if data.get("connection_revision", connection.revision) != connection.revision:
+        raise Conflict(STALE_CONNECTION)
+    try:
+        b = verified_binding(connection)
+        missing = None
+        try:
+            gitlab.resolve(b, data["ref"])
+        except FetchError as exc:
+            if exc.code != "ref_not_found":
+                raise
+            empty_repo, _ = gitlab.repository_state(b)
+            missing = "repository_empty" if empty_repo is True else "ref_not_found"
+        return (connection.pk, connection.revision, b), missing
+    except FetchError as exc:
+        if exc.code == "ref_not_allowed":
+            raise serializers.ValidationError("Ветка не разрешена для этого подключения.") from None
+        if exc.code == "remote_access_denied":
+            raise serializers.ValidationError("GitLab отказал в доступе к репозиторию.") from None
+        raise SourceUnavailable() from None
+
+
 class Imports(APIView):
     def get(self, request, id):
         authorize(request.user, id, "run:read")
@@ -332,9 +358,17 @@ class Imports(APIView):
         payload_hash = hashlib.sha256(
             json.dumps(data.validated_data, sort_keys=True).encode()
         ).hexdigest()
+        checked = missing = None
+        # Retried requests must still return their original record if GitLab is offline.
+        if (
+            "ref" in data.validated_data
+            and not SourceImport.objects.filter(project_id=id, idempotency_key=key).exists()
+        ):
+            checked, missing = check_import_branch(id, data.validated_data)
         with transaction.atomic():
             p = Project.objects.select_for_update().get(id=id)
-            authorize(request.user, id, "scan:run:static")
+            actor = get_object_or_404(get_user_model(), pk=request.user.pk, is_active=True)
+            authorize(actor, id, "scan:run:static")
             previous = SourceImport.objects.filter(project=p, idempotency_key=key).first()
             if previous:
                 current_revision = (
@@ -357,6 +391,15 @@ class Imports(APIView):
                 payload = dict(data.validated_data)
                 if payload.pop("connection_revision", c.revision) != c.revision:
                     raise Conflict(STALE_CONNECTION)
+                if "ref" in payload and checked != (c.pk, c.revision, b):
+                    raise Conflict(STALE_CONNECTION)
+                if missing:
+                    detail = (
+                        "Репозиторий пуст. После первого коммита обновите список веток."
+                        if missing == "repository_empty"
+                        else "GitLab не нашёл выбранную ветку. Обновите список веток."
+                    )
+                    raise Conflict({"detail": detail, "code": missing})
                 if "mr_iid" in payload:
                     review = gitlab_review.capture(b, payload.pop("mr_iid"), payload.pop("mr_ref"))
                     if review["analyzed_sha"] != payload["expected_sha"]:

@@ -196,28 +196,42 @@ def project(b, *, verify_visibility=False):
         raise FetchError("remote_metadata_invalid") from None
 
 
+def repository_state(b):
+    """A configured default branch is not evidence that a commit exists."""
+    info = get(b, "")
+    if (
+        not isinstance(info, dict)
+        or type(info.get("id")) is not int
+        or info["id"] != b["project_id"]
+        or (info.get("empty_repo") is not None and type(info["empty_repo"]) is not bool)
+    ):
+        raise FetchError("remote_metadata_invalid")
+    if info.get("repository_access_level") == "disabled":
+        raise FetchError("remote_access_denied")
+    return info.get("empty_repo"), info.get("default_branch")
+
+
 def branch_choices(b, page=1):
     """Read a bounded batch. Never expose GitLab commit or author metadata to the UI."""
     names = {}
     default = None
-    empty = False
     start = time.monotonic()
     for _ in range(5):
         rows = get(b, f"/repository/branches?per_page=100&page={page}")
         if not isinstance(rows, list) or len(rows) > 100:
             raise FetchError("remote_metadata_invalid")
         if not rows and page == 1:
-            empty = True
-            # New, empty projects may have a configured default but no actual ref.
-            # It can be reserved on connection, never offered for an import.
-            if "allowed_refs" not in b:
-                info = get(b, "")
-                if not isinstance(info, dict) or info.get("id") != b["project_id"]:
-                    raise FetchError("remote_metadata_invalid")
-                if info.get("empty_repo") is True and allowed_ref(
-                    info.get("default_branch"), ["*"]
-                ):
-                    default = info["default_branch"]
+            # Only preview can reserve the future default. Never offer it for import.
+            empty_repo, future = repository_state(b)
+            if "allowed_refs" not in b and empty_repo is True and allowed_ref(future, ["*"]):
+                default = future
+            return {
+                "branches": [],
+                "default_branch": default,
+                "next_page": None,
+                "empty": True,
+                "empty_repo": empty_repo,
+            }
         for row in rows:
             if (
                 not isinstance(row, dict)
@@ -237,7 +251,7 @@ def branch_choices(b, page=1):
         page += 1
         if time.monotonic() - start >= 8:
             break
-    return {"branches": list(names), "default_branch": default, "next_page": page, "empty": empty}
+    return {"branches": list(names), "default_branch": default, "next_page": page, "empty": False}
 
 
 def resolve(b, ref):

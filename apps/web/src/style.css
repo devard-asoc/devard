@@ -70,6 +70,12 @@ tbody tr:hover{background:#192337}
 .gitlab-access .gitlab-branch-menu{max-width:620px}
 .gitlab-access details{margin:12px 0 20px}
 .gitlab-refs-summary,.gitlab-chosen span{overflow-wrap:anywhere}
+.gitlab-empty{display:flex;align-items:flex-start;gap:14px;padding:18px;margin-top:20px;background:#101b2d;border:1px solid #304462;border-radius:10px;overflow-wrap:anywhere}
+.gitlab-empty-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:10px;background:#1f3152;color:#a9c5ff}
+.gitlab-empty h3{margin:0;line-height:1.5;font-size:15px}
+.gitlab-empty p{margin:5px 0 14px;max-width:70ch}
+.gitlab-empty-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;font-size:13px}
+@media(max-width:520px){.gitlab-empty{padding:14px}.gitlab-empty-icon{display:none}}
 .gitlab-commit-controls{display:flex;flex-wrap:wrap;gap:8px}
 .gitlab-chosen{display:flex;flex-wrap:wrap;gap:8px}
 .gitlab-chosen button.ghost{max-width:100%;background:#1b2844;border-color:#394d7d;color:#d8e4ff;font-size:12px;padding:5px 10px}

@@ -138,10 +138,89 @@ def test_no_usable_branches_does_not_invent_main(source):
     server.branches = []
     saved = client.get(url).json()
     assert saved["empty"] and saved["branches"] == [] and saved["default_branch"] is None
+    assert saved["empty_repo"] is None
     assert client.post(url, preview(source), format="json").json()["default_branch"] is None
     server.empty_repo = True
     draft = client.post(url, preview(source), format="json").json()
     assert draft["empty"] and draft["branches"] == [] and draft["default_branch"] == "main"
+    assert draft["empty_repo"] is True
+    saved = client.get(url).json()
+    assert saved["empty_repo"] is True and saved["default_branch"] is None
+    server.empty_repo = False
+    saved = client.get(url).json()
+    assert saved["empty"] and saved["empty_repo"] is False
+    server.branches = [{"name": "main", "default": True}]
+    refreshed = client.get(url).json()
+    assert not refreshed["empty"] and refreshed["branches"] == ["main"]
+    assert refreshed["default_branch"] == "main"
+
+
+@pytest.mark.parametrize("state", [True, False, None])
+def test_missing_branch_is_not_queued_even_from_an_old_form(source, state):
+    first, _, _, client, server, _ = source
+    server.branches = []
+    server.empty_repo = state
+    url = f"/api/v1/projects/{first.project_id}/source-imports"
+    for payload in ({"ref": "main"}, {"ref": "main", "connection_revision": 1}):
+        response = client.post(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="absent")
+        assert response.status_code == 409
+        assert response.json()["code"] == ("repository_empty" if state else "ref_not_found")
+        assert server.token.encode() not in response.content
+        assert not SourceImport.objects.exists()
+    # A first commit should be visible on refresh without provisioning a new credential.
+    server.empty_repo = False
+    server.branches = [{"name": "main", "default": True}]
+    assert client.get(endpoint(source)).json()["branches"] == ["main"]
+
+
+@pytest.mark.parametrize("failure", ["remote_access_denied", "remote_unavailable", "invalid"])
+def test_failed_metadata_lookup_does_not_claim_repository_is_empty(source, monkeypatch, failure):
+    _, _, _, client, server, _ = source
+    server.branches = []
+    original = gitlab.get
+
+    def unavailable(b, path, **kwargs):
+        if path == "":
+            if failure == "invalid":
+                return {"id": 77, "empty_repo": True}
+            raise gitlab.FetchError(failure)
+        return original(b, path, **kwargs)
+
+    monkeypatch.setattr(gitlab, "get", unavailable)
+    result = client.get(endpoint(source))
+    assert result.status_code == (400 if failure == "remote_access_denied" else 503)
+    assert b"empty_repo" not in result.content
+
+
+@pytest.mark.parametrize("change", ["revision", "account", "scope"])
+def test_branch_preflight_is_outside_lock_and_rechecks_access(source, monkeypatch, change):
+    from django.db import connection
+
+    first, user, _, client, _, path = source
+    original = gitlab.resolve
+
+    def changed(*args, **kwargs):
+        assert not connection.in_atomic_block
+        sha = original(*args, **kwargs)
+        if change == "revision":
+            RepositoryConnection.objects.update(revision=2)
+        elif change == "account":
+            get_user_model().objects.filter(pk=user.pk).update(is_active=False)
+        else:
+            config = json.loads(path.read_bytes())
+            config["credentials"]["scoped"]["allowed_refs"] = ["release/*"]
+            path.write_text(json.dumps(config))
+        return sha
+
+    monkeypatch.setattr(gitlab, "resolve", changed)
+    response = client.post(
+        f"/api/v1/projects/{first.project_id}/source-imports",
+        {"ref": "main"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="stale-scope",
+    )
+    assert response.status_code == (404 if change == "account" else 409)
+    assert not SourceImport.objects.exists()
 
 
 def test_invalid_and_expired_bindings_do_not_reveal_credentials(source):

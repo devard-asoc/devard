@@ -7,6 +7,7 @@ export function branchOptions(pages: RepositoryBranches[] = []) {
     branches,
     preferred: main && branches.includes(main) ? main : null,
     empty: pages[0]?.empty ?? false,
+    noCommits: pages[0]?.empty === true && pages[0].empty_repo === true,
     reserved: pages[0]?.empty ? pages[0].default_branch : null,
     more: pages.at(-1)?.next_page ?? null,
   };
@@ -69,7 +70,9 @@ export function BranchNotice({options, busy, error, loadMore, selected, preview 
     <p className="notice" role="status">
       {preview && options.reserved
         ? `В репозитории ещё нет коммитов. GitLab указывает ветку ${options.reserved} по умолчанию. Её можно сохранить для будущего подключения.`
-        : 'GitLab не вернул ни одной ветки. Если репозиторий пуст, добавьте первый коммит и обновите список.'}
+        : options.noCommits
+          ? 'В репозитории ещё нет коммитов. Добавьте первый коммит в GitLab и обновите список веток.'
+          : 'GitLab не вернул веток. Проверьте, есть ли в проекте ветки и доступны ли они этому подключению.'}
     </p>
   );
   return <>

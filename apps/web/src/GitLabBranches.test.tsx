@@ -50,7 +50,7 @@ it('does not replace a removed selection with a different default after refresh'
 });
 
 it('reserves an empty repository default only for connection setup', () => {
-  const options = branchOptions([{...page, branches: [], empty: true}]);
+  const options = branchOptions([{...page, branches: [], empty: true, empty_repo: true}]);
   expect(options.reserved).toBe('main');
   expect(selectedBranch(options, null)).toBe('');
   const notice = (preview: boolean) => renderToStaticMarkup(
@@ -58,6 +58,39 @@ it('reserves an empty repository default only for connection setup', () => {
   );
   expect(notice(true)).toContain('main');
   expect(notice(false)).toContain('первый коммит');
+});
+
+it('replaces the import form when GitLab confirms an empty repository and restores it after the first commit', () => {
+  const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
+  const empty = {...page, branches: [], default_branch: null, empty: true, empty_repo: true};
+  client.setQueryData(branchKey, {pages: [empty], pageParams: [1]});
+  const html = renderImport(client);
+  expect(html).toContain('Репозиторий подключён, но пока пуст');
+  expect(html).toContain('Обновить ветки');
+  expect(html).toContain(connection.web_url);
+  expect(html).not.toContain('Ожидаемый SHA');
+  expect(html).not.toContain('Шаблон GitLab');
+  expect(html).not.toContain('Получить код из GitLab');
+  expect(html).not.toContain('<select');
+  expect(html).not.toContain('role="alert"');
+  client.setQueryData(branchKey, {pages: [page], pageParams: [1]});
+  const updated = renderImport(client);
+  expect(updated).toContain('aria-label="Ветка"');
+  expect(updated).not.toContain('пока пуст');
+  client.clear();
+});
+
+it.each([null, false, undefined])('does not treat an empty branch list as proof of no commits (%s)', empty_repo => {
+  const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
+  const value = {...page, branches: [], default_branch: null, empty: true, empty_repo};
+  client.setQueryData(branchKey, {pages: [value], pageParams: [1]});
+  const html = renderImport(client);
+  expect(html).toContain('GitLab не вернул веток');
+  expect(html).not.toContain('пока пуст');
+  expect(html).not.toContain('первый коммит');
+  expect(html).not.toContain('Ожидаемый SHA');
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Получить код из GitLab/);
+  client.clear();
 });
 
 it('requires a GitLab preview before a new connection can be saved', () => {
@@ -105,7 +138,9 @@ it('does not reuse branch names after a repository revision changes', () => {
   client.setQueryData(previous, {pages: [page], pageParams: [1]});
   const html = renderImport(client);
   expect(html).not.toContain('release/v2');
-  expect(html).toMatch(/<button[^>]*disabled[^>]*>Получить код из GitLab/);
+  expect(html).toContain('Проверяем список веток');
+  expect(html).not.toContain('Получить код из GitLab');
+  expect(html).not.toContain('Ожидаемый SHA');
 });
 
 it('disables launch when no branch passes the saved scope', () => {

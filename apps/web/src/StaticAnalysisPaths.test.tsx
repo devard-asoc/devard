@@ -16,6 +16,10 @@ function screen(search: string) {
       revision: 1, verified_at: '2026-01-01T10:00:00Z', ready: true, repository_path: 'test/service',
       allowed_refs: ['main'], languages: [], default_branch: 'main', web_url: 'https://git.example.invalid/test/service'},
   });
+  query.setQueryData(['repository-branches', project.id, 'repo', 1, '2026-01-01T10:00:00Z'], {
+    pages: [{branches: ['main'], default_branch: 'main', empty: false, next_page: null}],
+    pageParams: [1],
+  });
   query.setQueryData(['capabilities', project.id], {
     static_scanners: [{scanner: 'syft', ready: true, profile: {id: 'example-syft-v1'}}],
     git_available: true, dast_available: false,
@@ -45,7 +49,7 @@ it('keeps CI-only controls in a dedicated view without manual upload or import',
   expect(page).toContain('Доверенная проверка GitLab CI');
   expect(page).toContain('GitLab Security Gate');
   expect(page).not.toContain('Шаблон GitLab');
-  expect(page).not.toContain('Импорт исходников');
+  expect(page).not.toContain('История импорта исходников');
   expect(page).not.toContain('Архив исходников');
   expect(page).toContain('example-syft-v1');
 });

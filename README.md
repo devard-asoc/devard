@@ -50,8 +50,10 @@ Open **Scanning → Static Analysis** and choose how to start the check.
 When connecting a repository, load branches from GitLab and select the ones to allow.
 Previewing the names does not store the token. Saving an existing connection preserves
 its scope unless the operator edits the selection. The manual picker lists only
-supported, allowed branches returned by GitLab. Refresh the list after a rename or
-the first commit in an empty repository.
+supported, allowed branches returned by GitLab. If GitLab confirms that the repository
+is empty, Devard hides the import form. A configured default branch may not exist yet.
+After the first commit, refresh the branch list without reconnecting the repository.
+If a selected branch has disappeared, Devard rejects the request before queueing an import.
 
 Choosing a historical commit creates a preliminary check when submitted. Its result
 cannot authorize a merge of the current head. Changing branches clears the previous
