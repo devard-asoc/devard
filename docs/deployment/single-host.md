@@ -37,13 +37,37 @@ nonzero. Read the error; a printed web URL alone is not evidence of a successful
 2. Open your HTTPS domain and sign in. Change the generated password in your profile.
 3. Open **My first project → Scanning**, select ZIP and upload your source archive.
 4. Start a full static scan and inspect job outcomes and Findings. CodeQL and applicable
-   OSV/Checkov checks are included automatically; an explicit subset remains a preliminary scan.
+   OSV/Checkov checks depend on the snapshot's contents. A subset is a preliminary scan.
 5. Add your real users and project roles. Connect your existing GitLab if required.
 
 The starter runner serves only this project. Additional projects require their own
 runner enrollment/admission. The installer does not silently give one identity access
 to all existing or future projects. Renaming the initial project does not break it.
 Revoking or pausing the runner is respected; rerunning installation does not restore it.
+
+### Reading a saved run
+
+A `partial` run has finished with gaps in coverage. On the run page, follow a
+scanner name in the coverage summary to see its job status and coverage.
+A job can succeed with `unsupported` coverage when it has no matching input.
+The profile lists languages it supports. The files in the saved snapshot
+determine which languages are present.
+
+For example, a snapshot containing only documentation can produce these results.
+
+| Scanner | Job status | What happened |
+|---|---|---|
+| Semgrep | `succeeded` | No files matched the profile. |
+| Syft | `succeeded` | The software bill of materials (SBOM) lists zero recognized components. |
+| Grype and Trivy | `skipped` | The SBOM was empty, so neither vulnerability check ran. |
+| Gitleaks | `succeeded` | The secret check completed with full coverage for its profile. |
+
+Only one of these five jobs has complete coverage. Zero findings do not
+automatically give the run a Security Gate `PASS`.
+
+CodeQL may be marked `not_applicable` if the snapshot contains no supported source files.
+Check the run's jobs or CI stages for its status. When visible, the personal
+CodeQL history lists separate requests for the same snapshot.
 
 ## What is and is not prepared
 

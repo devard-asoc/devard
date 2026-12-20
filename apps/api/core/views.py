@@ -215,6 +215,13 @@ class RunDetail(APIView):
         if run is None or run.snapshot.project_id != run.project_id:
             raise Http404
         result = run_metadata(run)
+        # A manual run can record inapplicable stages without a CI pipeline.
+        # Only return known engine names, never the runner configuration.
+        excluded = run.profile.get("ci_not_applicable")
+        if isinstance(excluded, list):
+            result["not_applicable_scanners"] = [
+                name for name in ("codeql", "osv", "checkov") if name in excluded
+            ]
         # Explain historical coverage from the saved snapshot, without exposing
         # file names or recalculating applicability with today's rules.
         if (

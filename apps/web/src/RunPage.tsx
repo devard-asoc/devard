@@ -8,7 +8,7 @@ import {SourceCheckActions} from './SourceCheckActions';
 import {GatePanel} from './GatePanel';
 import {SBOMPanel} from './SBOMPanel';
 import {useRunEvents} from './useRunEvents';
-import {RunCoverage} from './RunCoverage';
+import {RunApplicability,RunCoverage} from './RunCoverage';
 
 export function timestamp(value:string|null){return value?new Date(value).toLocaleString('ru-RU'):'—';}
 export function duration(run:Run){
@@ -34,7 +34,10 @@ function RunContent({id}:{id:string}){
  <section className="card"><h2>{r.ci?'Статический анализ':'Состояние запуска'}</h2><p role="status"><span className={'badge '+r.status}>{statuses[r.status]??r.status}</span></p>
  {r.status==='preparing'&&<p className="notice">Запуск сохранён и ожидает разрешения оркестратора. Анализ ещё не начался. При длительном ожидании обратитесь к администратору.</p>}
  {r.status==='pending'&&<p className="notice">Для запуска требуется настроенный и проверенный профиль сканера. Обратитесь к администратору.</p>}
- {r.status==='partial'&&jobs.data&&<RunCoverage jobs={jobs.data.results} fileCount={r.snapshot_file_count}/>}
+ {jobs.isSuccess&&<>
+   {r.status==='partial'&&<RunCoverage jobs={jobs.data.results} fileCount={r.snapshot_file_count}/>}
+   <RunApplicability run={r} jobs={jobs.data.results}/>
+ </>}
  <dl><dt>ID запуска</dt><dd><code>{r.id}</code></dd><dt>Snapshot</dt><dd><code>{r.snapshot_id}</code></dd><dt>Создано</dt><dd>{timestamp(r.created_at)}</dd><dt>Начало анализа</dt><dd>{timestamp(r.started_at)}</dd><dt>Завершено</dt><dd>{timestamp(r.finished_at)}</dd><dt>Длительность анализа</dt><dd>{duration(r)}</dd><dt>Профиль</dt><dd><code>{r.scanner_profile.id}</code></dd><dt>Языки, которые поддерживает профиль</dt><dd>{r.scanner_profile.languages.join(', ')||'Не указаны в сохранённом профиле'}</dd><dt>Число правил</dt><dd>{r.scanner_profile.rule_count??'Не указано'}</dd><dt>Версия Semgrep</dt><dd>{r.scanner_profile.scanner_version??'—'}</dd><dt>Покрытие</dt><dd>{coverageLabels[r.coverage]??r.coverage}</dd></dl>
  {r.source.kind==='gitlab'&&<div className="source-identity"><h3>GitLab · зафиксированный источник</h3>{r.source.merge_request&&<p>Предварительный анализ MR !{r.source.merge_request.iid} · исходный проект #{r.source.merge_request.source_project_id}<br/>Исходный SHA <code>{r.source.merge_request.source_sha}</code><br/>Целевая ветка {r.source.merge_request.target_ref} · <code>{r.source.merge_request.target_sha}</code></p>}<p>{r.source.repository_path} · ветка {r.source.ref}</p><p><code>{r.source.commit_sha}</code></p><a href={r.source.web_url+'/-/commit/'+r.source.commit_sha} target="_blank" rel="noreferrer">Открыть этот commit в GitLab →</a><p className="muted footnote">Результат привязан к этому SHA и snapshot. Protected push и detached MR внутри проекта поддерживаются через OIDC trust. Для MR из форка и синтетических refs доступен предварительный импорт.</p></div>}
  <p className="muted">Покрытие относится к поддерживаемым файлам и выбранным правилам. Завершение анализа не означает отсутствие уязвимостей или прохождение security gate.</p>

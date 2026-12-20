@@ -110,7 +110,10 @@ def test_partial_run_explains_empty_inventory_without_revealing_source_paths(job
         idempotency_key="documents",
         request_sha256="d" * 64,
         status="running",
-        profile=original.profile,
+        profile={
+            **original.profile,
+            "ci_not_applicable": ["codeql", "osv", "codeql", "private-config-value"],
+        },
     )
     parent, _, sbom = parent_bom(run, coverage="unsupported")
     sbom.components.all().delete()
@@ -133,6 +136,8 @@ def test_partial_run_explains_empty_inventory_without_revealing_source_paths(job
     assert detail.status_code == 200
     assert (detail.data["status"], detail.data["coverage"]) == ("partial", "partial")
     assert detail.data["snapshot_file_count"] == 2
+    assert detail.data["not_applicable_scanners"] == ["codeql", "osv"]
+    assert b"private-config-value" not in detail.content
     assert b"private.pdf" not in detail.content and b"inventory.csv" not in detail.content
     jobs = {j["scanner"]: j for j in api.get(url + "/jobs").data["results"]}
     assert len(jobs) == 5
