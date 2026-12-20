@@ -1,6 +1,6 @@
 import {terminal, type JobList, type Run} from './api';
 
-type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code'>;
+type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code' | 'attempt'>;
 
 const names: Record<string, string> = {
   semgrep: 'Semgrep', syft: 'Syft', grype: 'Grype', trivy: 'Trivy',
@@ -28,6 +28,43 @@ function complete(job: CoverageJob) {
   return job.status === 'succeeded' && job.coverage === 'complete';
 }
 
+function failure(job: CoverageJob) {
+  const attempt = job.attempt;
+  if (job.status === 'timed_out') {
+    if (attempt?.status === 'timed_out' && attempt.diagnostic_code === 'lease_expired') {
+      return 'Истёк срок закрепления задания за исполнителем.';
+    }
+    return 'Истекло время выполнения задания.';
+  }
+  if (job.diagnostic_code === 'dependency_failed') return 'Предыдущее задание завершилось без результата.';
+  if (job.diagnostic_code === 'dependency_artifact_missing') return 'Не получен отчёт предыдущего задания.';
+  if (job.diagnostic_code === 'dependency_invalid') return 'Связь между заданиями некорректна.';
+  if (attempt?.status === 'failed') {
+    const exit = attempt.exit_code == null ? '' : ` Код завершения процесса — ${attempt.exit_code}.`;
+    switch (attempt.diagnostic_code) {
+      case 'report_validation_failed': return 'Devard не принял отчёт на этапе проверки.' + exit;
+      case 'runner_error': return 'Исполнитель сообщил об ошибке выполнения.' + exit;
+    }
+  }
+  return 'Задание завершилось с ошибкой.';
+}
+
+export function RunFailures({jobs}: {jobs: CoverageJob[]}) {
+  const failed = jobs.filter(job => job.status === 'failed' || job.status === 'timed_out');
+  if (!failed.length) return null;
+  return <section className="run-coverage" aria-labelledby="run-failures-title">
+    <div className="run-coverage-heading">
+      <h3 id="run-failures-title">На каком этапе произошла ошибка</h3>
+    </div>
+    <ul>
+      {failed.map(job => <li key={job.id}>
+        <a href={'#scanner-job-' + job.id}>{names[job.scanner] ?? job.scanner}</a>
+        <span>{failure(job)}</span>
+      </li>)}
+    </ul>
+  </section>;
+}
+
 // Only explain recorded outcomes. An unsuccessful attempt is never evidence
 // that the snapshot had no supported files or no components.
 function explanation(job: CoverageJob, fileCount?: number) {
@@ -36,8 +73,7 @@ function explanation(job: CoverageJob, fileCount?: number) {
       ? 'Пропущено. В перечне компонентов Syft нет записей для проверки.'
       : 'Задание пропущено.';
   }
-  if (job.status === 'failed') return 'Задание завершилось с ошибкой.';
-  if (job.status === 'timed_out') return 'Истекло время выполнения задания.';
+  if (job.status === 'failed' || job.status === 'timed_out') return failure(job);
   if (job.status === 'cancelled') return 'Задание отменено.';
   if (job.status !== 'succeeded') return 'Результат задания не подтверждён.';
   if (job.coverage === 'unsupported') {
