@@ -1,0 +1,131 @@
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {expect, it} from 'vitest';
+import type {RepositoryBranches, RepositoryConnection} from '../../../packages/contracts/client';
+import {BranchMenu, BranchNotice, branchOptions, selectedBranch} from './GitLabBranches';
+import {GitLabConnectionForm} from './GitLabConnectionForm';
+import {GitLabImportForm} from './GitLabImportForm';
+
+const connection: RepositoryConnection = {
+  id: 'repo', revision: 2, remote_project_id: 7, repository_path: 'team/project',
+  instance_url: 'https://gitlab.example.invalid', web_url: 'https://gitlab.example.invalid/team/project',
+  default_branch: 'old-default', allowed_refs: ['main', 'release/*'],
+  verified_at: '2026-01-12T00:00:00Z', ready: true, languages: [],
+};
+const page: RepositoryBranches = {
+  branches: ['main', 'release/v2'], default_branch: 'main', empty: false, next_page: null,
+};
+const branchKey = ['repository-branches', 'p', connection.id, connection.revision, connection.verified_at];
+
+function renderImport(client: QueryClient) {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <GitLabImportForm projectId="p" connection={connection}/>
+    </QueryClientProvider>
+  );
+}
+
+it('merges pages in order, deduplicates and only preselects a returned default', () => {
+  const first = {...page, branches: ['release/v2'], default_branch: null, next_page: 6};
+  const partial = branchOptions([first]);
+  expect(partial.more).toBe(6);
+  expect(selectedBranch(partial, null)).toBe('');
+  const loaded = branchOptions([first, page]);
+  expect(loaded.branches).toEqual(['release/v2', 'main']);
+  expect(loaded.more).toBeNull();
+  expect(selectedBranch(loaded, null)).toBe('main');
+  expect(selectedBranch(loaded, 'release/v2')).toBe('release/v2');
+  expect(selectedBranch(branchOptions([{...page, default_branch: 'hidden'}]), null)).toBe('');
+});
+
+it('does not replace a removed selection with a different default after refresh', () => {
+  const options = branchOptions([page]);
+  const selected = 'release/removed';
+  expect(selectedBranch(options, selected)).toBe('');
+  const html = renderToStaticMarkup(
+    <BranchNotice options={options} busy={false} error={null} loadMore={() => {}} selected={selected}/>
+  );
+  expect(html).toContain('release/removed');
+  expect(html).toContain('Выберите ветку заново');
+});
+
+it('reserves an empty repository default only for connection setup', () => {
+  const options = branchOptions([{...page, branches: [], empty: true}]);
+  expect(options.reserved).toBe('main');
+  expect(selectedBranch(options, null)).toBe('');
+  const notice = (preview: boolean) => renderToStaticMarkup(
+    <BranchNotice preview={preview} options={options} busy={false} error={null} loadMore={() => {}}/>
+  );
+  expect(notice(true)).toContain('main');
+  expect(notice(false)).toContain('первый коммит');
+});
+
+it('requires a GitLab preview before a new connection can be saved', () => {
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <GitLabConnectionForm projectId="p" onConnected={() => {}} settings={{
+        connection: null, approved_instances: [connection.instance_url], bindings: [],
+        can_manage: true, can_approve_instance: false,
+      }}/>
+    </QueryClientProvider>
+  );
+  expect(html).toContain('Загрузить ветки');
+  expect(html).not.toContain('Проверить и сохранить подключение');
+  expect(html).not.toContain('<textarea');
+});
+
+it('uses a separate add menu and disables it while loading', () => {
+  const html = renderToStaticMarkup(
+    <BranchMenu adding options={branchOptions([page])} value="" busy disabled={false}
+      refresh={() => {}} change={() => {}}/>
+  );
+  expect(html).toMatch(/<select[^>]*aria-label="Разрешённые ветки"[^>]*disabled/);
+  expect(html).toMatch(/<button[^>]*aria-label="Обновить ветки"[^>]*disabled/);
+  expect(html).not.toContain('<input');
+});
+
+it('offers real branch names instead of a text field or the saved default', () => {
+  const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
+  client.setQueryData(branchKey, {pages: [page], pageParams: [1]});
+  const html = renderImport(client);
+  expect(html).toMatch(/<select[^>]*aria-label="Ветка"/);
+  expect(html).toContain('value="commit">Ветка · выбрать коммит');
+  expect(html).toContain('value="release/v2"');
+  expect(html).toMatch(/<option[^>]*value="main"[^>]*selected/);
+  expect(html).not.toContain('old-default');
+  expect(html).not.toContain('release/*');
+  expect(html).not.toMatch(/<input[^>]*aria-label="Ветка"/);
+  expect(html).toContain('Получить код из GitLab');
+  expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Получить код из GitLab/);
+});
+
+it('does not reuse branch names after a repository revision changes', () => {
+  const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
+  const previous = ['repository-branches', 'p', connection.id, 1, connection.verified_at];
+  client.setQueryData(previous, {pages: [page], pageParams: [1]});
+  const html = renderImport(client);
+  expect(html).not.toContain('release/v2');
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Получить код из GitLab/);
+});
+
+it('disables launch when no branch passes the saved scope', () => {
+  const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
+  client.setQueryData(branchKey, {pages: [{...page, branches: [], default_branch: null}], pageParams: [1]});
+  const html = renderImport(client);
+  expect(html).toMatch(/<select[^>]*aria-label="Ветка"[^>]*disabled/);
+  expect(html).toContain('Нет доступных веток в рамках этого подключения');
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Получить код из GitLab/);
+});
+
+it('does not allow cached choices to start an import after a failed refresh', async () => {
+  const client = new QueryClient({defaultOptions: {queries: {retry: false, refetchOnMount: false}}});
+  client.setQueryData(branchKey, {pages: [page], pageParams: [1]});
+  await client.prefetchQuery({
+    queryKey: branchKey, queryFn: async () => {throw new Error('Недоступен источник');},
+  });
+  const html = renderImport(client);
+  expect(html).toContain('role="alert"');
+  expect(html).toContain('Недоступен источник');
+  expect(html).not.toContain('release/v2');
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Получить код из GitLab/);
+});

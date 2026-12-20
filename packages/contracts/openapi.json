@@ -2165,6 +2165,239 @@
         }
       }
     },
+    "/projects/{id}/repository/branches": {
+      "get": {
+        "operationId": "repositoryBranches",
+        "x-permission": "source:read + scan:run:static",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GitLab branch names within the saved connection scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryBranches"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Not accessible"
+          },
+          "409": {
+            "description": "Idempotency or source changed conflict"
+          },
+          "503": {
+            "description": "Approved source unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "previewRepositoryBranches",
+        "x-permission": "repository:edit + credential:write; org owner for new origin",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "instance_url",
+                  "remote_project_id",
+                  "token"
+                ],
+                "properties": {
+                  "instance_url": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "remote_project_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "token": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 4096,
+                    "writeOnly": true
+                  },
+                  "approve_instance": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "GitLab branch choices for a proposed connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryBranches"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid fields or connection verification failed"
+          },
+          "403": {
+            "description": "Role, instance approval or CSRF denied"
+          },
+          "404": {
+            "description": "Project not accessible"
+          }
+        },
+        "description": "Validate access and list branches without saving the token or changing the connection."
+      }
+    },
+    "/projects/{id}/repository/commits": {
+      "get": {
+        "operationId": "repositoryCommits",
+        "x-permission": "source:read + scan:run:static",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "head_sha",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of commits from the resolved head of an allowed branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryCommits"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Not accessible"
+          },
+          "409": {
+            "description": "Idempotency or source changed conflict"
+          },
+          "503": {
+            "description": "Approved source unavailable"
+          }
+        }
+      }
+    },
     "/projects/{id}/source-imports": {
       "get": {
         "operationId": "sourceImports",
@@ -2308,6 +2541,15 @@
                       "merge",
                       "train"
                     ]
+                  },
+                  "connection_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "historical": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Require an exact commit SHA reachable from the selected branch. Historical runs are preliminary."
                   }
                 },
                 "oneOf": [
@@ -11583,6 +11825,96 @@
           "can_manage",
           "can_approve_instance",
           "approved_instances"
+        ]
+      },
+      "RepositoryBranches": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "branches": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "default_branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 2
+          },
+          "empty": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "branches",
+          "default_branch",
+          "next_page",
+          "empty"
+        ]
+      },
+      "RepositoryCommit": {
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "committed_at": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "sha",
+          "title",
+          "committed_at"
+        ]
+      },
+      "RepositoryCommits": {
+        "type": "object",
+        "properties": {
+          "commits": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/RepositoryCommit"
+            }
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 2
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "commits",
+          "head_sha",
+          "next_page"
         ]
       },
       "SourceImport": {

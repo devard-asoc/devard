@@ -12,9 +12,10 @@ test('native GitLab release receipt and manual MR source are visible', async ({ 
   await login(page, 'owner', config.APPSEC_DEMO_PASSWORD);
   await page.goto('/projects/' + project.project_id + '/scanning');
   await page.getByRole('button', { name: 'GitLab', exact: true }).click();
-  await page.getByLabel('Источник анализа', { exact: true }).selectOption('head');
+  await page.getByLabel('Шаблон GitLab', { exact: true }).selectOption('head');
   await expect(page.getByLabel('Номер MR в целевом проекте')).toBeVisible();
   await expect(page.getByLabel('Точный SHA выбранного ref')).toHaveAttribute('required', '');
+  await page.getByRole('button', { name: 'GitLab CI', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Публикация через ASOC' })).toBeVisible();
   const receipt = page.getByRole('listitem').filter({ hasText: 'Опубликован' }).filter({ hasText: proof.tag });
   await expect(receipt).toContainText('Pipeline #' + proof.pipeline_id);

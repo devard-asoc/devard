@@ -91,12 +91,16 @@ def write(data):
         Path(temp).unlink(missing_ok=True)
 
 
+def checked_origin(actor, p, instance_url, approve_instance=False):
+    url = origin(instance_url)
+    check_origin(actor, p, url, approve_instance, config())
+    return url
+
+
 def provision(
     actor, p, instance_url, remote_project_id, token, allowed_refs, approve_instance=False
 ):
-    url = origin(instance_url)
-    initial = config()
-    check_origin(actor, p, url, approve_instance, initial)
+    url = checked_origin(actor, p, instance_url, approve_instance)
     candidate = {"url": url, "project_id": remote_project_id, "token": token}
     try:
         remote = remote_project(candidate)

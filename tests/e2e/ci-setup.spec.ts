@@ -9,7 +9,7 @@ test('CI setup download, template, mobile and viewer boundaries',async({page})=>
  const e={vulnerable:{project_id:state.projects.gitlab}};
  await login(page,'owner',c.APPSEC_DEMO_PASSWORD);
  await page.goto('/projects/'+e.vulnerable.project_id+'/scanning');
- await page.getByRole('button',{name:'GitLab',exact:true}).click();
+ await page.getByRole('button',{name:'GitLab CI',exact:true}).click();
  await expect(page.getByRole('heading',{name:'GitLab Security Gate',exact:true})).toBeVisible();
  const settings=await (await page.request.get(`/api/v1/projects/${e.vulnerable.project_id}/ci-tokens`)).json();
  expect(settings.can_manage).toBe(true);
@@ -29,7 +29,7 @@ test('CI setup download, template, mobile and viewer boundaries',async({page})=>
  await logout(page);
  await login(page,'viewer',c.APPSEC_DEMO_PASSWORD);
  await page.goto('/projects/'+e.vulnerable.project_id+'/scanning');
- await page.getByRole('button',{name:'GitLab',exact:true}).click();
+ await page.getByRole('button',{name:'GitLab CI',exact:true}).click();
  await expect(page.getByRole('button',{name:'Создать CI-токен',exact:true})).toHaveCount(0);
  const viewerSettings=await (await page.request.get(`/api/v1/projects/${e.vulnerable.project_id}/ci-tokens`)).json();
  expect(viewerSettings.can_manage).toBe(false);

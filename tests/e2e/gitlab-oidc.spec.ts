@@ -10,7 +10,7 @@ test('trusted OIDC CI settings and captured MR/job identity in the UI',async({pa
  const evidence=JSON.parse(fs.readFileSync(path.join(root,'.local/evidence/gitlab-oidc.json'),'utf8'));
  await login(page,'owner',config.APPSEC_DEMO_PASSWORD);
  await page.goto('/projects/'+state.project_id+'/scanning');
- await page.getByRole('button',{name:'GitLab',exact:true}).click();
+ await page.getByRole('button',{name:'GitLab CI',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Доверенная проверка GitLab CI',exact:true})).toBeVisible();
  await expect(page.getByLabel('Внешняя CI-конфигурация по SHA',{exact:true})).toHaveValue(evidence.config_path);
  await expect(page.getByRole('button',{name:'Создать CI-токен',exact:true})).toHaveCount(0);
