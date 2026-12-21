@@ -18,7 +18,7 @@ const analysis: Record<string, string> = {
   codeql: 'Анализ кода в CodeQL',
 };
 
-function label(event: JobProgress, scanner: string) {
+export function progressLabel(event: JobProgress, scanner: string) {
   const stages: Record<JobProgress['stage'], string> = {
     inputs_ready: 'Входные данные и правила проверены',
     database_ready: 'База уязвимостей проверена',
@@ -57,27 +57,28 @@ export function ScannerActivity({attempt, scanner}: {attempt: Attempt; scanner: 
   if (!active && !attempt.started_at && !latest) return null;
   const expired = active && attempt.lease_expires_at && now >= Date.parse(attempt.lease_expires_at);
   const finish = attempt.finished_at ? Date.parse(attempt.finished_at) : null;
-  const current = latest ? label(latest, scanner)
+  const current = latest ? progressLabel(latest, scanner)
     : attempt.status === 'leased' ? 'Исполнитель получил задание'
     : attempt.status === 'collecting' ? 'Сбор отчёта' : 'Исполнитель выполняет задание';
   const outcome = attempt.status === 'succeeded' ? 'Выполнение завершено' : statuses[attempt.status] ?? 'Завершено';
+  const context = <span className="sr-only">{scanner}, попытка {attempt.attempt_number}. </span>;
   const duration = attempt.started_at && (finish !== null || active)
     ? elapsed(attempt.started_at, finish ?? now) : null;
   return <div className={'scanner-activity' + (expired ? ' stale' : active ? ' live' : '')}>
     {active && <div className="scanner-current">
-      <strong role="status">{expired ? 'Нет свежего подтверждения от исполнителя' : current}</strong>
+      <strong role="status">{context}{expired ? 'Нет свежего подтверждения от исполнителя' : current}</strong>
       {duration && <span>{duration}</span>}
     </div>}
-    {expired && <small>Последний известный этап — {current}</small>}
+    {expired && latest && <small>Последний известный этап — {current}</small>}
     {active && attempt.last_heartbeat_at && <small>Последний сигнал исполнителя в {time(attempt.last_heartbeat_at)}</small>}
     {!active && latest && attempt.status !== 'succeeded' &&
       <p className="scanner-last">Последний записанный этап — {current}</p>}
     <details>
-      <summary>История выполнения{!active && duration && ' · ' + duration}</summary>
+      <summary>История выполнения{!active && duration && ' · ' + duration}{context}</summary>
       <ol>
         {attempt.started_at && <li>{time(attempt.started_at)}<span>Исполнитель получил задание</span></li>}
         {events.map(event => <li key={event.stage + (event.language ?? '')}>
-          {time(event.timestamp)}<span>{label(event, scanner)}</span>
+          {time(event.timestamp)}<span>{progressLabel(event, scanner)}</span>
         </li>)}
         {attempt.finished_at && <li>{time(attempt.finished_at)}<span>{outcome}</span></li>}
       </ol>

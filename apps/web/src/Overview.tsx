@@ -4,11 +4,46 @@ import type {Overview as OverviewData,Project} from '../../../packages/contracts
 import {api,statuses,terminal} from './api';
 import {timestamp,duration} from './RunPage';
 import {Icon} from './Icons';
+import {RunSeveritySummary} from './RunResults';
 const colors=['#818cf8','#fbbf24','#2dd4bf'];
 const gates:Record<string,string>={pass:'PASSED',fail:'FAILED',error:'ERROR',pending:'PENDING',expired:'EXPIRED'};
 export function Pipeline({data,project}:{data:OverviewData;project:Project}){
  const cache=useQueryClient();const cancel=useMutation({mutationFn:(id:string)=>api('/scan-runs/'+id+'/cancel',{}),onSuccess:()=>Promise.all([cache.invalidateQueries({queryKey:['overview',project.id]}),cache.invalidateQueries({queryKey:['activity']})])});
- return <section className="card pipeline"><div className="section-title"><div><h2><Icon name="activity" size={18}/> Состояние сканирований</h2><p className="muted">Последние 10 запусков · прогресс по завершённым заданиям</p></div><Link to={'/projects/'+project.id+'/scanning'}>Настроить сканирование →</Link></div>{cancel.error&&<p role="alert" className="error">{cancel.error.message}</p>}{!data.runs.length?<p className="empty">Сканирований ещё нет. Начните с загрузки ZIP.</p>:<div className="table"><table><thead><tr><th>Запуск / источник</th><th>Статус и прогресс</th><th>Время</th><th>Находки запуска</th><th>Действие</th></tr></thead><tbody>{data.runs.map(({run:r,jobs_finished,jobs_total,severity_counts:c})=><tr key={r.id} data-testid={'run-'+r.id}><td><Link to={'/scan-runs/'+r.id}><code>{r.id.slice(0,8)}</code></Link><small>{r.source.kind==='gitlab'?'GitLab · '+r.source.ref+' · '+r.source.commit_sha?.slice(0,8):'ZIP · '+r.snapshot_id.slice(0,8)}</small></td><td><span className={'badge '+r.status}>{statuses[r.status]??r.status}</span>{!terminal(r.status)&&<div className="job-progress"><progress aria-label={'Завершённые задания '+r.id.slice(0,8)} value={jobs_finished} max={Math.max(1,jobs_total)}/><small>{jobs_finished} / {jobs_total} заданий</small></div>}</td><td><small>{timestamp(r.finished_at??r.created_at)}</small><small>{duration(r)}</small></td><td>{terminal(r.status)?<div className="severity-summary">{['critical','high','medium'].map(s=><span className={'badge '+s} key={s}>{c[s]??0} {s==='critical'?'Crit':s==='high'?'High':'Med'}</span>)}{(c.unknown??0)>0&&<small>{c.unknown} без сохранённого уровня</small>}</div>:<span className="muted">Анализ выполняется</span>}</td><td>{!terminal(r.status)&&project.permissions.includes('scan:run:static')?<button className="ghost danger" disabled={cancel.isPending} onClick={()=>cancel.mutate(r.id)}>Отменить</button>:<Link to={'/scan-runs/'+r.id}>Отчёт →</Link>}</td></tr>)}</tbody></table></div>}</section>;
+ return <section className="card pipeline">
+   <div className="section-title">
+     <div>
+       <h2><Icon name="activity" size={18}/> Состояние сканирований</h2>
+       <p className="muted">Последние 10 запусков · прогресс по завершённым заданиям</p>
+     </div>
+     <Link to={'/projects/'+project.id+'/scanning'}>Настроить сканирование →</Link>
+   </div>
+   {cancel.error && <p role="alert" className="error">{cancel.error.message}</p>}
+   {!data.runs.length ? <p className="empty">Сканирований ещё нет. Начните с загрузки ZIP.</p> :
+     <div className="table"><table>
+       <thead><tr><th>Запуск / источник</th><th>Статус и прогресс</th><th>Время</th><th>Находки запуска</th><th>Действие</th></tr></thead>
+       <tbody>{data.runs.map(row => {
+         const {run: r, jobs_finished, jobs_total} = row;
+         return <tr key={r.id} data-testid={'run-'+r.id}>
+           <td>
+             <Link to={'/scan-runs/'+r.id}><code>{r.id.slice(0,8)}</code></Link>
+             <small>{r.source.kind==='gitlab'?'GitLab · '+r.source.ref+' · '+r.source.commit_sha?.slice(0,8):'ZIP · '+r.snapshot_id.slice(0,8)}</small>
+           </td>
+           <td>
+             <span className={'badge '+r.status}>{statuses[r.status]??r.status}</span>
+             {!terminal(r.status) && <div className="job-progress">
+               <progress aria-label={'Завершённые задания '+r.id.slice(0,8)} value={jobs_finished} max={Math.max(1,jobs_total)}/>
+               <small>{jobs_finished} / {jobs_total} заданий</small>
+             </div>}
+           </td>
+           <td><small>{timestamp(r.finished_at??r.created_at)}</small><small>{duration(r)}</small></td>
+           <td><RunSeveritySummary {...row}/></td>
+           <td>{!terminal(r.status) && project.permissions.includes('scan:run:static')
+             ? <button className="ghost danger" disabled={cancel.isPending} onClick={()=>cancel.mutate(r.id)}>Отменить</button>
+             : <Link to={'/scan-runs/'+r.id}>Отчёт →</Link>}</td>
+         </tr>;
+       })}</tbody>
+     </table></div>}
+ </section>;
 }
 export function Overview({data,project}:{data:OverviewData;project:Project}){
  const gate=data.latest_gate;const recent=data.runs[0]?.run;

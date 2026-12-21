@@ -1,8 +1,8 @@
 import {PersonalCodeQL} from './PersonalCodeQL';
-import {useState} from 'react';
+import {RunFindings} from './RunResults';
 import {Link,useParams} from 'react-router-dom';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {api,statuses,coverageLabels,terminal,type Run,type Project,type JobList,type Finding} from './api';
+import {api,statuses,coverageLabels,terminal,type Run,type Project,type JobList} from './api';
 import {SonarSummaryPanel} from './SonarSummaryPanel';
 import {SourceCheckActions} from './SourceCheckActions';
 import {GatePanel} from './GatePanel';
@@ -13,22 +13,27 @@ import {RunApplicability,RunCoverage,RunFailures} from './RunCoverage';
 
 export function timestamp(value:string|null){return value?new Date(value).toLocaleString('ru-RU'):'—';}
 export function duration(run:Run){
- if(!run.started_at)return 'Ещё не началось';
+ if(!run.started_at)return terminal(run.status)?'Время начала не записано':'Ещё не началось';
+ if(terminal(run.status)&&!run.finished_at)return 'Время завершения не записано';
  const seconds=Math.max(0,Math.floor(((run.finished_at?Date.parse(run.finished_at):Date.now())-Date.parse(run.started_at))/1000));
  return `${Math.floor(seconds/60)} мин ${seconds%60} с${run.finished_at?'':' · выполняется'}`;
 }
 const attemptLabels:Record<string,string>={...statuses,blocked:'Ожидает зависимости',skipped:'Пропущено',leased:'Получено исполнителем',collecting:'Сбор отчёта',succeeded:'Исполнено'};
 const ciLabels:Record<string,string>={...attemptLabels,outside_private_scope:'Только для приватных репозиториев',not_configured:'Не подключён к CI',not_applicable:'Нет подходящих файлов',pending:'Ожидание',pass:'Пройдено',fail:'Не пройдено',error:'Ошибка'};
-const diagnostics:Record<string,string>={report_validation_failed:'Отчёт не прошёл проверку формата, источника или контрольной суммы.',runner_error:'Исполнитель сообщил об ошибке сканирования.',lease_expired:'Исполнитель не продлил аренду задания. При наличии бюджета будет новая попытка.',hard_deadline:'Достигнут лимит времени. Автоматического повтора нет.'};
+const diagnostics:Record<string,string>={
+ report_validation_failed:'Devard не принял отчёт на этапе проверки. Точная причина не записана.',
+ runner_error:'Исполнитель сообщил об ошибке выполнения. Точная причина не записана.',
+ lease_expired:'Истёк срок закрепления задания за исполнителем.',
+ hard_deadline:'Достигнут лимит времени. Автоматического повтора нет.',
+};
 function ErrorBox({error}:{error:unknown}){return error?<p role="alert" className="error">{error instanceof Error?error.message:'Не удалось загрузить данные'}</p>:null;}
 export function RunPage(){const {id}=useParams();return <RunContent key={id} id={id!}/>;}
 function RunContent({id}:{id:string}){
- const cache=useQueryClient();const [cursor,setCursor]=useState('');
+ const cache=useQueryClient();
  const run=useQuery({queryKey:['run',id],queryFn:()=>api<Run>(`/scan-runs/${id}`),refetchInterval:q=>q.state.data&&terminal(q.state.data.status)&&q.state.data.ci?.status!=='pending'?false:2000});
  const r=run.data;
  const project=useQuery({queryKey:['project',r?.project_id],queryFn:()=>api<Project>(`/projects/${r!.project_id}`),enabled:!!r});
  const jobs=useQuery({queryKey:['jobs',id,r?.status],queryFn:()=>api<JobList>(`/scan-runs/${id}/jobs`),enabled:!!r,refetchInterval:r&&!terminal(r.status)?2000:false});
- const findings=useQuery({queryKey:['run-findings',id,r?.status,cursor],queryFn:()=>api<{results:Finding[];next_cursor:string|null}>(`/projects/${r!.project_id}/findings?run_id=${id}${cursor?`&cursor=${cursor}`:''}`),enabled:!!r});
  useRunEvents(r?.project_id,r?[r]:undefined);
  const cancel=useMutation({mutationFn:()=>api(`/scan-runs/${id}/cancel`,{}),onSuccess:()=>Promise.all([cache.invalidateQueries({queryKey:['run',id]}),cache.invalidateQueries({queryKey:['jobs',id,r?.status]}),cache.invalidateQueries({queryKey:['runs',r?.project_id]})])});
  return <main><Link to={r?`/projects/${r.project_id}`:'/'}>← {project.data?.name??'К проектам'}</Link><h1>Сканирование</h1><ErrorBox error={run.error}/>{run.isPending&&<p>Загрузка…</p>}{r&&<>
@@ -57,6 +62,6 @@ function RunContent({id}:{id:string}){
  :job.status==='blocked'?'Попыток выполнения нет. Ожидается результат предыдущего задания.'
  :job.status==='queued'?'Задание в очереди. Исполнитель пока не получил его.':'Попыток выполнения нет.'}</p>}</article>)}</section>
  {jobs.data?.results.some(job=>job.scanner==='syft'&&job.status==='succeeded')&&<SBOMPanel run={r} canDownload={!!project.data?.permissions.includes('artifact:raw:download')}/>}
- <section><h2>Находки этого запуска</h2><ErrorBox error={findings.error}/>{findings.isPending?<p>Загрузка…</p>:findings.data?.results.length===0?<p className="empty">Находок пока нет. Учитывайте состояние и покрытие анализа.</p>:<ul className="finding-links">{findings.data?.results.map(f=><li key={f.id}><Link to={'/findings/'+f.id}>{f.title}</Link> · {f.severity} · <code>{f.path}</code></li>)}</ul>}{findings.data?.next_cursor&&<button onClick={()=>setCursor(findings.data!.next_cursor!)}>Далее</button>}{cursor&&<button className="ghost" onClick={()=>setCursor('')}>К началу</button>}</section>
+ <RunFindings run={r} jobs={jobs}/>
  </>}</main>;
 }

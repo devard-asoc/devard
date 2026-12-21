@@ -1,4 +1,5 @@
 import {terminal, type JobList, type Run} from './api';
+import {progressLabel} from './ScannerActivity';
 
 type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code' | 'attempt'>;
 
@@ -24,11 +25,17 @@ export function RunApplicability({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
   </div>;
 }
 
-function complete(job: CoverageJob) {
+export function jobCovered(job: Pick<CoverageJob, 'status' | 'coverage'>) {
   return job.status === 'succeeded' && job.coverage === 'complete';
 }
 
 function failure(job: CoverageJob) {
+  const reason = failureReason(job);
+  const latest = job.attempt?.status === job.status && job.attempt.progress?.at(-1);
+  return latest ? reason + ' Последний записанный этап — ' + progressLabel(latest, job.scanner) : reason;
+}
+
+function failureReason(job: CoverageJob) {
   const attempt = job.attempt;
   if (job.status === 'timed_out') {
     if (attempt?.status === 'timed_out' && attempt.diagnostic_code === 'lease_expired') {
@@ -42,9 +49,10 @@ function failure(job: CoverageJob) {
   if (attempt?.status === 'failed') {
     const exit = attempt.exit_code == null ? '' : ` Код завершения процесса — ${attempt.exit_code}.`;
     switch (attempt.diagnostic_code) {
-      case 'report_validation_failed': return 'Devard не принял отчёт на этапе проверки.' + exit;
-      case 'runner_error': return 'Исполнитель сообщил об ошибке выполнения.' + exit;
+      case 'report_validation_failed': return 'Devard не принял отчёт на этапе проверки.' + exit + ' Точная причина не записана.';
+      case 'runner_error': return 'Исполнитель сообщил об ошибке выполнения.' + exit + ' Точная причина не записана.';
     }
+    return 'Задание завершилось с ошибкой.' + exit;
   }
   return 'Задание завершилось с ошибкой.';
 }
@@ -54,7 +62,7 @@ export function RunFailures({jobs}: {jobs: CoverageJob[]}) {
   if (!failed.length) return null;
   return <section className="run-coverage" aria-labelledby="run-failures-title">
     <div className="run-coverage-heading">
-      <h3 id="run-failures-title">На каком этапе произошла ошибка</h3>
+      <h3 id="run-failures-title">Ошибки выполнения</h3>
     </div>
     <ul>
       {failed.map(job => <li key={job.id}>
@@ -91,10 +99,10 @@ function explanation(job: CoverageJob, fileCount?: number) {
 }
 
 export function RunCoverage({jobs, fileCount}: {jobs: CoverageJob[]; fileCount?: number}) {
-  const covered = jobs.filter(complete);
+  const covered = jobs.filter(jobCovered);
   const groups = new Map<string, CoverageJob[]>();
   for (const job of jobs) {
-    if (complete(job)) continue;
+    if (jobCovered(job)) continue;
     const reason = explanation(job, fileCount);
     const group = groups.get(reason) ?? [];
     group.push(job);

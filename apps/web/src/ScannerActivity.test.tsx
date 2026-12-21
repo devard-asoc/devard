@@ -52,6 +52,14 @@ it('marks expired leases without declaring the job finished', () => {
   expect(html).not.toContain('Выполнение завершено');
 });
 
+it('identifies a stale attempt for screen readers without inventing a last stage', () => {
+  const html = render('codeql', {attempt_number: 2, lease_expires_at: finished, progress: []});
+  expect(html).toContain('codeql, попытка 2');
+  expect(html).toContain('Нет свежего подтверждения');
+  expect(html).not.toContain('Последний известный этап');
+  expect(html).not.toContain('Исполнитель выполняет задание');
+});
+
 it('does not invent milestones for older attempts', () => {
   expect(render('codeql', {progress: undefined, status: 'leased', last_heartbeat_at: null}))
     .not.toContain('Создание базы');

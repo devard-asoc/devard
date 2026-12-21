@@ -4,7 +4,8 @@ import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {expect, it} from 'vitest';
 import type {JobList, Run} from './api';
 import {RunCoverage} from './RunCoverage';
-import {RunPage} from './RunPage';
+import {duration, RunPage} from './RunPage';
+import {runFindingsKey, RunSeveritySummary} from './RunResults';
 
 type Job = JobList['results'][number];
 const profile: Run['scanner_profile'] = {
@@ -29,17 +30,24 @@ const savedJobs = [
   job('j5', 'gitleaks', 'succeeded', 'complete'),
 ];
 
-function renderRun(status: string, fileCount?: number, jobs = savedJobs, metadata: Partial<Run> = {}) {
-  const run: Run = {
+function savedRun(status: string, metadata: Partial<Run> = {}): Run {
+  return {
     id: 'run', project_id: 'project', snapshot_id: 'snapshot', source: {kind: 'zip'},
     status, coverage: 'partial', blocked_reason: null, scanner_profile: profile,
     created_at: '2026-01-01T12:00:00Z', started_at: null, finished_at: null,
-    ...(fileCount === undefined ? {} : {snapshot_file_count: fileCount}),
     ...metadata,
   };
+}
+
+function renderRun(status: string, fileCount?: number, jobs = savedJobs, metadata: Partial<Run> = {}, withFinding = false) {
+  const run = savedRun(status, {snapshot_file_count: fileCount, ...metadata});
   const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
   client.setQueryData(['run', run.id], run);
   client.setQueryData(['jobs', run.id, status], {results: jobs});
+  client.setQueryData(runFindingsKey(run, '', jobs), {
+    results: withFinding ? [{id: 'demo', title: 'Сохранённая запись', severity: 'low', path: 'example'}] : [],
+    next_cursor: null,
+  });
   const html = renderToStaticMarkup(
     <MemoryRouter initialEntries={['/scan-runs/' + run.id]}>
       <QueryClientProvider client={client}>
@@ -202,4 +210,88 @@ it('uses a recorded dependency failure even without an attempt and shows timeout
   expired.status = 'timed_out';
   expired.attempt!.status = 'timed_out';
   expect(renderRun('timed_out', undefined, [expired])).toContain('Истёк срок закрепления задания');
+});
+
+it('separates the last reported stage from the unknown cause of a runner failure', () => {
+  const failed = failedJob('codeql', 'runner_error', 99);
+  failed.attempt!.progress = [
+    {stage: 'codeql_setup', timestamp: '2026-01-01T12:01:00Z'},
+    {stage: 'codeql_database', language: 'java', timestamp: '2026-01-01T12:02:00Z'},
+  ];
+  const summary = renderRun('failed', undefined, [failed]).split('id="run-failures-title"')[1].split('</section>')[0];
+  expect(summary).toContain('Точная причина не записана');
+  expect(summary).toContain('Последний записанный этап — Создание базы CodeQL · Java/Kotlin');
+  expect(summary).not.toContain('Подготовка среды CodeQL');
+  const legacy = renderRun('failed', undefined, [failedJob('codeql', 'runner_error', 99)]);
+  expect(legacy).not.toContain('Последний записанный этап');
+});
+
+it.each([
+  ['failed', 'error', 'Запуск завершился с ошибкой'],
+  ['timed_out', 'error', 'Истекло время проверки'],
+  ['cancelled', 'partial', 'Проверка отменена'],
+  ['partial', 'unsupported', 'Нет подходящих данных'],
+  ['partial', 'partial', 'Проверка выполнена частично'],
+  ['completed', 'unknown', 'Полнота проверки не подтверждена'],
+])('qualifies empty results for %s with coverage %s', (status, coverage, message) => {
+  const body = renderRun(status, undefined, [], {coverage}).split('Находки этого запуска')[1];
+  expect(body).toContain(message);
+  expect(body).not.toMatch(/Находок пока нет|Находок в рамках профиля нет/);
+});
+
+it('requires consistent run and job evidence for an empty completed result', () => {
+  const ok = job('ok', 'semgrep', 'succeeded', 'complete');
+  const clean = 'Находок в рамках профиля нет';
+  expect(renderRun('completed', undefined, [ok], {coverage: 'complete'})).toContain(clean);
+  expect(renderRun('completed', undefined, [], {coverage: 'complete'})).not.toContain(clean);
+  expect(renderRun('completed', undefined, [syft], {coverage: 'complete'})).not.toContain(clean);
+});
+
+it('retains results saved before another scanner failed and marks them incomplete', () => {
+  const page = renderRun('failed', undefined, [
+    job('ok', 'semgrep', 'succeeded', 'complete'), failedJob('codeql', 'runner_error', 99),
+  ], {coverage: 'error'}, true);
+  const section = page.split('Находки этого запуска')[1];
+  expect(section).toContain('Запуск завершился с ошибкой');
+  expect(section).toContain('Сохранённая запись');
+  expect(section).not.toContain('Находок в рамках профиля нет');
+});
+
+it.each(['running', 'cancelling'])('retains saved records while a run is %s', status => {
+  const section = renderRun(status, undefined, savedJobs, {}, true).split('Находки этого запуска')[1];
+  expect(section).toContain('Сохранённая запись');
+  expect(section).not.toContain('Загрузка…');
+});
+
+it('does not synthesize zero severity counts for a failed or unverified run', () => {
+  const failed = renderToStaticMarkup(<RunSeveritySummary run={savedRun('failed')} severity_counts={{}}
+    jobs_total={3} jobs_finished={3}/>);
+  expect(failed).toContain('Запуск завершился с ошибкой');
+  expect(failed).not.toMatch(/badge|Находок в рамках профиля нет/);
+  const incomplete = renderToStaticMarkup(<RunSeveritySummary run={savedRun('completed', {coverage: 'complete'})}
+    severity_counts={{}} jobs_total={3} jobs_finished={2}/>);
+  expect(incomplete).toContain('Полнота проверки не подтверждена');
+});
+
+it('shows all saved severities even if another job timed out', () => {
+  const summary = renderToStaticMarkup(<RunSeveritySummary run={savedRun('timed_out')}
+    severity_counts={{critical: 0, high: 1, low: 2, info: 3, unknown: 4}} jobs_total={2} jobs_finished={2}/>);
+  expect(summary).toContain('Истекло время проверки');
+  for (const label of ['1 High', '2 Low', '3 Info', '4 без распознанного уровня']) expect(summary).toContain(label);
+  expect(summary).not.toContain('0 Crit');
+});
+
+it('never treats an unrecognized severity as a confirmed empty run', () => {
+  const run = savedRun('completed', {coverage: 'complete'});
+  const summary = (counts: Record<string, number>) => renderToStaticMarkup(
+    <RunSeveritySummary run={run} severity_counts={counts} jobs_total={1} jobs_finished={1}/>
+  );
+  expect(summary({})).toContain('В сводке нет сохранённых находок');
+  expect(summary({legacy: 5})).toContain('5 без распознанного уровня');
+  expect(summary({legacy: 5})).not.toContain('В сводке нет сохранённых находок');
+});
+
+it('does not describe a terminal run with missing timestamps as active', () => {
+  expect(duration(savedRun('cancelled'))).not.toContain('Ещё не началось');
+  expect(duration(savedRun('failed', {started_at: '2026-01-01T12:00:00Z'}))).not.toContain('выполняется');
 });
