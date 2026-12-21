@@ -443,6 +443,28 @@ dd{margin-top:6px;margin-bottom:12px}
 .portfolio-gate-filter{display:flex;gap:3px;padding:4px;background:#121a29;border:1px solid var(--border);border-radius:8px}
 .portfolio-gate-filter button{background:transparent;padding:6px 12px;color:#9eacc4}.portfolio-gate-filter .selected{background:#5355c9;color:#fff}
 .portfolio-count{margin-left:auto;font-size:11px;color:#8d9db8}.portfolio-count strong{color:#e1e7f0}
+.portfolio-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.portfolio-pagination.top{margin-bottom:20px}
+.portfolio-pagination.bottom{margin-top:20px}
+.portfolio-page-info{color:#a6b3ca;font-size:12px}
+.portfolio-pages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
+.portfolio-pages>*{display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:#d3dbea;font-size:13px;font-weight:600;text-decoration:none}
+.portfolio-pages a:hover{background:#232f49;border-color:#6878ac;color:#fff}
+.portfolio-pages [aria-current]{background:#5355c9;border-color:#818cf8;color:white}
+.portfolio-pages .gap{min-width:18px;padding:0;background:none;border:0;color:var(--muted)}
+.portfolio-pages span:is(.prev,.next){opacity:.4}
+.portfolio-pages .prev svg{transform:rotate(90deg)}
+.portfolio-pages .next svg{transform:rotate(-90deg)}
+@media(max-width:600px){
+ .portfolio-pagination{flex-direction:column;gap:8px}
+ .portfolio-pages{gap:4px}
+ .portfolio-pages>*{min-width:32px;height:38px;padding:0 5px}
+ .portfolio-pages .gap{min-width:12px}
+}
+@media(max-width:359px){
+ .portfolio-pages{gap:3px}
+ .portfolio-pages>*{min-width:28px;padding:0 3px}
+}
 .portfolio-columns,.portfolio-row{display:grid;grid-template-columns:minmax(240px,2fr) minmax(110px,.8fr) minmax(175px,1.2fr) minmax(160px,1.2fr) 26px;gap:16px;align-items:center}
 .portfolio-columns{padding:0 20px 13px;color:#8191ad;font-size:9px;text-transform:uppercase;letter-spacing:.65px;border-bottom:1px solid var(--border);margin-bottom:14px}
 .portfolio-rows{display:flex;flex-direction:column;gap:12px}
