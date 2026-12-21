@@ -129,7 +129,9 @@ class Lease(RunnerView):
 
 class Heartbeat(RunnerView):
     def post(self, request, id):
-        return Response(execution.heartbeat(id))
+        if not isinstance(request.data, dict):
+            raise ValidationError("Expected heartbeat object")
+        return Response(execution.heartbeat(id, request.data) if request.data else execution.heartbeat(id))
 
 
 class Input(RunnerView):

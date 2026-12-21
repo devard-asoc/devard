@@ -334,7 +334,7 @@ class Runtime:
             if hashlib.sha256(rules.read_bytes()).hexdigest() != job["profile"]["rules_sha256"]:
                 raise RuntimeError("Rules checksum mismatch")
             rules.chmod(0o444)
-            api.call("heartbeat", {})
+            api.call("heartbeat", {"stage": "inputs_ready"})
             is_source_check = job.get("scanner") in {"osv", "checkov"}
             if is_source_check:
                 from scanners.adapters import source_runtime
@@ -361,7 +361,7 @@ class Runtime:
                 from scanners.adapters.trivy.runtime import database as trivy_database
 
                 trivy_database(job["profile"], job["database_path"])
-                api.call("heartbeat", {})
+                api.call("heartbeat", {"stage": "database_ready"})
             elif is_grype:
                 digest = hashlib.sha256()
                 with (Path(job["database_path"]) / "6/vulnerability.db").open("rb") as database:
@@ -369,12 +369,12 @@ class Runtime:
                         digest.update(chunk)
                 if digest.hexdigest() != job["profile"]["database_sha256"]:
                     raise RuntimeError("Database checksum mismatch")
-                api.call("heartbeat", {})
+                api.call("heartbeat", {"stage": "database_ready"})
             command(build_argv(job, workspace.resolve(), self.owner))
             deadline = datetime.fromisoformat(job["hard_deadline"]).timestamp()
             scanner_exit = None
             while True:
-                api.call("heartbeat", {})
+                api.call("heartbeat", {"stage": "analyzing"})
                 state = json.loads(command(["inspect", name]))[0]["State"]
                 if not state["Running"]:
                     return {

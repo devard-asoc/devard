@@ -770,7 +770,27 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "stage": {
+                    "$ref": "#/components/schemas/RunnerStage"
+                  },
+                  "language": {
+                    "$ref": "#/components/schemas/ProgressLanguage"
+                  }
+                },
+                "description": "Optional milestone. Only CodeQL database and query stages require and accept a language. An empty object renews the lease without a milestone."
+              }
+            }
+          }
+        }
       }
     },
     "/internal/runner/attempts/{id}/input": {
@@ -10642,6 +10662,23 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_heartbeat_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobProgress"
+            }
           }
         },
         "required": [
@@ -19475,6 +19512,61 @@
             }
           }
         }
+      },
+      "ProgressLanguage": {
+        "type": "string",
+        "enum": [
+          "cpp",
+          "csharp",
+          "go",
+          "java",
+          "javascript",
+          "python",
+          "ruby",
+          "rust"
+        ]
+      },
+      "RunnerStage": {
+        "type": "string",
+        "enum": [
+          "inputs_ready",
+          "database_ready",
+          "analyzing",
+          "codeql_setup",
+          "codeql_database",
+          "codeql_queries",
+          "codeql_merge"
+        ]
+      },
+      "JobProgress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stage": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunnerStage"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "report_received"
+                ]
+              }
+            ]
+          },
+          "language": {
+            "$ref": "#/components/schemas/ProgressLanguage"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "stage",
+          "timestamp"
+        ]
       }
     }
   }

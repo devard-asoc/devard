@@ -44,15 +44,18 @@ for language do
     esac
     mode=--build-mode=none
     if [ "$language" = go ]; then mode=; fi
+    mkdir "/tmp/.devard-database-$language" 2>/dev/null || :
     if python -I build.py --configured "$language"; then
         bundle/codeql/codeql database create /tmp/db --language="$language" --build-mode=manual --command="python -I /tmp/build.py $language" --source-root=/tmp/source --threads=2
     else
         bundle/codeql/codeql database create /tmp/db --language="$language" $mode --source-root=/tmp/source --threads=2
     fi
     suite="$language-$CODEQL_SUITE.qls"
+    mkdir "/tmp/.devard-queries-$language" 2>/dev/null || :
     bundle/codeql/codeql database analyze /tmp/db "codeql/$language-queries:codeql-suites/$suite" --format=sarif-latest --sarif-category="$language" --output="/tmp/$language.sarif" --threads=2 --ram=2048
     rm -rf /tmp/db
 done
+mkdir /tmp/.devard-merge 2>/dev/null || :
 python -I - "$@" <<'MERGE'
 import json, pathlib, sys
 runs = []

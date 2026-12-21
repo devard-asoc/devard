@@ -14,6 +14,23 @@ from .languages import languages_for
 from .runtime import ANALYZE, BUILD
 
 
+def progress(work, languages):
+    """Observe fixed directory markers only. Never read container output for telemetry."""
+    def marked(name):
+        try:
+            return stat.S_ISDIR((work / (".devard-" + name)).lstat().st_mode)
+        except OSError:
+            return False
+
+    if marked("merge"):
+        return {"stage": "codeql_merge"}
+    for language in reversed(languages):
+        for phase in ("queries", "database"):
+            if marked(phase + "-" + language):
+                return {"stage": "codeql_" + phase, "language": language}
+    return {"stage": "codeql_setup"}
+
+
 def execute(job, api, workspace, owner, command):
     from services.runner.runtime import prepare
 
@@ -118,7 +135,7 @@ def execute(job, api, workspace, owner, command):
         ]
     )
     while True:
-        api.call("heartbeat", {})
+        api.call("heartbeat", progress(work, languages))
         state = json.loads(command(["inspect", name]))[0]["State"]
         if not state["Running"]:
             if state["ExitCode"] != 0:

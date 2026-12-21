@@ -455,16 +455,21 @@ class ArtifactDownload(APIView):
 
 class RunJobs(APIView):
     def get(self, request, id):
-        from .models import ScannerJob
+        from .job_progress import last_heartbeat, run_progress
+        from .models import Artifact, ScannerJob
 
         run = ScanRun.objects.filter(id=id, project__in=accessible_projects(request.user)).first()
         if run is None:
             raise Http404
-        report_ids = {}
-        if has_permission(request.user, run.project, "source:read"):
-            from .models import Artifact
-
-            report_ids = dict(Artifact.objects.filter(attempt__job__run=run).values_list("attempt_id", "id"))
+        can_download = has_permission(request.user, run.project, "source:read")
+        progress = run_progress(run)
+        reports = {}
+        for attempt_id, report_id, created in Artifact.objects.filter(
+            attempt__job__run=run
+        ).values_list("attempt_id", "id", "created_at"):
+            if can_download:
+                reports[attempt_id] = report_id
+            progress[str(attempt_id)].append({"stage": "report_received", "timestamp": created})
         jobs = []
         for job in (
             ScannerJob.objects.filter(run=run)
@@ -476,7 +481,10 @@ class RunJobs(APIView):
                 {
                     "id": attempt.id,
                     "attempt_number": attempt.attempt_number,
-                    "report_id": report_ids.get(attempt.id),
+                    "report_id": reports.get(attempt.id),
+                    "started_at": attempt.created_at,
+                    "last_heartbeat_at": last_heartbeat(attempt),
+                    "progress": progress[str(attempt.id)],
                     "status": attempt.status,
                     "exit_code": attempt.exit_code,
                     "diagnostic_code": attempt.diagnostic_code,
