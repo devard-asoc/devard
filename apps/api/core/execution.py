@@ -18,6 +18,7 @@ from rest_framework.exceptions import ValidationError
 from scanners.adapters.semgrep.languages import supported
 from scanners.adapters.semgrep.parser import PARSER_VERSION, ParseError, parse
 
+from .job_progress import LEASE_DURATION, record_progress
 from .models import (
     Artifact,
     AuditEvent,
@@ -95,7 +96,7 @@ def lease(
             attempt_number=job.attempts.count() + 1,
             runner_id=runner_id,
             fencing_token=job.fencing_token,
-            lease_expires_at=now + timedelta(seconds=60),
+            lease_expires_at=now + LEASE_DURATION,
             hard_deadline=now + timedelta(seconds=900 if job.scanner == "codeql" else 300),
         )
         claims = {"attempt": str(attempt.id), "runner": runner_id, "fence": attempt.fencing_token}
@@ -154,14 +155,16 @@ def check_live(attempt, run):
         raise Conflict("Attempt is expired or revoked")
 
 
-def heartbeat(attempt_id):
+def heartbeat(attempt_id, progress=None):
     with transaction.atomic():
         attempt, run = locked_attempt(attempt_id)
         check_live(attempt, run)
+        if progress is not None:
+            record_progress(attempt, run, progress)
         if attempt.status == "leased":
             attempt.status = "running"
         attempt.lease_expires_at = min(
-            timezone.now() + timedelta(seconds=60), attempt.hard_deadline
+            timezone.now() + LEASE_DURATION, attempt.hard_deadline
         )
         attempt.save(update_fields=["lease_expires_at", "status"])
         return {"status": run.status}

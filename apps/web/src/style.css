@@ -129,6 +129,20 @@ tbody tr:hover{background:#192337}
 .job-card:target{border-color:var(--accent)}
 .job-card h3{margin-top:0}
 .attempt-card{border-left:2px solid #59658a;padding:2px 0 2px 18px;margin:18px 0}
+.scanner-activity{font-size:13px;overflow-wrap:anywhere}
+.scanner-activity.live,.scanner-activity.stale{margin:12px 0;padding:14px 16px;background:#111e32;border:1px solid #304767;border-radius:10px}
+.scanner-activity.stale{background:#292419;border-color:#5e502f}
+.scanner-current{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#c6d4ff}
+.scanner-current strong::before{content:'';display:inline-block;width:8px;height:8px;margin-right:9px;background:#44d6ab;border-radius:50%}
+.scanner-current span,.scanner-activity time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scanner-activity small{display:block;margin-top:6px;color:#a8b9d2}
+.scanner-activity.stale .scanner-current,.scanner-last{color:#f9d588}
+.scanner-activity.stale strong::before{background:#f4bf5b}
+.scanner-activity details{margin:10px 0 0}
+.scanner-activity summary{color:#b7befe}
+.scanner-activity ol{list-style:none;padding:0;margin:10px 0 0}
+.scanner-activity li{display:grid;grid-template-columns:auto 1fr;gap:14px;padding:6px 0;line-height:1.5;color:#d6e0f1}
+.scanner-activity time{color:#a8b9d2}
 .finding-links li{margin:14px 0}
 .triage-history{padding-left:22px}
 .triage-history li{border-top:1px solid var(--border);padding:10px 0}

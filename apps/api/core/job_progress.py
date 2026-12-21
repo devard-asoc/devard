@@ -1,0 +1,67 @@
+"""Bounded progress metadata for run viewers. Never accept scanner log text."""
+
+from collections import defaultdict
+from datetime import timedelta
+
+from rest_framework.exceptions import ValidationError
+
+from .models import OutboxEvent
+
+LEASE_DURATION = timedelta(seconds=60)
+STAGES = {"inputs_ready", "database_ready", "analyzing"}
+CODEQL_STAGES = {"codeql_setup", "codeql_database", "codeql_queries", "codeql_merge"}
+LANGUAGE_STAGES = {"codeql_database", "codeql_queries"}
+LANGUAGES = {"cpp", "csharp", "go", "java", "javascript", "python", "ruby", "rust"}
+
+
+def validate_progress(data, scanner):
+    # Existing executors send an empty object. The runner cannot report completion.
+    if not isinstance(data, dict) or set(data) - {"stage", "language"}:
+        raise ValidationError("Invalid progress fields")
+    if not data:
+        return
+    stage = data.get("stage")
+    if not isinstance(stage, str) or stage not in STAGES | CODEQL_STAGES:
+        raise ValidationError("Invalid progress stage")
+    if stage in CODEQL_STAGES and scanner != "codeql":
+        raise ValidationError("Unexpected CodeQL stage")
+    if stage == "database_ready" and scanner not in {"grype", "trivy"}:
+        raise ValidationError("Unexpected database stage")
+    if stage in LANGUAGE_STAGES:
+        language = data.get("language")
+        if not isinstance(language, str) or language not in LANGUAGES:
+            raise ValidationError("Invalid progress language")
+    elif "language" in data:
+        raise ValidationError("Unexpected progress language")
+
+
+def record_progress(attempt, run, data):
+    """Caller holds the run and attempt locks. Store each milestone at most once."""
+    validate_progress(data, attempt.job.scanner)
+    if not data or attempt.status == "collecting":
+        return
+    payload = {"attempt_id": str(attempt.id), "stage": data["stage"]}
+    if "language" in data:
+        payload["language"] = data["language"]
+    OutboxEvent.objects.get_or_create(run=run, kind="job.progress", payload=payload)
+
+
+def run_progress(run):
+    result = defaultdict(list)
+    events = OutboxEvent.objects.filter(run=run, kind="job.progress").order_by("created_at", "id")
+    for event in events:
+        stage = event.payload.get("stage")
+        if stage not in STAGES | CODEQL_STAGES:
+            continue
+        item = {"stage": stage, "timestamp": event.created_at}
+        if stage in LANGUAGE_STAGES and event.payload.get("language") in LANGUAGES:
+            item["language"] = event.payload["language"]
+        result[event.payload["attempt_id"]].append(item)
+    return result
+
+
+def last_heartbeat(attempt):
+    # A capped lease no longer uniquely identifies a heartbeat time.
+    if attempt.status == "running" and attempt.lease_expires_at < attempt.hard_deadline:
+        return attempt.lease_expires_at - LEASE_DURATION
+    return None

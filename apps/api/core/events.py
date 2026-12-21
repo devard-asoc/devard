@@ -31,7 +31,9 @@ def read_batch(user_id, run_id, project_id, cursor, session_key=None):
             raise PermissionDenied("Session expired or revoked")
         user = get_user_model().objects.get(id=user_id, is_active=True)
         authorize(user, project_id)
-        query = OutboxEvent.objects.filter(run_id=run_id, kind__in=["run.created", "run.state"])
+        query = OutboxEvent.objects.filter(
+            run_id=run_id, kind__in=["run.created", "run.state", "job.progress"]
+        )
         if cursor is not None:
             created, event_id = cursor
             query = query.filter(Q(created_at__gt=created) | Q(created_at=created, id__gt=event_id))
@@ -49,7 +51,7 @@ def wire_event(event):
         "run_id": str(event.run_id),
         "type": event.kind,
         "timestamp": event.created_at.isoformat(),
-        "status": event.payload.get("status", "unknown"),
+        "status": "running" if event.kind == "job.progress" else event.payload.get("status", "unknown"),
     }
     return f"id: {event.id}\ndata: {json.dumps(payload)}\n\n"
 

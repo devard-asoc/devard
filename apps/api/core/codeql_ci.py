@@ -150,7 +150,7 @@ def process_next(bundle, context, runner_token=None):
     def heartbeat():
         with transaction.atomic():
             check_identity()
-            execution.heartbeat(attempt)
+            execution.heartbeat(attempt, {"stage": "analyzing"})
 
     try:
         heartbeat()
