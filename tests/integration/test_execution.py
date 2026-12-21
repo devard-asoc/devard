@@ -25,8 +25,7 @@ from tests.unit.test_semgrep import report, result
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def job(settings, tmp_path):
+def fixture_project(settings, tmp_path, scanner_version="1.99.0"):
     settings.ORCHESTRATION = "legacy"
     settings.STORAGE_BACKEND = "local"
     settings.ARTIFACT_ROOT = tmp_path / "artifacts"
@@ -35,7 +34,7 @@ def job(settings, tmp_path):
     rules = __import__("pathlib").Path("scanners/adapters/semgrep/rules.yaml").read_bytes()
     profile = {
         "image": "test/semgrep@sha256:" + "a" * 64,
-        "scanner_version": "1.99.0",
+        "scanner_version": scanner_version,
         "platform": "linux/arm64",
         "rules_sha256": hashlib.sha256(rules).hexdigest(),
         "license_reviewed": True,
@@ -49,6 +48,12 @@ def job(settings, tmp_path):
     project = Project.objects.create(organization=org, name="A")
     Membership.objects.create(user=user, project=project, role="developer")
     Membership.objects.create(user=viewer, project=project, role="viewer")
+    return project, user, viewer
+
+
+@pytest.fixture
+def job(settings, tmp_path):
+    project, user, viewer = fixture_project(settings, tmp_path)
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as archive:
         archive.writestr("demo.py", "eval(value)")

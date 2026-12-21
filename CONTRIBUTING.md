@@ -38,6 +38,28 @@ The command prints the commit and writes a private log under `.local/devard-chec
 A failed stage returns a nonzero exit code. Passing these checks covers only the
 selected controls. Dependency advisories and live services are outside their scope.
 
+### Single-project Git demo on macOS
+
+Run `bash infra/dev/devard_check.sh --demo` to exercise one local Devard run.
+The demo uses the development Python environment and temporary PostgreSQL
+described above. For a fresh checkout, install the native scanner separately.
+
+    uv venv --python 3.12 .local/devard-demo-semgrep
+    uv pip install --python .local/devard-demo-semgrep/bin/python --only-binary :all: \
+        semgrep==1.145.0 pydantic==2.12.5 pydantic-settings==2.12.0
+
+The test creates a temporary Git repository and serves the simulated GitLab
+protocol on loopback. Devard imports its `main` commit. Native Semgrep OSS runs
+on the fixed `demo.py` example with the repository's local rules. The test
+submits the actual scanner output to the Devard report parser and checks the
+commit recorded on the observations. Multiple rules can match the same line.
+The runner identity and container metadata belong to a test fixture. This test
+does not verify a deployed runner, a GitLab instance or a release gate.
+
+The command prints progress and saves a log under `.local/devard-check/`.
+A successful test also produces a private JSON summary next to the log.
+The test database and Git repository are removed on exit.
+
 ## Pull requests
 
 In a pull request, explain the problem, resulting behavior, and validation.

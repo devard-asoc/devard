@@ -7,7 +7,8 @@ repo=$PWD
 case "${1-}" in
     "") mode=full ;;
     --tests-only) mode=tests ;;
-    *) echo 'Usage: git devard-check [--tests-only]' >&2; exit 2 ;;
+    --demo) mode=demo ;;
+    *) echo 'Usage: git devard-check [--tests-only|--demo]' >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || exit 2
 
@@ -71,6 +72,17 @@ checks() {
         --auth-local=trust --auth-host=reject >/dev/null || return 2
     isolated pg_ctl -D "$tmp/db" -l "$tmp/postgres.log" -w start \
         -o "-F -k $tmp -h '' -p 5432 -c unix_socket_permissions=0700" >/dev/null || return 2
+    if [[ $mode == demo ]]; then
+        local scanner="$repo/.local/devard-demo-semgrep/bin/semgrep"
+        [[ -x $scanner ]] || { echo 'Нет локального Semgrep для демо. См. CONTRIBUTING.md.'; return 2; }
+        echo 'Учебный проект Devard · Git на этом компьютере · Semgrep OSS'
+        isolated DEVARD_DEMO_SEMGREP="$scanner" DEVARD_DEMO_SHA="$sha" \
+            "$py" -m pytest -q -s -p no:cacheprovider --tb=short tests/integration/git_demo.py || return 1
+        [[ -s "$tmp/demo.json" ]] || { echo 'Нет итогового отчёта'; return 1; }
+        install -m 600 "$tmp/demo.json" "${log%.log}.json" || return 2
+        echo "Отчёт  ${log%.log}.json"
+        return 0
+    fi
     step 'Зависимости Python и uv.lock' UV_PROJECT_ENVIRONMENT="$repo/.venv" \
         uv sync --check --locked --offline
     if [[ $mode == full ]]; then
