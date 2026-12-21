@@ -186,6 +186,11 @@
                   "team_name": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "folder_path": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "minLength": 1
                   }
                 }
               }
@@ -2046,6 +2051,25 @@
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "description": "Omit for the flat list. An empty value selects the root. Search and gate filters include nested folders.",
+            "allowEmptyValue": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "description": "Required for non-root folder paths.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -9955,6 +9979,157 @@
           }
         }
       }
+    },
+    "/project-folders": {
+      "get": {
+        "operationId": "projectFolders",
+        "x-permission": "project:read",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accessible paths and inclusive counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFolders"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path or selection"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Inaccessible organization, project or folder"
+          }
+        },
+        "parameters": []
+      },
+      "post": {
+        "operationId": "createProjectFolder",
+        "x-permission": "organization:owner",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Folder created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderChange"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path or selection"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Inaccessible organization, project or folder"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderCreate"
+              }
+            }
+          }
+        },
+        "parameters": []
+      },
+      "delete": {
+        "operationId": "deleteProjectFolder",
+        "x-permission": "organization:owner",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Empty folder removed"
+          },
+          "400": {
+            "description": "Invalid path or selection"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Inaccessible organization, project or folder"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderDelete"
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/project-folders/move": {
+      "post": {
+        "operationId": "moveProjects",
+        "x-permission": "organization:owner",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Atomic portfolio-only placement update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderChange"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid path or selection"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Inaccessible organization, project or folder"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectMove"
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
     }
   },
   "components": {
@@ -10052,6 +10227,19 @@
           },
           "team_name": {
             "type": "string"
+          },
+          "folder_path": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "folder_override": {
+            "type": "boolean"
+          },
+          "gitlab_path": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -19566,6 +19754,163 @@
         "required": [
           "stage",
           "timestamp"
+        ]
+      },
+      "ProjectFolder": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "project_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gitlab": {
+            "type": "boolean"
+          },
+          "manual": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "organization_id",
+          "organization",
+          "path",
+          "project_count",
+          "gitlab",
+          "manual"
+        ]
+      },
+      "ProjectFolders": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectFolder"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "FolderCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "project_ids": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "organization_id",
+          "path"
+        ]
+      },
+      "FolderDelete": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "organization_id",
+          "path"
+        ]
+      },
+      "ProjectMove": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "description": "Folder path, empty string for root, or null to follow GitLab."
+          },
+          "project_ids": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "organization_id",
+          "path",
+          "project_ids"
+        ]
+      },
+      "FolderChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "description": "Folder path, empty string for root, or null to follow GitLab."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "organization_id",
+          "path",
+          "count"
         ]
       }
     }

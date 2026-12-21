@@ -10,7 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .authorization import effective_access, has_permission
-from .models import ScanRun
+from .models import Project, ScanRun
+from .project_folders import with_folder
 from .services import accessible_projects, authorize, create_run, upload_snapshot
 
 
@@ -79,9 +80,15 @@ class LogoutView(APIView):
 
 def project_metadata(user, project):
     access = effective_access(user, project)
+    # List queries already include the placement. Creation and detail use a plain model.
+    if not hasattr(project, "folder_path"):
+        project = with_folder(Project.objects).get(pk=project.pk)
     return {
         "id": project.id,
         "name": project.name,
+        "folder_path": project.folder_path,
+        "folder_override": project.folder_override,
+        "gitlab_path": project.repository_name,
         "technology_stack": project.technology_stack,
         "team_name": project.team_name,
         "organization_id": project.organization_id,
@@ -96,7 +103,7 @@ class ProjectList(APIView):
             {
                 "results": [
                     project_metadata(request.user, project)
-                    for project in accessible_projects(request.user)
+                    for project in with_folder(accessible_projects(request.user))
                     .select_related("group")
                     .order_by("id")
                 ]

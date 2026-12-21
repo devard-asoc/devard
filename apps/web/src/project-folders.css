@@ -1,0 +1,137 @@
+.folder-trail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.folder-trail a, .breadcrumbs > * { overflow-wrap: anywhere; }
+.folder-trail a { text-decoration: none; }
+.folder-trail a:hover { text-decoration: underline; }
+.folder-trail a:last-child { color: #d3dbea; font-weight: 600; }
+.portfolio-heading > div:first-child { min-width: 0; }
+.folder-actions, .folder-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.folder-actions .ready { flex-basis: 100%; text-align: right; margin: 0; }
+.portfolio-page .portfolio-tools form { min-width: min(270px,100%); }
+.folder-section { margin: 0 0 28px; }
+.folder-section h2, .folder-project-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.folder-section h2 span, .folder-project-title span {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  background: #1c2941;
+  color: #c0cde5;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.folder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(225px, 100%), 1fr));
+  gap: 10px;
+}
+.folder-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color .15s, background-color .15s;
+}
+.folder-tile:hover, .folder-tile:focus-visible {
+  border-color: #596c98;
+  background: #18243a;
+}
+.folder-tile > svg { flex-shrink: 0; transform: rotate(-90deg); color: var(--muted); }
+.folder-symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  color: #f5bd65;
+  background: #342c23;
+}
+.folder-info { flex: 1; min-width: 0; }
+.folder-info strong, .folder-picker strong { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.folder-info small, .folder-picker small, .portfolio-project small.row-path {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #a4b2ca;
+  overflow-wrap: anywhere;
+}
+.portfolio-project small.row-path { margin-bottom: 7px; }
+.folder-empty button { margin: 4px; }
+.folder-success {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 8px 14px;
+}
+.folder-success button { background: transparent; color: inherit; border: none; padding: 3px 7px; font-size: 18px; }
+.folder-dialog fieldset { min-width: 0; border: none; padding: 0; margin: 0; }
+.folder-dialog .section-title { margin-bottom: 8px; }
+.folder-dialog p { overflow-wrap: anywhere; }
+.folder-picker-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.folder-picker-heading strong { color: #d5deef; margin-right: auto; }
+.folder-picker-heading button { font-size: 12px; background: transparent; padding: 0; color: var(--accent); }
+.folder-picker {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  max-height: min(270px, 32dvh);
+  overflow: auto;
+  background: #0d1524;
+}
+.folder-picker p { margin: 12px; color: var(--muted); }
+.folder-picker label { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin: 0; cursor: pointer; }
+.folder-picker label + label { border-top: 1px solid #1d283c; }
+.folder-picker label:hover, .folder-picker label:focus-within { background: #18243a; }
+.folder-picker label:has(:checked) { background: #1b2549; }
+.folder-picker input[type=checkbox] { flex-shrink: 0; margin: 0; cursor: pointer; }
+.folder-picker label span { min-width: 0; }
+.folder-picker strong { font-size: 13px; }
+.folder-picker small { font-weight: 400; margin-top: 3px; }
+.folder-dialog-actions { margin-top: 20px; }
+@media (max-width: 1080px) {
+  .portfolio-page .portfolio-heading { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .folder-actions { justify-content: flex-start; }
+  .folder-actions .ready { text-align: left; }
+}
+@media (max-width: 600px) {
+  .folder-actions button { font-size: 12px; padding: 10px; }
+  .folder-grid { gap: 8px; }
+  .folder-tile { padding: 12px; }
+  .folder-tabs { order: -1; }
+  .portfolio-page .portfolio-tools form { order: 1; }
+  .portfolio-page .portfolio-tools .portfolio-count { order: 2; }
+  .folder-picker label { padding: 10px; }
+  .folder-dialog-actions button { flex: 1; }
+}

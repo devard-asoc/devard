@@ -55,6 +55,24 @@ class Project(Entity):
         super().save(*args, **kwargs)
 
 
+class ProjectFolder(Entity):
+    """A shared portfolio path. It never participates in authorization or runner scope."""
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE)
+    path = models.CharField(max_length=500)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "path"], name="portfolio_path_unique")
+        ]
+
+
+class ProjectPlacement(models.Model):
+    # No row follows the connected GitLab namespace. A null folder pins a project to the root.
+    project = models.OneToOneField(Project, primary_key=True, on_delete=models.CASCADE)
+    folder = models.ForeignKey(ProjectFolder, null=True, on_delete=models.PROTECT)
+
+
 class Membership(models.Model):
     class Role(models.TextChoices):
         VIEWER = "viewer"

@@ -12,7 +12,7 @@ for software delivery.
 
 | Area | Capabilities |
 |---|---|
-| Projects and access | Organizations, groups, project roles, system administration, and audit |
+| Projects and access | [GitLab and custom project folders](infra/production/OPERATOR.md#organize-projects-in-folders), organizations, access groups, project roles, administration and audit |
 | SAST | Semgrep, CodeQL, SonarScanner |
 | SCA / Secrets / IaC | Syft, Grype, Trivy, OSV-Scanner, Gitleaks, Checkov |
 | DAST | OWASP ZAP, Nuclei, Nikto; approved targets, network boundaries, and rate limits |

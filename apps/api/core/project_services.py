@@ -46,7 +46,9 @@ def group_for(organization, group_id):
 
 
 @transaction.atomic
-def create_project(user, organization_id, name, group_id=None, technology_stack="", team_name=""):
+def create_project(
+    user, organization_id, name, group_id=None, technology_stack="", team_name="", folder_path=None
+):
     organization = organization_for(user, organization_id)
     group = group_for(organization, group_id)
     if not can_create_project(user, organization, group):
@@ -59,6 +61,10 @@ def create_project(user, organization_id, name, group_id=None, technology_stack=
         team_name=team_name,
     )
     Membership.objects.create(project=project, user=user, role=Membership.Role.OWNER)
+    if folder_path:
+        from .project_folders import place_projects
+
+        place_projects(user, organization.id, folder_path, [project.id])
     from .runner_identities import reserve_project_runners
 
     reserve_project_runners(project, user)

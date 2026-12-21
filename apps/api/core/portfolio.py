@@ -23,6 +23,7 @@ from rest_framework.views import APIView
 from .authorization import accessible_projects
 from .dashboard import JOB_TERMINAL
 from .models import Finding, GateEvaluation, Membership, Observation, ScanRun, SecurityHold
+from .project_folders import in_folder, with_folder
 from .views import project_metadata, run_metadata
 
 TERMINAL = ["completed", "partial", "failed", "cancelled", "timed_out"]
@@ -88,6 +89,7 @@ class Portfolio(APIView):
                 )
             )
         )
+        query = in_folder(with_folder(query), request.query_params, recursive=bool(search or gate))
         if search:
             query = query.filter(
                 Q(name__icontains=search)
@@ -95,6 +97,8 @@ class Portfolio(APIView):
                 | Q(technology_stack__icontains=search)
                 | Q(team_name__icontains=search)
                 | Q(group__name__icontains=search)
+                | Q(folder_path__icontains=search)
+                | Q(repository_name__icontains=search)
                 | Q(organization__name__icontains=search)
             )
         if gate:

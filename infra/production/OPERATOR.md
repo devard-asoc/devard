@@ -25,6 +25,34 @@ Direct and inherited project permissions combine. Inspect effective access in yo
 profile's roles/access section. Assign a separate person for independent approval;
 do not make every project participant a system administrator.
 
+## Organize projects in folders
+
+Open **All projects → Folders**. A connected repository with the saved GitLab
+path `store/payments/api` appears as **store → payments → api**. A sibling
+repository such as `store/payments/web` appears beside it. Folder counts include
+subfolders and only projects you can read. Search and Gate filters cover the
+current folder and all descendants. Choose **List** for the paginated portfolio
+across folders. The project switcher groups projects by folder, too.
+
+Devard uses the path from the last verified connection. After a rename or move
+in GitLab, verify and save the connection again to refresh that path. A project
+without a namespace appears at the root. Paths are scoped to an organization.
+
+Organization owners and ASOC administrators can create folders and subfolders.
+They need project edit access for each project they place.
+
+1. Open a parent folder, choose **Create folder**, enter one name and optionally
+   select several projects. You can also create a new project inside a folder.
+2. To regroup existing projects, choose **Move projects**, select the destination
+   or the root, check the projects and confirm. This pins their locations in Devard.
+3. To resume automatic grouping, choose **Move projects → Restore from GitLab
+   path** and select the pinned projects. A project without GitLab returns to the root.
+4. To remove a manual folder, first move out its projects and remove empty subfolders.
+   An automatic folder disappears when it has no visible contents.
+
+Folder changes leave GitLab, access groups, project IDs, runners and history intact.
+Use **Groups and access** to manage inherited permissions.
+
 ## Workflow: project and GitLab static analysis
 
 1. Create a Devard project in the appropriate organization/group; assign members.

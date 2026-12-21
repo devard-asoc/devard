@@ -26,7 +26,10 @@ export function GitLabSource({project, ci = false}: {project: Project; ci?: bool
 
   function onConnected(data: RepositorySettings) {
     cache.setQueryData(['repository', project.id], data);
-    for (const name of ['ci-settings', 'ci-trust', 'release-publications', 'repository', 'capabilities']) {
+    for (const key of ['projects', 'portfolio', 'project-folders']) {
+      void cache.invalidateQueries({queryKey: [key]});
+    }
+    for (const name of ['ci-settings', 'ci-trust', 'release-publications', 'repository', 'capabilities', 'project']) {
       void cache.invalidateQueries({queryKey: [name, project.id]});
     }
   }
