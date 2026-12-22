@@ -669,3 +669,4 @@ class PasswordLoginWindow(models.Model):
     failures = models.PositiveIntegerField(default=0)
 
 from .runner_models import RunnerPool  # noqa: E402,F401
+from .scan_log_models import ScanLogEvent  # noqa: E402,F401
