@@ -3,6 +3,7 @@ import {expect, test} from '@playwright/test';
 // Saved-state fixtures only. A refresh must not submit an import or a run.
 const project = {id: 'fixture', name: 'Example', organization_id: 'example', permissions: [], sources: []};
 const profile = {id: 'fixture', languages: []};
+const semgrepProfile = {...profile, rule_count: 7, semgrep_language_counts: {javascript: 5, typescript: 2}};
 const end = '2026-03-02T12:12:00Z';
 
 function job(scanner: string, status: string, diagnostic: string, exit: number) {
@@ -33,7 +34,7 @@ test.beforeEach(async ({page}) => {
     '/projects/fixture/findings': {results: [], next_cursor: null},
     '/scan-runs/report': {id: 'report', project_id: project.id, snapshot_id: 'snapshot',
       source: {kind: 'zip'}, created_at: end, started_at: end, finished_at: end,
-      scanner_profile: profile, status: 'failed', coverage: 'error'},
+      scanner_profile: semgrepProfile, status: 'failed', coverage: 'error'},
     '/scan-runs/report/gate': {can_evaluate: false, latest: null},
     '/scan-runs/report/jobs': {results: [
       job('semgrep', 'succeeded', '', 0),
@@ -53,7 +54,8 @@ test.beforeEach(async ({page}) => {
       } : {scanner: 'grype', ready: true, profile};
       stale = false;
       return route.fulfill({json: {
-        static_scanners: [{scanner: 'syft', ready: true, profile}, scanner],
+        static_scanners: [{scanner: 'syft', ready: true, profile}, scanner,
+          {scanner: 'semgrep', ready: true, profile: semgrepProfile}],
         codeql_scope: 'automatic', git_available: false, dast_available: false,
       }});
     }
@@ -69,6 +71,8 @@ test('explains process failures, report failures and partial parsing in separate
   await expect(page.locator('#scanner-job-semgrep')).toContainText('7 из 8 подходящих');
   await expect(page.locator('#scanner-job-semgrep')).toContainText('из них при разборе файлов — 2');
   await page.setViewportSize({width: 390, height: 844});
+  await page.getByText('Правила Semgrep по языкам в этом запуске').click();
+  await expect(page.locator('.policy-languages li')).toHaveText(['JavaScript 5', 'TypeScript 2']);
   await page.getByRole('link', {name: 'CodeQL', exact: true}).click();
   await expect(page).toHaveURL(/#scanner-job-codeql$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -77,6 +81,8 @@ test('explains process failures, report failures and partial parsing in separate
 test('rechecks expired profiles without starting a scan', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/projects/fixture/scanning?source=zip');
+  await page.getByText('Правила утверждённого профиля по языкам').click();
+  await expect(page.locator('.policy-languages li')).toHaveText(['JavaScript 5', 'TypeScript 2']);
   const alert = page.getByRole('alert').filter({hasText: 'Стандартный запуск заблокирован'});
   await expect(alert).toContainText('Grype');
   await expect(alert).toContainText('срок действия базы истёк');

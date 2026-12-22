@@ -66,12 +66,14 @@ export function RunExplanation({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
   const extraction = jobs.some(failedJavaScriptExtraction);
   if (!docs && !extraction) return null;
 
-  const saved = jobs.filter(job => job.status === 'succeeded' &&
-    (job.coverage === 'complete' || job.coverage === 'partial')).map(job => names[job.scanner]).filter(Boolean);
+  const saved = jobs
+    .filter(job => job.status === 'succeeded' && (job.coverage === 'complete' || job.coverage === 'partial'))
+    .map(job => names[job.scanner])
+    .filter(Boolean);
   return <>
     {docs && <p className="notice" role="note">
       <strong>{input.readme_only ? 'В снимке только README.' : 'В снимке только документация.'}</strong>{' '}
-      Исходного кода приложения в снимке нет. Даже если находок нет, безопасность кода не проверена.{' '}
+      В проверку не попали файлы с исходным кодом. Ноль находок не подтверждает безопасность приложения.{' '}
       {run.source.kind === 'gitlab'
         ? 'Выберите ветку или коммит с исходным кодом и повторите проверку.'
         : 'Загрузите архив с исходным кодом и повторите проверку.'}
@@ -79,7 +81,10 @@ export function RunExplanation({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
     {extraction && <p className="notice" role="note">
       <strong>CodeQL не извлёк код JavaScript/TypeScript для анализа.</strong>{' '}
       Последний записанный этап — создание базы CodeQL. Код завершения — 32. При нехватке памяти CodeQL возвращает 99.{' '}
-      {input && !docs && <>Всего файлов в снимке — {input.file_count}, из них JavaScript/TypeScript — {input.javascript_files}, HTML/Vue — {input.markup_files}.{' '}</>}
+      {input && !docs && <>
+        Всего файлов в снимке — {input.file_count}, из них JavaScript/TypeScript — {input.javascript_files},
+        HTML/Vue — {input.markup_files}.{' '}
+      </>}
       {saved.length > 0 && <>Результаты других проверок сохранены ({saved.join(', ')}).{' '}</>}
       Покрытие запуска неполное.
     </p>}

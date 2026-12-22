@@ -1,3 +1,4 @@
+import {SemgrepPolicySummary} from './SemgrepPolicySummary';
 import {BuildProfiles} from './BuildProfiles';
 import {RegistryInventory} from './RegistryInventory';
 import {ExternalInventory} from './ExternalInventory';
@@ -224,6 +225,7 @@ function ProjectScanning({project}: {project: Project}) {
                   <small>{s.profile?.scanner_version && 'v' + s.profile.scanner_version}
                     {s.profile?.rule_count != null && ' · ' + s.profile.rule_count + ' правил'}</small>
                 </div>
+                {s.scanner === 'semgrep' && <SemgrepPolicySummary profile={s.profile} approved/>}
                 {zip && preliminary && s.scanner === 'semgrep' && <fieldset className="semgrep-rules" disabled={busy || !writable || !chosen.includes('semgrep')}>
                   <legend>Правила Semgrep</legend>
                   <label>Поиск правил<input type="search" value={ruleSearch} onChange={e => setRuleSearch(e.target.value)} placeholder="Название правила или язык"/></label>

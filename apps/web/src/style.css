@@ -284,6 +284,11 @@ progress::-webkit-progress-value{background:#818cf8}
 .engine-profile{display:flex;flex-direction:column;gap:7px;padding-top:14px;border-top:1px solid var(--border)}
 .engine-profile code{font-size:10px;color:#b9c3da}
 .engine-profile small{font-size:10px}
+.policy-languages{margin:14px 0;font-size:13px}
+.policy-languages summary{cursor:pointer;color:#b8c1ff;line-height:1.5}
+.policy-languages ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:6px;padding:0;list-style:none}
+.policy-languages li{display:flex;justify-content:space-between;gap:6px;border:1px solid var(--border);border-radius:6px;padding:7px 9px;overflow-wrap:anywhere}
+.policy-languages strong{font-variant-numeric:tabular-nums;color:#89dbca}
 .policy-grid{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:24px}
 .policy-grid strong{font-size:12px}
 .policy-grid .muted{font-size:12px}

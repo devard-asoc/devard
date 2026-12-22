@@ -11097,6 +11097,13 @@
               "string",
               "null"
             ]
+          },
+          "semgrep_language_counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         },
         "required": [

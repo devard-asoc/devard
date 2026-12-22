@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from .authorization import effective_access, has_permission
 from .models import Project, ScanRun
+from .profile import semgrep_language_counts
 from .project_folders import with_folder
 from .services import accessible_projects, authorize, create_run, upload_snapshot
 
@@ -150,10 +151,12 @@ class RunInput(serializers.Serializer):
 
 
 def scanner_profile_metadata(profile):
+    by_language = semgrep_language_counts(profile)
     return {
         "id": profile.get("id", "unknown"),
         "languages": profile.get("languages", []),
         "rule_count": profile.get("rule_count"),
+        **({"semgrep_language_counts": by_language} if by_language else {}),
         **({"semgrep_rules": profile["semgrep_rules"]} if "semgrep_rules" in profile else {}),
         "scanner_version": profile.get("scanner_version"),
         "rules_sha256": profile.get("rules_sha256"),

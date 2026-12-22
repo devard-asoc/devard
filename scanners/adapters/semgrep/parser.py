@@ -11,7 +11,10 @@ from .languages import supported
 MAX_REPORT = 20 * 1024 * 1024
 PARSER_VERSION = "semgrep-json-v2"
 _SEVERITY = {"ERROR": "high", "WARNING": "medium", "INFO": "low"}
-_POLICY = yaml.safe_load(Path(__file__).with_name("rules.yaml").read_bytes())
+_POLICY_BYTES = Path(__file__).with_name("rules.yaml").read_bytes()
+POLICY_SHA256 = hashlib.sha256(_POLICY_BYTES).hexdigest()
+_POLICY = yaml.safe_load(_POLICY_BYTES)
+RULE_LANGUAGES = {row["id"]: frozenset(row["languages"]) for row in _POLICY["rules"]}
 RULES = {
     row["id"]: (
         row["message"][:200],
@@ -20,7 +23,7 @@ RULES = {
     )
     for row in _POLICY["rules"]
 }
-del _POLICY
+del _POLICY, _POLICY_BYTES
 
 
 class ParseError(ValueError):

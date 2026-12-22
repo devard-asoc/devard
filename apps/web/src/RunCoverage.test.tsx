@@ -1,3 +1,4 @@
+import {SemgrepPolicySummary} from './SemgrepPolicySummary';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
@@ -116,8 +117,8 @@ it('explains a README-only snapshot before coverage details without claiming the
   const page = renderRun('partial', 1, savedJobs, {input_summary: documentation}, true);
   const intro = page.split('id="run-coverage-title"')[0];
   expect(intro).toContain('В снимке только README.');
-  expect(intro).toContain('Исходного кода приложения в снимке нет');
-  expect(intro).toContain('безопасность кода не проверена');
+  expect(intro).toContain('В проверку не попали файлы с исходным кодом');
+  expect(intro).toContain('Ноль находок не подтверждает безопасность приложения');
   expect(intro).toContain('Загрузите архив с исходным кодом');
   expect(page).toContain('Сохранённая запись');
   expect(page).toContain('Для профиля Semgrep подходит 0 файлов из 1');
@@ -132,7 +133,7 @@ it('distinguishes documentation from a README and never infers either from a fil
   expect(page).toContain('В снимке только документация.');
   expect(page).toContain('Выберите ветку или коммит с исходным кодом');
   expect(page).not.toContain('только README');
-  expect(renderRun('partial', 1)).not.toContain('Исходного кода приложения в снимке нет');
+  expect(renderRun('partial', 1)).not.toContain('В проверку не попали файлы с исходным кодом');
 });
 
 it('links each scanner to its own job card and describes skipped jobs as final', () => {
@@ -405,4 +406,13 @@ it('never treats an unrecognized severity as a confirmed empty run', () => {
 it('does not describe a terminal run with missing timestamps as active', () => {
   expect(duration(savedRun('cancelled'))).not.toContain('Ещё не началось');
   expect(duration(savedRun('failed', {started_at: '2026-01-01T12:00:00Z'}))).not.toContain('выполняется');
+});
+
+it('shows counts for the pinned Semgrep profile only when the API can verify them', () => {
+  expect(renderToStaticMarkup(<SemgrepPolicySummary profile={profile}/>)).toBe('');
+  const current = {...profile, semgrep_language_counts: {javascript: 13, typescript: 10, python: 70}};
+  const html = renderToStaticMarkup(<SemgrepPolicySummary profile={current}/>);
+  expect(html).toContain('в этом запуске');
+  expect(html).toMatch(/Python.*70.*JavaScript.*13.*TypeScript.*10/);
+  expect(renderToStaticMarkup(<SemgrepPolicySummary profile={current} approved/>)).toContain('утверждённого профиля');
 });

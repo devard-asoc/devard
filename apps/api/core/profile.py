@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from django.conf import settings
 from rest_framework.exceptions import APIException
 
 from scanners.adapters.semgrep.languages import LANGUAGES, PROFILE_ID
-from scanners.adapters.semgrep.parser import PARSER_VERSION, RULES
+from scanners.adapters.semgrep.parser import PARSER_VERSION, POLICY_SHA256, RULE_LANGUAGES, RULES
 from scanners.adapters.trivy.parser import PARSER_VERSION as TRIVY_PARSER_VERSION
 
 RULES_PATH = settings.BASE_DIR / "scanners/adapters/semgrep/rules.yaml"
@@ -39,6 +40,22 @@ def database_expiry(profile):
     if timestamp:
         return datetime.fromisoformat(timestamp.replace("Z", "+00:00")) + DATABASE_MAX_AGE
     return None
+
+
+def semgrep_language_counts(profile):
+    """Only annotate a run if the local catalog exactly describes its pinned policy."""
+    if profile.get("id") != PROFILE_ID or profile.get("rules_sha256") != POLICY_SHA256:
+        return {}
+    selected = profile.get("semgrep_rules", RULE_LANGUAGES)
+    if selected is not RULE_LANGUAGES and (
+        not isinstance(selected, list) or not all(isinstance(key, str) for key in selected)
+    ):
+        return {}
+    keys = set(selected)
+    if len(keys) != profile.get("rule_count") or not keys <= RULE_LANGUAGES.keys():
+        return {}
+    counts = Counter(language for key in keys for language in RULE_LANGUAGES[key])
+    return dict(sorted(counts.items(), key=lambda pair: (-pair[1], pair[0])))
 
 
 def active_profile():
