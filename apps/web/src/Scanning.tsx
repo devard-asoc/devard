@@ -77,6 +77,10 @@ function ProjectScanning({project}: {project: Project}) {
       form.set('archive', file);
       return api<{id: string; file_count: number}>(`/projects/${project.id}/snapshots`, form);
     },
+    onSuccess: () => {
+      void cache.invalidateQueries({queryKey: ['project', project.id]});
+      void cache.invalidateQueries({queryKey: ['portfolio']});
+    },
   });
   // Only the currently observed upload may supply a snapshot, even after browser Back.
   const snapshot = upload.data?.id ?? null;

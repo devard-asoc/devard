@@ -1,5 +1,5 @@
 import {GitLabRelease} from './GitLabRelease';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {api,type Project} from './api';
@@ -59,6 +59,14 @@ export function GitLabSource({project, ci = false, blocked = false}: {project: P
     enabled: !ci,
   });
 
+  const latestImport = imports.data?.results.find(item => item.status === 'completed')?.id;
+  useEffect(() => {
+    if (!latestImport) return;
+    void cache.invalidateQueries({queryKey: ['repository', project.id]});
+    void cache.invalidateQueries({queryKey: ['project', project.id]});
+    void cache.invalidateQueries({queryKey: ['portfolio']});
+  }, [cache, project.id, latestImport]);
+
   function onConnected(data: RepositorySettings) {
     cache.setQueryData(['repository', project.id], data);
     for (const key of ['projects', 'portfolio', 'project-folders']) {
@@ -94,7 +102,9 @@ export function GitLabSource({project, ci = false, blocked = false}: {project: P
           <span className={'badge ' + (c.ready ? 'completed' : 'failed')}>{c.ready ? 'Подключён' : 'Подключение недоступно'}</span>
         </p>
         <p className="muted">{c.instance_url} · Project ID {c.remote_project_id} · проверен {new Date(c.verified_at).toLocaleString('ru-RU')}</p>
-        <p className="muted gitlab-refs-summary">Языки по данным GitLab: {c.languages.join(', ') || 'не определены'}. Правила доступа к веткам: {c.allowed_refs.join(', ')}</p>
+        <p className="muted gitlab-refs-summary">{project.repository_empty && !c.languages.length
+          ? 'По данным GitLab, репозиторий пуст.'
+          : 'Языки по данным GitLab: ' + (c.languages.join(', ') || 'не определены') + '.'} Правила доступа к веткам: {c.allowed_refs.join(', ')}</p>
       </> : <p className="notice">GitLab ещё не подключён. Укажите адрес сервера, Project ID и токен, затем выберите ветки. Подключение настраивает Maintainer или Owner. Новый сервер разрешает Owner организации.</p>}
       {settings.data?.can_manage &&
         <GitLabConnectionForm key={version} projectId={project.id} settings={settings.data} onConnected={onConnected}/>}

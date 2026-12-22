@@ -4,6 +4,7 @@ import {useQuery} from '@tanstack/react-query';
 import type {Portfolio,PortfolioProject,ProjectFolders} from '../../../packages/contracts/client';
 import {api,statuses,terminal} from './api';
 import {ProjectCreator} from './ProjectAdmin';
+import {RepositoryLanguages} from './RepositoryLanguages';
 import {
   FolderDialog, FolderGrid, FolderTrail, folderParams, parentPath, projectCount, projectLabel,
   type FolderAction, type FolderOrg,
@@ -159,7 +160,7 @@ function ProjectRow({row, inFolder}: {row: PortfolioProject; inFolder: boolean})
   return <Link className="portfolio-row" to={'/projects/' + p.id} data-testid={'project-' + p.id}>
     <div className="portfolio-project">
       <span className="portfolio-icon"><Icon name="code" size={22}/></span>
-      <div>
+      <div className="portfolio-project-info">
         <h2 title={p.name}>{inFolder ? projectLabel(p) : p.name}</h2>
         {!inFolder && p.folder_path && <small className="row-path">{p.folder_path}</small>}
         {inFolder && p.gitlab_path && (p.folder_override || p.name !== p.gitlab_path) &&
@@ -167,8 +168,9 @@ function ProjectRow({row, inFolder}: {row: PortfolioProject; inFolder: boolean})
         <code className="project-id">{p.id}</code>
         <div className="project-meta">
           <span className="meta-chip">{source}</span>
-          <span className="meta-chip stack">{p.technology_stack || 'Стек не указан'}</span>
+          {p.technology_stack && <span className="meta-chip stack">{p.technology_stack}</span>}
         </div>
+        <RepositoryLanguages project={p} compact/>
         <small>{p.team_name || row.namespace || row.organization}
           {row.owners.length > 0 && ' · Owner: ' + row.owners.join(', ')}
         </small>
