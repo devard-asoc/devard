@@ -1,1 +1,1 @@
-{"engine":"nikto","transport":"approved-origin-reverse-gateway","updates":false,"native_tests":"all","max_response_bytes":2097152}
+{"engine":"nikto","transport":"approved-origin-reverse-gateway","updates":false,"native_tests":"all","max_response_bytes":2097152,"response_policy":"devard-passive-http-v1@sha256:e28a46edda1aeb859c70be0c2a5a72a19f175469efd82a8b9eda4e96a7939339"}

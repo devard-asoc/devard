@@ -83,6 +83,8 @@ class Boundary:
         for operation in config.get("operations", []):
             self.allowed_headers.update(name.lower() for name in operation.get("headers", {}))
         self.paths = set(config["paths"])
+        self.response_paths = set(config.get("response_paths", ())) & self.paths
+        self.response_observations = {}
         self.auth = config.get("auth")
         self.auth_profile = self.auth if self.auth and self.auth.get("type") == "workflow" else None
         self.auth_evidence = None
@@ -184,6 +186,20 @@ class Boundary:
                 )
             finally:
                 connection.close()
+
+    def inspect_passive_get(self, path, status, headers):
+        # Deployment and environment probes also import Boundary, but have
+        # no passive paths and intentionally do not stage this policy.
+        if path not in self.response_paths:
+            return
+        if __package__:
+            from .response_policy import inspect_get
+        else:
+            from response_policy import inspect_get
+
+        observations = inspect_get(self.response_paths, path, status, headers)
+        with self.lock:
+            self.response_observations.update(observations)
 
     def fail_auth(self, code, status=None):
         code = self.auth_failure_code or code
@@ -416,6 +432,7 @@ def proxy_handler(boundary):
                 code, headers, body, _ = boundary.fetch(
                     parsed.path, self.command, dict(self.headers)
                 )
+                boundary.inspect_passive_get(parsed.path, code, headers)
                 self.send_response_only(code)
                 for k, v in headers:
                     if k.lower() not in {
@@ -440,6 +457,7 @@ def import_tls_exchange(boundary, path, api):
     # Capture the real verified TLS response. ZAP imports the exchange locally.
     # CONNECT and replay stay disabled, including for redirect responses.
     status, headers, body, latency = boundary.fetch(path)
+    boundary.inspect_passive_get(path, status, headers)
     content_type = next((v for k, v in headers if k.lower() == "content-type"), "")
     entry = {
         "startedDateTime": datetime.now(timezone.utc).isoformat(),
@@ -615,6 +633,7 @@ def main():
             json.dumps(
                 {
                     "alerts": boundary.redact_alerts(alerts),
+                    "response_observations": boundary.response_observations,
                     "health": {**boundary.health, **boundary.auth_health()},
                 }
             )

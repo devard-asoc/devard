@@ -9,6 +9,9 @@
       "remediation": "Add a restrictive Content-Security-Policy appropriate to the application.",
       "classification": {
         "cwe-id": "CWE-693"
+      },
+      "metadata": {
+        "devard-response-policy": "devard-passive-http-v1@sha256:e28a46edda1aeb859c70be0c2a5a72a19f175469efd82a8b9eda4e96a7939339"
       }
     },
     "http": [
@@ -27,20 +30,18 @@
             ]
           },
           {
-            "type": "word",
+            "type": "regex",
             "part": "header",
-            "words": [
-              "text/html"
-            ],
-            "case-insensitive": true
+            "regex": [
+              "(?mi)^content-type:[ \\t]*text/html[ \\t]*(;[^\\r\\n]*)?\\r?$"
+            ]
           },
           {
-            "type": "word",
+            "type": "regex",
             "part": "header",
-            "words": [
-              "content-security-policy:"
+            "regex": [
+              "(?mi)^content-security-policy:[ \\t]*[^ \\t\\r\\n;]"
             ],
-            "case-insensitive": true,
             "negative": true
           }
         ]
@@ -57,6 +58,9 @@
       "remediation": "Return X-Content-Type-Options set to nosniff.",
       "classification": {
         "cwe-id": "CWE-693"
+      },
+      "metadata": {
+        "devard-response-policy": "devard-passive-http-v1@sha256:e28a46edda1aeb859c70be0c2a5a72a19f175469efd82a8b9eda4e96a7939339"
       }
     },
     "http": [
@@ -75,18 +79,17 @@
             ]
           },
           {
-            "type": "word",
+            "type": "regex",
             "part": "header",
-            "words": [
-              "text/html"
-            ],
-            "case-insensitive": true
+            "regex": [
+              "(?mi)^content-type:[ \\t]*text/html[ \\t]*(;[^\\r\\n]*)?\\r?$"
+            ]
           },
           {
             "type": "regex",
             "part": "header",
             "regex": [
-              "(?mi)^x-content-type-options:\\s*nosniff\\s*$"
+              "(?mi)^x-content-type-options:[ \\t]*nosniff[ \\t]*\\r?$"
             ],
             "negative": true
           }
@@ -104,6 +107,9 @@
       "remediation": "Set the Content-Security-Policy frame-ancestors directive.",
       "classification": {
         "cwe-id": "CWE-1021"
+      },
+      "metadata": {
+        "devard-response-policy": "devard-passive-http-v1@sha256:e28a46edda1aeb859c70be0c2a5a72a19f175469efd82a8b9eda4e96a7939339"
       }
     },
     "http": [
@@ -122,18 +128,17 @@
             ]
           },
           {
-            "type": "word",
+            "type": "regex",
             "part": "header",
-            "words": [
-              "text/html"
-            ],
-            "case-insensitive": true
+            "regex": [
+              "(?mi)^content-type:[ \\t]*text/html[ \\t]*(;[^\\r\\n]*)?\\r?$"
+            ]
           },
           {
             "type": "regex",
             "part": "header",
             "regex": [
-              "(?mi)^(x-frame-options:\\s*(deny|sameorigin)\\s*$|content-security-policy:[^\\r\\n]*frame-ancestors\\s+)"
+              "(?mi)^(x-frame-options:[ \\t]*(deny|sameorigin)[ \\t]*\\r?$|content-security-policy:([^\\r\\n]*;)?[ \\t]*frame-ancestors[ \\t]+[^ \\t\\r\\n;])"
             ],
             "negative": true
           }
@@ -151,6 +156,9 @@
       "remediation": "Set an explicit Referrer-Policy appropriate for this application.",
       "classification": {
         "cwe-id": "CWE-200"
+      },
+      "metadata": {
+        "devard-response-policy": "devard-passive-http-v1@sha256:e28a46edda1aeb859c70be0c2a5a72a19f175469efd82a8b9eda4e96a7939339"
       }
     },
     "http": [
@@ -169,18 +177,17 @@
             ]
           },
           {
-            "type": "word",
+            "type": "regex",
             "part": "header",
-            "words": [
-              "text/html"
-            ],
-            "case-insensitive": true
+            "regex": [
+              "(?mi)^content-type:[ \\t]*text/html[ \\t]*(;[^\\r\\n]*)?\\r?$"
+            ]
           },
           {
             "type": "regex",
             "part": "header",
             "regex": [
-              "(?mi)^referrer-policy:\\s*[^\\s]+"
+              "(?mi)^referrer-policy:[ \\t]*[^ \\t\\r\\n]+"
             ],
             "negative": true
           }

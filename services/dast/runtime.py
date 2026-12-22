@@ -83,6 +83,14 @@ def controlled_baseline(lease):
     )
 
 
+def uses_response_wrapper(lease):
+    return (
+        lease["scanner"] == "zap"
+        or lease["profile"].get("mode") in {"active", "workflow"}
+        or controlled_baseline(lease)
+    )
+
+
 def preflight(lease, allowed_names=()):
     if lease.get("scanner") not in {"nuclei", "zap", "nikto"} or not re.fullmatch(
         r"appsec-dast-[a-zA-Z0-9_-]{1,80}", lease.get("network", "")
@@ -226,7 +234,9 @@ def preflight(lease, allowed_names=()):
             else "baseline.json"
         )
     )
-    if hashlib.sha256(rules.read_bytes()).hexdigest() != profile.get("rules_sha256"):
+    if uses_response_wrapper(lease):
+        verified_response_policy(rules, profile)
+    elif hashlib.sha256(rules.read_bytes()).hexdigest() != profile.get("rules_sha256"):
         raise BoundaryError("scanner_rules_changed")
     if (
         profile.get("mode") == "active" and lease["scanner"] in {"nikto", "nuclei"}
@@ -367,11 +377,7 @@ def argv(lease, workspace, name):
         lease["profile"].get("mode") == "active" and scanner in {"nikto", "nuclei"}
     ) or controlled_baseline(lease):
         result += ["--volume", lease["profile"]["engine_path"] + "/engine:/engine:ro,Z"]
-    if (
-        scanner == "zap"
-        or lease["profile"].get("mode") in {"active", "workflow"}
-        or controlled_baseline(lease)
-    ):
+    if uses_response_wrapper(lease):
         return result + [
             "--entrypoint",
             "python3",
@@ -612,7 +618,35 @@ def nuclei_probe(lease, workspace, name, check, window=None):
     return {"status_code": int(status), "auth_verified": bool(lease.get("auth"))}
 
 
-def normalize(lease, raw):
+def verified_response_policy(rules, profile):
+    """Bind the exact wrapper module to the existing immutable profile digest."""
+    from services.dast.response_policy import VERSION
+
+    data = rules.read_bytes()
+    source = (ROOT / "services/dast/response_policy.py").read_bytes()
+    pin = VERSION + "@sha256:" + hashlib.sha256(source).hexdigest()
+    if hashlib.sha256(data).hexdigest() != profile.get("rules_sha256"):
+        raise BoundaryError("scanner_rules_changed")
+    descriptor = json.loads(data)
+    pins = (
+        [
+            template["info"].get("metadata", {}).get("devard-response-policy")
+            for template in descriptor
+        ]
+        if isinstance(descriptor, list)
+        else [descriptor.get("response_policy")]
+    )
+    if not pins or any(value != pin for value in pins):
+        raise BoundaryError("scanner_rules_changed")
+    return source
+
+
+def stage_response_policy(workspace, rules, profile):
+    # Recheck after preflight and write only the bytes that passed verification.
+    (workspace / "response_policy.py").write_bytes(verified_response_policy(rules, profile))
+
+
+def normalize(lease, raw, response_observations=None):
     parsed = urlsplit(lease["origin"])
     result = []
     for row in raw:
@@ -686,6 +720,14 @@ def normalize(lease, raw):
         ):
             raise BoundaryError("unknown_severity")
         result.append(item)
+    if response_observations is not None:
+        from services.dast.response_policy import approved_paths, findings
+
+        allowed = approved_paths(lease, paths(lease)[0])
+        try:
+            result.extend(findings(lease["origin"], allowed, response_observations))
+        except ValueError:
+            raise BoundaryError("report_invalid") from None
     if len(result) > 1000:
         raise BoundaryError("finding_limit")
     unique = {}
@@ -720,6 +762,7 @@ def scan(lease, check=lambda: None):
         except (ValueError, KeyError, OSError, BoundaryError) as error:
             return failure(lease["deployment_attestation"], error)
     window = QuiescentWindow()
+    response_observations = None
     urls, partial = paths(lease)
     if lease["profile"].get("mode") == "scenario":
         from services.dast.openapi_scope import scenario_paths
@@ -765,11 +808,11 @@ def scan(lease, check=lambda: None):
             ]
         (workspace / "nuclei.yaml").write_text(json.dumps({"header": headers}))
         (workspace / "nuclei.yaml").chmod(0o600)
-        if (
-            lease["scanner"] == "zap"
-            or lease["profile"].get("mode") in {"active", "workflow"}
-            or controlled_baseline(lease)
-        ):
+        if uses_response_wrapper(lease):
+            from services.dast.response_policy import approved_paths
+
+            response_paths = approved_paths(lease, urls)
+            stage_response_policy(workspace, rules, lease["profile"])
             shutil.copyfile(ROOT / "services/dast/target_scope.py", workspace / "target_scope.py")
             shutil.copyfile(ROOT / "services/dast/zap_wrapper.py", workspace / "zap_wrapper.py")
             shutil.copyfile(ROOT / "services/dast/zap_startup.py", workspace / "zap_startup.py")
@@ -798,6 +841,7 @@ def scan(lease, check=lambda: None):
                         "origin": lease["origin"],
                         "connection": lease.get("connection"),
                         "paths": urls,
+                        "response_paths": response_paths,
                         "tls_ca_pem": lease.get("tls_ca_pem"),
                         "max_rps": lease["profile"]["max_rps"],
                         "auth": auth,
@@ -844,6 +888,9 @@ def scan(lease, check=lambda: None):
                     "health": health,
                 }
             raw = payload["alerts"]
+            response_observations = payload.get("response_observations")
+            if response_paths and response_observations is None:
+                raise BoundaryError("report_invalid")
             if "active" in health:
                 partial |= not health["active"]["completed"] or health["active"]["blocked"] > 0
             if "workflow" in health:
@@ -877,7 +924,7 @@ def scan(lease, check=lambda: None):
                 "before_verified": True,
                 "after_verified": True,
             }
-        results = normalize(lease, raw)
+        results = normalize(lease, raw, response_observations)
         healthcheck = lease["profile"].get("mode") == "healthcheck"
         return {
             "status": "partial" if partial and not healthcheck else "completed",

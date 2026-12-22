@@ -442,12 +442,17 @@ def nuclei(config, boundary):
 
 
 def run(config):
+    from response_policy import inspect_get
     from zap_wrapper import Boundary
 
     boundary = Boundary({**config, "mode": "baseline"})
     boundary.login()
     boundary.identity(True)
-    status, _, _, latency = boundary.fetch("/")
+    status, initial_headers, _, latency = boundary.fetch("/")
+    # Only this pre-existing GET precedes engine activity. Never inspect
+    # traffic forwarded by the active gateway or authentication exchanges.
+    observations = inspect_get(config.get("response_paths", ()), "/", status, initial_headers)
+    del initial_headers
     boundary.health = {
         "status_code": status,
         "auth_verified": bool(boundary.auth),
@@ -489,6 +494,7 @@ def run(config):
         json.dumps(
             {
                 "alerts": boundary.redact_alerts(alerts),
+                "response_observations": observations,
                 "health": {**boundary.health, **boundary.auth_health()},
             }
         )
