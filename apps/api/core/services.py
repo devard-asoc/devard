@@ -12,7 +12,7 @@ from rest_framework.exceptions import APIException, ValidationError
 from scanners.adapters.semgrep.languages import PROFILE_ID
 
 from .archive import InvalidArchive, Limits, inspect_zip
-from .authorization import accessible_projects, authorize  # noqa: F401
+from .authorization import accessible_projects, authorize, require_all_static  # noqa: F401
 from .models import (
     AuditEvent,
     OutboxEvent,
@@ -108,6 +108,28 @@ def check_import_profiles(project_id):
         raise ProfileUnavailable("Не настроен проверенный профиль Semgrep.")
 
 
+def record_static_plan(run):
+    """Freeze admission decisions only. ScannerJob and SonarSubmission track progress."""
+    from . import codeql_ci, sonar_execution
+
+    scanners = ("semgrep", "gitleaks", "syft", "grype", "trivy", "osv", "checkov", "codeql")
+    decisions = dict.fromkeys(scanners, "not_configured")
+    if codeql_ci.all_private():
+        decisions["codeql"] = "private_only"
+    for name in run.profile.get("ci_not_applicable", []):
+        decisions[name] = "not_applicable"
+    for name in run.jobs.values_list("scanner", flat=True):
+        decisions[name] = "scheduled"
+    decisions["sonar"] = sonar_execution.schedule_for_owner(run)
+    run.profile["static_plan"] = [
+        {"scanner": name, "status": status} for name, status in decisions.items()
+    ]
+    run.save(update_fields=["profile"])
+    AuditEvent.objects.create(
+        project=run.project, actor=run.created_by, action="run.all_static_requested", resource_id=run.id
+    )
+
+
 def create_run(
     user,
     project_id,
@@ -118,6 +140,7 @@ def create_run(
     semgrep_rules=None,
     *,
     ci=False,
+    all_static=False,
 ):
     if not key or len(key) > 128:
         raise ValidationError("Idempotency-Key required, maximum 128 characters")
@@ -129,6 +152,10 @@ def create_run(
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     payload = {"snapshot_id": str(snapshot_id)}
+    if all_static:
+        if custom:
+            raise ValidationError("Полный запуск не допускает выбор отдельных сканеров, правил или исключений.")
+        payload["all_static"] = True
     if ci:
         if custom:
             raise ValidationError("CI uses the complete project scanner policy")
@@ -142,6 +169,8 @@ def create_run(
         authorize(user, project_id, "scan:run:static")
         # Serialize creation within a project, including concurrent key replays.
         project = Project.objects.select_for_update().get(id=project_id)
+        if all_static:
+            require_all_static(user, project)
         previous = ScanRun.objects.filter(project=project, idempotency_key=key).first()
         if previous:
             if previous.created_by_id != user.id or previous.request_sha256 != request_hash:
@@ -150,6 +179,11 @@ def create_run(
         snapshot = SourceSnapshot.objects.filter(project=project, id=snapshot_id).first()
         if snapshot is None:
             raise Http404
+        if all_static and (
+            snapshot.origin.get("kind", "zip") not in {"zip", "gitlab"}
+            or snapshot.origin.get("merge_request")
+        ):
+            raise ValidationError("Для полного запуска нужен ZIP с исходниками или ветка GitLab.")
         if ci and snapshot.origin.get("kind") != "gitlab":
             raise ValidationError("CI requires an imported GitLab snapshot")
         if custom and snapshot.origin.get("kind", "zip") != "zip":
@@ -161,11 +195,15 @@ def create_run(
         source_profiles = {}
         ci_required = []
         ci_not_applicable = []
-        if ci or (not custom and settings.CODEQL_CI_PROJECTS == {"*"}):
+        if ci or all_static or (not custom and settings.CODEQL_CI_PROJECTS == {"*"}):
             from . import codeql_ci
             from .source_scope import source_paths
 
-            if codeql_ci.all_private() and snapshot.origin.get("visibility") not in ("private", "internal", "public"):
+            if (
+                codeql_ci.all_private()
+                and snapshot.origin.get("kind") == "gitlab"
+                and snapshot.origin.get("visibility") not in ("private", "internal", "public")
+            ):
                 raise ValidationError("GitLab repository visibility is unverified")
             if codeql_ci.enabled(project_id, snapshot.origin):
                 if codeql_ci.languages_for(snapshot.manifest):
@@ -220,6 +258,8 @@ def create_run(
             profile, secrets_profile, sbom_profile, vulnerability_profile, trivy_profile = (
                 standard_profiles(project_id)
             )
+        if all_static and not profile:
+            raise ProfileUnavailable("Не настроен проверенный профиль Semgrep.")
         run_profile = dict(profile or {"id": PROFILE_ID, "runtime_ready": False})
         if ci or ci_required or ci_not_applicable:
             run_profile.update(ci_required_scanners=ci_required, ci_not_applicable=ci_not_applicable)
@@ -309,6 +349,8 @@ def create_run(
             )
         if "codeql" in ci_required:
             codeql_ci.enqueue(run, temporal)
+        if all_static:
+            record_static_plan(run)
         OutboxEvent.objects.create(run=run, kind="run.created", payload={"status": run.status})
         AuditEvent.objects.create(
             project=project, actor=user, action="run.created", resource_id=run.id

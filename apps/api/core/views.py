@@ -141,13 +141,14 @@ class SnapshotUpload(APIView):
 
 
 class RunInput(serializers.Serializer):
+    all_static = serializers.BooleanField(required=False)
     snapshot_id = serializers.UUIDField()
     semgrep_rules = serializers.ListField(child=serializers.CharField(max_length=120), required=False, allow_empty=False, max_length=1024)
     selected_scanners = serializers.ListField(child=serializers.CharField(), required=False, allow_empty=False, max_length=7)
     excluded_paths = serializers.ListField(child=serializers.CharField(max_length=200), required=False, max_length=20)
 
     def to_internal_value(self, data):
-        if not isinstance(data, dict) or not set(data) <= {"snapshot_id", "selected_scanners", "excluded_paths", "semgrep_rules"}:
+        if not isinstance(data, dict) or not set(data) <= {"snapshot_id", "selected_scanners", "excluded_paths", "semgrep_rules", "all_static"}:
             raise serializers.ValidationError({"non_field_errors": ["Unknown run option"]})
         return super().to_internal_value(data)
 
@@ -195,6 +196,7 @@ def run_metadata(run):
         "finished_at": run.finished_at,
         "blocked_reason": "scanner_runtime_unverified" if run.status == "pending" else None,
         "scanner_profile": scanner_profile_metadata(run.profile),
+        **({"static_plan": run.profile["static_plan"]} if "static_plan" in run.profile else {}),
         "analysis_scope": run.profile.get("analysis_scope", "full"),
     }
 
@@ -209,6 +211,7 @@ class RunCreate(APIView):
             project_id,
             payload.validated_data["snapshot_id"],
             request.headers.get("Idempotency-Key"),
+            all_static=payload.validated_data.get("all_static", False),
             semgrep_rules=payload.validated_data.get("semgrep_rules"),
             selected_scanners=payload.validated_data.get("selected_scanners"),
             excluded_paths=payload.validated_data.get("excluded_paths"),

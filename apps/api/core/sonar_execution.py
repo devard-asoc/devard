@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.http import FileResponse, Http404
 from django.utils import timezone
@@ -22,8 +23,8 @@ from rest_framework.views import APIView
 from services.sonar.languages import PROFILE, dotnet_project, supported
 
 from . import runner_pools
-from .authorization import accessible_projects, authorize, has_permission
-from .integration_http import project_binding
+from .authorization import accessible_projects, authorize, has_permission, require_all_static
+from .integration_http import Unavailable, project_binding
 from .models import AuditEvent, Project, ScanRun
 from .runner_identities import authenticate
 from .services import Conflict
@@ -65,16 +66,20 @@ def effective_binding(run, ci_ref=None):
 
 
 def options(run, ci_ref=None):
+    return _options_for_binding(run, effective_binding(run, ci_ref))
+
+
+def _options_for_binding(run, cfg):
     from .build_profiles import for_project
 
-    cfg = effective_binding(run, ci_ref)
     source = run.snapshot.origin
     if not cfg or not isinstance(cfg.get("submission"), dict) or not isinstance(source, dict):
         return None
     submit = cfg["submission"]
     if (
         not IMAGE.fullmatch(str(submit.get("image", "")))
-        or not NAME.fullmatch(str(submit.get("server_ref", "")))
+        or not isinstance(submit.get("server_ref"), str)
+        or not NAME.fullmatch(submit["server_ref"])
         or not isinstance(cfg.get("project_key"), str)
         or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,400}", cfg["project_key"])
         or source.get("kind") != "gitlab"
@@ -84,13 +89,16 @@ def options(run, ci_ref=None):
         or not isinstance(cfg.get("gitlab_instance_url"), str)
         or (source.get("remote_project_id"), source.get("instance_url"), source.get("ref"))
         != (cfg["gitlab_project_id"], cfg["gitlab_instance_url"], cfg["gitlab_ref"])
-        or not re.fullmatch(r"[a-f0-9]{40}", str(source.get("commit_sha", "")))
+        or not isinstance(source.get("commit_sha"), str)
+        or not re.fullmatch(r"[a-f0-9]{40}", source["commit_sha"])
     ):
         return None
     build = for_project(run.project_id, "sonar")
     dotnet = dotnet_project(run.snapshot.manifest)
     image = build.get("image") or (submit.get("dotnet_image") if dotnet else submit["image"])
-    if not image or not re.fullmatch(r"(?:[a-z0-9./:_-]+@)?sha256:[a-f0-9]{64}", image):
+    if not isinstance(image, str) or not re.fullmatch(
+        r"(?:[a-z0-9./:_-]+@)?sha256:[a-f0-9]{64}", image
+    ):
         return None
     return {
         "image": image,
@@ -149,6 +157,50 @@ def reap(project):
     ).update(status="expired", finished_at=timezone.now())
 
 
+def _previous_submission(run, actor, key):
+    previous = SonarSubmission.objects.filter(run=run, request_key=key).first()
+    if previous and previous.requested_by_id != actor.id:
+        raise Conflict()
+    return previous
+
+
+def _queue_submission(run, actor, key, opts):
+    """The caller holds the project row lock through admission and audit."""
+    reap(run.project)
+    if SonarSubmission.objects.filter(run__project=run.project, status__in=ACTIVE).exists():
+        return None
+    job = SonarSubmission.objects.create(
+        run=run, requested_by=actor, request_key=key, binding_hash=fingerprint(opts)
+    )
+    AuditEvent.objects.create(
+        project=run.project, actor=actor, action="sonar.requested", resource_id=job.id
+    )
+    return job
+
+
+def schedule_for_owner(run) -> str:
+    """Request the manual Sonar stage inside the locked owner-run transaction."""
+    actor = get_user_model().objects.get(pk=run.created_by_id)
+    require_all_static(actor, run.project)
+    key = uuid.uuid5(run.id, "devard/owner-static/sonar")
+    if _previous_submission(run, actor, key):
+        return "scheduled"
+    if run.snapshot.origin.get("kind") != "gitlab":
+        return "gitlab_required"
+    try:
+        cfg = effective_binding(run)
+    except Unavailable:
+        return "not_configured"
+    if not cfg or not isinstance(cfg.get("submission"), dict) or not cfg["submission"]:
+        return "not_configured"
+    if not any(supported(row["path"]) for row in run.snapshot.manifest):
+        return "not_applicable"
+    opts = _options_for_binding(run, cfg)
+    if not opts:
+        return "ref_mismatch"
+    return "scheduled" if _queue_submission(run, actor, key, opts) else "busy"
+
+
 class Submissions(APIView):
     def run(self, user, id):
         run = (
@@ -188,25 +240,17 @@ class Submissions(APIView):
         Project.objects.select_for_update(no_key=True).get(pk=run.project_id)
         for p in ("source:read", "scan:run:static"):
             authorize(request.user, run.project_id, p)
-        previous = SonarSubmission.objects.filter(run=run, request_key=key).first()
+        previous = _previous_submission(run, request.user, key)
         if previous:
-            if previous.requested_by_id != request.user.id:
-                raise Conflict()
             return Response(data(previous))
-        reap(run.project)
         opts = options(run)
         if not opts:
             raise Conflict("Source or operator binding does not allow SonarScanner")
         if not any(supported(row["path"]) for row in run.snapshot.manifest):
             raise serializers.ValidationError("No supported SonarScanner source in snapshot")
-        if SonarSubmission.objects.filter(run__project=run.project, status__in=ACTIVE).exists():
+        job = _queue_submission(run, request.user, key, opts)
+        if job is None:
             raise Conflict("Another SonarScanner submission is active")
-        job = SonarSubmission.objects.create(
-            run=run, requested_by=request.user, request_key=key, binding_hash=fingerprint(opts)
-        )
-        AuditEvent.objects.create(
-            project=run.project, actor=request.user, action="sonar.requested", resource_id=job.id
-        )
         return Response(data(job), status=201)
 
 

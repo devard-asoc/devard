@@ -140,6 +140,23 @@ def authorize(user, project_id, action="read"):
     return project
 
 
+def can_run_all_static(user, project):
+    """Organization ownership alone never confers access to a project's source."""
+    return (
+        user.is_authenticated
+        and user.is_active
+        and OrganizationMembership.objects.filter(
+            user=user, organization_id=project.organization_id, role="owner"
+        ).exists()
+        and {"source:read", "scan:run:static"}.issubset(effective_access(user, project)["permissions"])
+    )
+
+
+def require_all_static(user, project):
+    if not can_run_all_static(user, project):
+        raise PermissionDenied("Нужны права владельца организации и доступ к запуску анализа проекта.")
+
+
 def can_create_project(user, organization, group=None):
     if not user.is_authenticated or not user.is_active:
         return False

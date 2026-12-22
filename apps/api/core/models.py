@@ -399,6 +399,7 @@ class RepositoryConnection(Entity):
 
 
 class SourceImport(Entity):
+    all_static = models.BooleanField(default=False, db_default=False)
     historical = models.BooleanField(default=False)
     review_context = models.JSONField(default=dict)
     project = models.ForeignKey(Project, on_delete=models.PROTECT)

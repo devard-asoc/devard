@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .authorization import accessible_projects, authorize
+from .authorization import accessible_projects, authorize, can_run_all_static
 from .gates import metadata as gate_metadata
 from .models import Finding, GateEvaluation, Observation, ScannerJob, ScanRun, TriageDecision
 from .profile import (
@@ -241,7 +241,7 @@ class Overview(APIView):
 
 class Capabilities(APIView):
     def get(self, request, id):
-        authorize(request.user, id)
+        project = authorize(request.user, id)
         items = []
         ready = {}
         trivy_enabled = "*" in settings.TRIVY_PROJECT_IDS or str(id) in settings.TRIVY_PROJECT_IDS
@@ -327,6 +327,7 @@ class Capabilities(APIView):
             codeql_scope = "ci"
         return Response(
             {
+                "can_run_all_static": can_run_all_static(request.user, project),
                 "static_scanners": items,
                 "codeql_scope": codeql_scope,
                 "git_available": git_ready,

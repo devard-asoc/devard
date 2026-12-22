@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import gitlab, gitlab_review
-from .authorization import authorize, has_permission
+from .authorization import authorize, has_permission, require_all_static
 from .gitlab import FetchError, SourceUnavailable, allowed_ref, binding, project, public_bindings
 from .models import AuditEvent, Project, RepositoryConnection, SourceImport
 from .project_views import StrictInput
@@ -64,6 +64,7 @@ STALE_CONNECTION = "Подключение GitLab изменилось. Обно
 
 
 class ImportInput(StrictInput):
+    all_static = serializers.BooleanField(required=False)
     historical = serializers.BooleanField(required=False, default=False)
     connection_revision = serializers.IntegerField(min_value=1, required=False)
     ref = serializers.CharField(max_length=200, required=False)
@@ -72,6 +73,8 @@ class ImportInput(StrictInput):
     expected_sha = serializers.RegexField(r"^[a-f0-9]{40}$", required=False)
 
     def validate(self, attrs):
+        if attrs.get("all_static") and "ref" not in attrs:
+            raise serializers.ValidationError("Для запуска всех сканеров выберите ветку GitLab.")
         if attrs.get("historical") and not {"ref", "expected_sha"}.issubset(attrs):
             raise serializers.ValidationError(
                 "Historical analysis requires an allowed branch and exact SHA"
@@ -349,9 +352,11 @@ class Imports(APIView):
         )
 
     def post(self, request, id):
-        authorize(request.user, id, "scan:run:static")
+        project = authorize(request.user, id, "scan:run:static")
         data = ImportInput(data=request.data)
         data.is_valid(raise_exception=True)
+        if data.validated_data.get("all_static"):
+            require_all_static(request.user, project)
         key = request.headers.get("Idempotency-Key", "")
         if not key or len(key) > 128:
             raise serializers.ValidationError("Idempotency-Key required; maximum 128 characters")
@@ -369,6 +374,8 @@ class Imports(APIView):
             p = Project.objects.select_for_update().get(id=id)
             actor = get_object_or_404(get_user_model(), pk=request.user.pk, is_active=True)
             authorize(actor, id, "scan:run:static")
+            if data.validated_data.get("all_static"):
+                require_all_static(actor, p)
             previous = SourceImport.objects.filter(project=p, idempotency_key=key).first()
             if previous:
                 current_revision = (

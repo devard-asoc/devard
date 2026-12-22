@@ -16,7 +16,7 @@ import django  # noqa: E402
 
 django.setup()
 from core import codeql_ci, gitlab_review  # noqa: E402
-from core.authorization import authorize  # noqa: E402
+from core.authorization import authorize, can_run_all_static  # noqa: E402
 from core.ci import configure_stages, validate_import  # noqa: E402
 from core.gitlab import FetchError, allowed_ref, historical_commit, project, resolve  # noqa: E402
 from core.integration_http import Unavailable as IntegrationUnavailable  # noqa: E402
@@ -41,6 +41,11 @@ def check(row_id):
         raise FetchError("import_expired_or_cancelled")
 
 
+def check_owner_access(row):
+    if row.all_static and not can_run_all_static(row.created_by, row.project):
+        raise FetchError("owner_access_revoked")
+
+
 def process_one():
     close_old_connections()
     SourceImport.objects.filter(status__in=ACTIVE, deadline__lt=timezone.now()).update(
@@ -63,13 +68,14 @@ def process_one():
     failure_stage = "source_resolution_failed"
     try:
         row = SourceImport.objects.select_related("connection", "created_by").get(id=row.id)
+        check_owner_access(row)
         authorize(row.created_by, row.project_id, "scan:run:static")
         if row.connection.revision != row.connection_revision:
             raise FetchError("connection_changed")
         b = verified_binding(row.connection)
         ci_sha = validate_import(row)
         check_import_profiles(row.project_id)
-        if (ci_sha or row.historical) and codeql_ci.all_private():
+        if (ci_sha or row.historical or row.all_static) and codeql_ci.all_private():
             remote = project(b, verify_visibility=True)
         else:
             remote = project(b)
@@ -86,6 +92,10 @@ def process_one():
         if row.expected_sha and row.expected_sha != sha:
             raise FetchError("ref_moved")
         check(row.id)
+        if row.all_static:
+            # Remote branch resolution may have outlived the actor's access.
+            row.created_by.refresh_from_db()
+            check_owner_access(row)
         SourceImport.objects.filter(id=row.id, status="resolving").update(
             commit_sha=sha, status="fetching"
         )
@@ -118,6 +128,7 @@ def process_one():
                 if row.historical:
                     historical_commit(fresh, row.ref, sha)
                 row.created_by.refresh_from_db()
+                check_owner_access(row)
                 authorize(row.created_by, row.project_id, "scan:run:static")
                 failure_stage = "snapshot_storage_failed"
                 with path.open("rb") as source:
@@ -146,6 +157,7 @@ def process_one():
                 run, _ = create_run(
                     row.created_by, row.project_id, snapshot.id, "source-import-" + str(row.id),
                     ci=bool(ci_sha or row.historical),
+                    all_static=locked.all_static,
                 )
                 if ci_sha:
                     configure_stages(run, locked.cicheck.context)
