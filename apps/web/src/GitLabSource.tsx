@@ -2,6 +2,7 @@ import {GitLabRelease} from './GitLabRelease';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
+import {ScanJournal} from './ScanJournal';
 import {api,type Project} from './api';
 import {CISetup} from './CISetup';
 import {GitLabImportForm} from './GitLabImportForm';
@@ -89,13 +90,12 @@ export function GitLabSource({project, ci = false, blocked = false}: {project: P
   const c = settings.data?.connection;
   const version = c ? `${c.id}/${c.revision}/${c.verified_at}` : 'new';
   const canRun = project.permissions.includes('scan:run:static');
-  if (settings.error) return <section className="card">
-    <p role="alert" className="error">{settings.error.message}</p>
-    <button type="button" className="ghost" onClick={() => void settings.refetch()}>Обновить подключение</button>
-  </section>;
   const error = connect.error || cancel.error;
   return <>
-    <section className="card">
+    {settings.error ? <section className="card">
+      <p role="alert" className="error">{settings.error.message}</p>
+      <button type="button" className="ghost" onClick={() => void settings.refetch()}>Обновить подключение</button>
+    </section> : <section className="card">
       <div className="step-heading"><span>01</span><h2>GitLab-репозиторий</h2><span className="badge">Exact SHA</span></div>
       {settings.isPending ? <p>Проверяем настройки…</p> : c ? <>
         <p><a href={c.web_url} target="_blank" rel="noreferrer">{c.repository_path}</a>{' '}
@@ -126,8 +126,8 @@ export function GitLabSource({project, ci = false, blocked = false}: {project: P
       {ci && c?.ready && <p className="muted">Репозиторий подключён. Для запуска из pipeline нужна отдельная настройка GitLab CI.</p>}
       {error && <p role="alert" className="error">{error.message}</p>}
       <p className="muted footnote">Submodules, Git LFS и выполнение кода проекта отключены. Devard использует токен GitLab для чтения метаданных, проверки CI-контекста и получения исходников.</p>
-    </section>
-    {ci ? <>
+    </section>}
+    {ci ? !settings.error && <>
       <CISetup key={'ci-' + version} projectId={project.id}/>
       <GitLabRelease key={'release-' + version} projectId={project.id}/>
     </> : <section className="card">
@@ -143,6 +143,8 @@ export function GitLabSource({project, ci = false, blocked = false}: {project: P
           ? <Link to={'/scan-runs/' + i.run_id}>Открыть запуск →</Link>
           : !['failed', 'cancelled', 'completed'].includes(i.status) && canRun &&
             <button className="ghost" onClick={() => cancel.mutate(i.id)} disabled={cancel.isPending}>Отменить импорт</button>}
+        {project.permissions.includes('logs:read') && <ScanJournal endpoint={'/projects/' + project.id + '/source-imports/' + i.id + '/journal'}
+          active={!['failed', 'cancelled', 'completed'].includes(i.status)} compact/>}
       </article>)}
     </section>}
   </>;

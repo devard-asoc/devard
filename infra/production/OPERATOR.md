@@ -73,6 +73,32 @@ Connecting a repository does not automatically enforce direct merge/release rest
 in GitLab. Configure CI, trusted credentials, exact-SHA checks, and enforcement.
 Exercise FAILED/Hold and direct-bypass attempts before using the integration for delivery.
 
+## Read a scan journal
+
+Open the run and find **Журнал сканирования** below its summary. A project member
+needs `logs:read`. Expand the journal beside a GitLab or registry import to diagnose
+a failure before a run exists. DAST runs, Sonar submissions and personal CodeQL jobs
+have their own journals. Only the authorized owner can read a personal job's journal.
+
+1. Read the sequence numbers in time order. Each number refers to an event in
+   this history. Concurrent jobs can overlap. A blocked job can name its dependency.
+   Queue wait ends when work starts, and a retry starts a separate wait.
+2. Filter by scanner or select **Только проблемы** to see reported errors and
+   incomplete coverage. Compare the attempt number, runner alias, exit code and
+   diagnostic code. A tool may exit successfully and still produce an invalid report.
+3. Active journals refresh every three seconds while open. Use **Обновить журнал**
+   on a finished run to check for a later gate decision. **Весь журнал в JSON**
+   downloads all events currently returned by the server, including filtered rows.
+   The file contains internal identifiers. Share it only with authorized recipients.
+
+Migration `core.0055_scan_log` starts recording status and coverage transitions in
+PostgreSQL in the same transaction as the source change. Apply migrations before
+serving the new API. Existing reports, progress milestones and gate decisions
+supplement the transition history. Older runs show **История неполная** if initial
+transitions are missing. The journal excludes source text, raw scanner output,
+credentials and repeated heartbeats. Monitor database growth and include the
+journal in backups. Reversing this migration drops its event table.
+
 ## Workflow: register a runner
 
 Open the project's runners section, issue a one-use enrollment token, and register

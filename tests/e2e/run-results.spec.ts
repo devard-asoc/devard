@@ -1,9 +1,9 @@
 import {expect, test, type Page} from '@playwright/test';
 
 // Exercise the real page using saved-state fixtures only. No runner or API is needed.
-async function openRun(page: Page, scenario: 'live' | 'error' | 'paging' | 'jobs-error') {
+async function openRun(page: Page, scenario: 'live' | 'error' | 'paging' | 'jobs-error' | 'journal') {
   const profile = {id: 'example', languages: []};
-  const project = {id: 'demo', name: 'Example', permissions: [], sources: []};
+  const project = {id: 'demo', name: 'Example', permissions: scenario === 'journal' ? ['logs:read'] : [], sources: []};
   const live = scenario === 'live';
   const run = {
     id: 'example', project_id: project.id, snapshot_id: 'snapshot', source: {kind: 'zip'},
@@ -23,6 +23,17 @@ async function openRun(page: Page, scenario: 'live' | 'error' | 'paging' | 'jobs
     '/scan-runs/example': run,
     '/scan-runs/example/gate': {can_evaluate: false, latest: null},
   };
+  if (scenario === 'journal') {
+    common['/scan-runs/example/journal'] = {
+      stream_id: run.id, partial_history: true, entries: [
+        {seq: 1, at: run.created_at, kind: 'run', status: 'queued'},
+        {seq: 2, at: run.started_at, kind: 'job', status: 'running', scanner: 'semgrep', wait_ms: 1000},
+        {seq: 3, at: run.started_at, kind: 'job', status: 'running', scanner: 'codeql'},
+        {seq: 4, at: run.finished_at, kind: 'attempt', scanner: 'codeql', attempt: 1, status: 'timed_out',
+          diagnostic_code: 'lease_expired', duration_ms: 9000},
+      ],
+    };
+  }
   const state = {jobRequests: 0, findingRequests: 0, cursor: null as string | null};
   let releaseJobs!: () => void;
   const pendingJobs = new Promise<void>(resolve => {releaseJobs = resolve;});
@@ -109,4 +120,29 @@ test('an empty later page does not erase the first page outcome', async ({page})
   await expect(results).not.toContainText('Находок в рамках профиля нет');
   await results.getByRole('button', {name: 'К началу'}).click();
   await expect(results.getByRole('link', {name: 'Сохранённая запись'})).toBeVisible();
+});
+
+test('journal filters preserve event numbers and download the full ordered history', async ({page}) => {
+  await openRun(page, 'journal');
+  const journal = page.locator('section.scan-journal');
+  const events = journal.getByRole('listitem');
+  await expect(events).toHaveCount(4);
+  await expect(journal).toContainText('История неполная');
+  await expect(events.nth(1)).toContainText('Ожидание 1 с');
+  await journal.getByRole('combobox').selectOption('codeql');
+  await expect(events).toHaveCount(2);
+  await journal.getByLabel('Только проблемы').check();
+  await expect(events).toHaveCount(1);
+  await expect(events).toContainText('№4');
+  await expect(events).toContainText('lease_expired');
+  await page.setViewportSize({width: 375, height: 720});
+  expect(await journal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const downloading = page.waitForEvent('download');
+  await journal.getByRole('button', {name: 'Весь журнал в JSON'}).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe('devard-journal-example.json');
+  const stream = await file.createReadStream();
+  let text = '';
+  for await (const part of stream) text += part.toString();
+  expect(JSON.parse(text).entries.map((row: {seq: number}) => row.seq)).toEqual([1, 2, 3, 4]);
 });

@@ -256,7 +256,7 @@ function ProjectScanning({project}: {project: Project}) {
               </div>
             </article>}
           </div>
-          {!ci && <PersonalCodeQL projectId={project.id} snapshotId={zip ? snapshot : null}/>}
+          {!ci && <PersonalCodeQL projectId={project.id} canReadLogs={project.permissions.includes('logs:read')} snapshotId={zip ? snapshot : null}/>}
           <StaticScannerAvailability/>
           <BuildProfiles projectId={project.id}/>
         </section>
