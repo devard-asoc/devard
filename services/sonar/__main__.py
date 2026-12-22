@@ -1,4 +1,4 @@
-"""Project-scoped supplemental worker. Only Python source reaches the dedicated Sonar server."""
+"""Project-scoped worker for the dedicated Sonar server."""
 
 import argparse
 import hashlib
@@ -26,6 +26,7 @@ import requests
 
 from apps.api.core.archive import inspect_zip
 from services.sonar.languages import PROFILE, java_binary_root, supported
+from services.sonar.policies import external_report
 
 IMAGE = re.compile(r"sonarsource/sonar-scanner-cli@sha256:[a-f0-9]{64}")
 REF = re.compile(r"[a-zA-Z0-9_-]{1,100}")
@@ -34,7 +35,11 @@ SCRIPT = """
 set -eu
 for n in $(seq 1 60); do test ! -e /tmp/asoc-start || break; sleep 1; done
 test -e /tmp/asoc-start
-if test -f /tmp/asoc-build.sh; then env -u SONAR_TOKEN sh /tmp/asoc-build.sh || { touch /tmp/asoc-failed; sleep 15; exit 1; }; fi
+if test -n "$DEVARD_REPORT_SHA256"; then
+  test ! -e /tmp/asoc-build.sh
+elif test -f /tmp/asoc-build.sh; then
+  env -u SONAR_TOKEN sh /tmp/asoc-build.sh || { touch /tmp/asoc-failed; sleep 15; exit 1; }
+fi
 printf '%s\n' '{"compilerOptions":{"allowJs":true,"noEmit":true},"include":["/input/**/*"]}' >/tmp/asoc-tsconfig.json
 # For source-only Java projects the pinned CLI includes javac. Compile without
 # annotation processors, build tools, dependency resolution or project classpath.
@@ -47,6 +52,10 @@ fi
 set --
 if test -f /tmp/asoc-coverage.xml; then set -- "-Dsonar.coverageReportPaths=/tmp/asoc-coverage.xml"; fi
 if test -n "$JAVA_BINARIES"; then set -- "$@" "-Dsonar.java.binaries=$JAVA_BINARIES"; fi
+if test -n "$DEVARD_REPORT_SHA256"; then
+  echo "$DEVARD_REPORT_SHA256  /tmp/devard-issues.json" | sha256sum -c -
+  set -- "$@" "-Dsonar.externalIssuesReportPaths=/tmp/devard-issues.json"
+fi
 timeout 480 sonar-scanner "$@" -Dsonar.typescript.tsconfigPaths=/tmp/asoc-tsconfig.json -Dsonar.scanner.skipJreProvisioning=true -Dsonar.projectKey="$PROJECT_KEY" -Dsonar.sources=/input \
   -Dsonar.projectBaseDir=/input -Dsonar.working.directory=/tmp/asoc-work \
   -Dsonar.scm.revision="$COMMIT_SHA" -Dsonar.scm.disabled=true >/tmp/scanner.log 2>&1 || { touch /tmp/asoc-failed; sleep 15; exit 1; }
@@ -219,6 +228,7 @@ def scanner(config, job, directory, state):
     # Sonar accepts this property as comma-separated paths (not a shell expression).
     if any("," in root or not re.fullmatch(r"[\w/ .-]+", root) for root in binary_roots):
         raise ValueError("Unsupported Java class directory")
+    report = external_report(directory, job, config["image"])
     env = {
         "SONAR_HOST_URL": origin,
         "PROJECT_KEY": job["project_key"],
@@ -227,6 +237,8 @@ def scanner(config, job, directory, state):
         "SONAR_TOKEN": token,
         "SONAR_USER_HOME": "/tmp/sonar",
     }
+    if not dotnet:
+        env["DEVARD_REPORT_SHA256"] = hashlib.sha256(report).hexdigest() if report else ""
     # No mounts, host port, engine socket or project-defined scanner configuration.
     identity = (
         docker(
@@ -291,6 +303,19 @@ def scanner(config, job, directory, state):
                 capture_output=True,
                 check=True,
                 timeout=90,
+            )
+        if report:
+            # Keep the generated report on private tmpfs, outside the source tree.
+            subprocess.run(
+                [
+                    "docker", "exec", "-i", identity, "sh", "-c",
+                    "set -Ce; umask 077; cat > /tmp/devard-issues.json; "
+                    "chmod 400 /tmp/devard-issues.json",
+                ],
+                input=report,
+                check=True,
+                capture_output=True,
+                timeout=30,
             )
         command = build.get("commands", {}).get("build")
         if dotnet and not command:
