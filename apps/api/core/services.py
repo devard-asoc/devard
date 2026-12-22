@@ -108,12 +108,14 @@ def check_import_profiles(project_id):
         raise ProfileUnavailable("Не настроен проверенный профиль Semgrep.")
 
 
+STATIC_SCANNERS = ("semgrep", "gitleaks", "syft", "grype", "trivy", "osv", "checkov", "codeql", "sonar")
+
+
 def record_static_plan(run):
     """Freeze admission decisions only. ScannerJob and SonarSubmission track progress."""
     from . import codeql_ci, sonar_execution
 
-    scanners = ("semgrep", "gitleaks", "syft", "grype", "trivy", "osv", "checkov", "codeql")
-    decisions = dict.fromkeys(scanners, "not_configured")
+    decisions = dict.fromkeys(STATIC_SCANNERS, "not_configured")
     if codeql_ci.all_private():
         decisions["codeql"] = "private_only"
     for name in run.profile.get("ci_not_applicable", []):

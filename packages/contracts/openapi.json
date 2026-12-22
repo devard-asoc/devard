@@ -1029,13 +1029,125 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Authorized response"
+            "description": "Authorized response",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/OrganizationList"}
+              }
+            }
           },
           "403": {
             "description": "Permission denied"
           },
           "404": {
             "description": "Not accessible"
+          }
+        }
+      }
+    },
+    "/organizations/{organization_id}/static-scans": {
+      "get": {
+        "operationId": "latestOrganizationStaticScan",
+        "x-permission": "organization:owner",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest batch for this owner. Results include project issues and branch runs, 50 rows per page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaticScanBatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Organization owner required"
+          }
+        }
+      },
+      "post": {
+        "operationId": "startOrganizationStaticScan",
+        "x-permission": "organization:owner",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Enqueue all permitted branches of all accessible projects, or return the owner's active batch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaticScanBatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Organization owner required"
           }
         }
       }
@@ -10180,6 +10292,195 @@
       }
     },
     "schemas": {
+      "OrganizationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "can_create_project",
+                "can_create_in_groups",
+                "can_run_all_static"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "can_create_project": {
+                  "type": "boolean"
+                },
+                "can_create_in_groups": {
+                  "type": "boolean"
+                },
+                "can_run_all_static": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "StaticScanBatchResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project_id",
+          "project_name",
+          "ref",
+          "run_id",
+          "status",
+          "diagnostic_code"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "diagnostic_code": {
+            "type": "string"
+          }
+        }
+      },
+      "StaticScanBatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "organization_id",
+          "created_at",
+          "status",
+          "projects",
+          "pending_projects",
+          "skipped_projects",
+          "failed_projects",
+          "limited_projects",
+          "branches",
+          "finished_branches",
+          "failed_branches",
+          "results",
+          "next_page"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "partial",
+              "failed"
+            ]
+          },
+          "projects": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending_projects": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped_projects": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_projects": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limited_projects": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Scanned projects whose GitLab connection does not allow all branches."
+          },
+          "branches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finished_branches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_branches": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaticScanBatchResult"
+            }
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        }
+      },
+      "StaticScanBatchResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "batch"
+        ],
+        "properties": {
+          "batch": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StaticScanBatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Project": {
         "type": "object",
         "additionalProperties": false,

@@ -62,7 +62,16 @@
   "RepositoryConnection": [
     "Project"
   ],
+  "OrganizationScanBatch": [
+    "Organization"
+  ],
+  "OrganizationScanProject": [
+    "OrganizationScanBatch",
+    "Project",
+    "RepositoryConnection"
+  ],
   "SourceImport": [
+    "OrganizationScanProject",
     "RepositoryConnection",
     "Project",
     "ScanRun"

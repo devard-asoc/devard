@@ -21,6 +21,7 @@ from core.ci import configure_stages, validate_import  # noqa: E402
 from core.gitlab import FetchError, allowed_ref, historical_commit, project, resolve  # noqa: E402
 from core.integration_http import Unavailable as IntegrationUnavailable  # noqa: E402
 from core.models import AuditEvent, Project, SourceImport  # noqa: E402
+from core.organization_scans import discover_one  # noqa: E402
 from core.profile import ProfileUnavailable  # noqa: E402
 from core.project_languages import save_languages  # noqa: E402
 from core.repositories import verified_binding  # noqa: E402
@@ -28,6 +29,7 @@ from core.services import check_import_profiles, create_run, upload_snapshot  # 
 from core.storage import store  # noqa: E402
 from django.core.files import File  # noqa: E402
 from django.db import close_old_connections, transaction  # noqa: E402
+from django.db.models import Case, When  # noqa: E402
 from django.utils import timezone  # noqa: E402
 
 from services.fetcher.git import export  # noqa: E402
@@ -42,12 +44,21 @@ def check(row_id):
 
 
 def check_owner_access(row):
+    if row.batch_project_id and row.batch_project.batch.organization_id != row.project.organization_id:
+        raise FetchError("owner_access_revoked")
     if row.all_static and not can_run_all_static(row.created_by, row.project):
         raise FetchError("owner_access_revoked")
 
 
 def process_one():
     close_old_connections()
+    # Make progress on both queues. A large repository must not delay discovery
+    # for all other projects until every one of its archives has been fetched.
+    imported = _process_import()
+    return discover_one() or imported
+
+
+def _process_import():
     SourceImport.objects.filter(status__in=ACTIVE, deadline__lt=timezone.now()).update(
         status="failed", diagnostic_code="import_interrupted", finished_at=timezone.now()
     )
@@ -55,7 +66,8 @@ def process_one():
         row = (
             SourceImport.objects.select_for_update(skip_locked=True)
             .filter(status="queued")
-            .order_by("created_at")
+            # Keep interactive imports and CI ahead of bulk work.
+            .order_by(Case(When(batch_project=None, then=0), default=1), "created_at", "id")
             .first()
         )
         if row is None:
@@ -128,7 +140,7 @@ def process_one():
                 if row.historical:
                     historical_commit(fresh, row.ref, sha)
                 row.created_by.refresh_from_db()
-                check_owner_access(row)
+                check_owner_access(locked)
                 authorize(row.created_by, row.project_id, "scan:run:static")
                 failure_stage = "snapshot_storage_failed"
                 with path.open("rb") as source:

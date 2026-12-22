@@ -9,7 +9,7 @@ from .authorization import (
     effective_access,
     group_ancestors,
 )
-from .models import Group, GroupMembership, Membership
+from .models import Group, GroupMembership, Membership, OrganizationMembership
 from .project_services import (
     administered_group,
     create_group,
@@ -53,6 +53,11 @@ class RoleInput(StrictInput):
 
 class Organizations(APIView):
     def get(self, request):
+        owned = set(
+            OrganizationMembership.objects.filter(user=request.user, role="owner").values_list(
+                "organization_id", flat=True
+            )
+        )
         return Response(
             {
                 "results": [
@@ -60,6 +65,7 @@ class Organizations(APIView):
                         "id": org.id,
                         "name": org.name,
                         "can_create_project": can_create_project(request.user, org),
+                        "can_run_all_static": org.id in owned,
                         "can_create_in_groups": GroupMembership.objects.filter(
                             user=request.user, group__organization=org, role="group_owner"
                         ).exists(),

@@ -28,6 +28,7 @@ from core import (
     jira,
     merge_broker,
     oidc,
+    organization_scan_views,
     personal_codeql,
     portfolio,
     project_folders,
@@ -215,6 +216,10 @@ urlpatterns = [
     path("api/v1/auth/oidc/login", oidc.begin),
     path("api/v1/auth/oidc/callback", oidc.callback),
     path("api/v1/organizations", project_views.Organizations.as_view()),
+    path(
+        "api/v1/organizations/<uuid:organization_id>/static-scans",
+        organization_scan_views.OrganizationStaticScans.as_view(),
+    ),
     path("api/v1/organizations/<uuid:organization_id>/groups", project_views.Groups.as_view()),
     path("api/v1/projects/<uuid:project_id>", project_views.ProjectDetail.as_view()),
     path("api/v1/projects/<uuid:project_id>/permissions", project_views.Permissions.as_view()),

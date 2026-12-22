@@ -398,7 +398,43 @@ class RepositoryConnection(Entity):
     revision = models.PositiveIntegerField(default=1)
 
 
+class OrganizationScanBatch(Entity):
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    idempotency_key = models.CharField(max_length=128)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "created_by", "idempotency_key"], name="org_scan_request"
+            )
+        ]
+        indexes = [models.Index(fields=["organization", "created_by", "-created_at"])]
+
+
+class OrganizationScanProject(Entity):
+    """Durable discovery cursor. A worker leases just one GitLab listing at a time."""
+
+    batch = models.ForeignKey(OrganizationScanBatch, related_name="projects", on_delete=models.PROTECT)
+    project = models.ForeignKey(Project, on_delete=models.PROTECT)
+    connection = models.ForeignKey(RepositoryConnection, null=True, on_delete=models.PROTECT)
+    connection_revision = models.PositiveIntegerField(null=True)
+    page = models.PositiveIntegerField(default=1)
+    lease_until = models.DateTimeField(null=True)
+    status = models.CharField(max_length=16, default="pending")
+    diagnostic_code = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["batch", "project"], name="org_scan_project")
+        ]
+        indexes = [models.Index(fields=["status", "page", "created_at"])]
+
+
 class SourceImport(Entity):
+    batch_project = models.ForeignKey(
+        OrganizationScanProject, null=True, related_name="imports", on_delete=models.PROTECT
+    )
     all_static = models.BooleanField(default=False, db_default=False)
     historical = models.BooleanField(default=False)
     review_context = models.JSONField(default=dict)
@@ -422,6 +458,9 @@ class SourceImport(Entity):
         constraints = [
             models.UniqueConstraint(
                 fields=["project", "idempotency_key"], name="import_idempotency"
+            ),
+            models.UniqueConstraint(
+                fields=["batch_project", "ref"], name="org_scan_branch"
             )
         ]
 
