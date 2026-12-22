@@ -3,6 +3,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {expect, it} from 'vitest';
+import type {SBOMSummary} from '../../../packages/contracts/client';
 import type {JobList, Run} from './api';
 import {RunCoverage} from './RunCoverage';
 import {duration, RunPage} from './RunPage';
@@ -40,11 +41,12 @@ function savedRun(status: string, metadata: Partial<Run> = {}): Run {
   };
 }
 
-function renderRun(status: string, fileCount?: number, jobs = savedJobs, metadata: Partial<Run> = {}, withFinding = false) {
+function renderRun(status: string, fileCount?: number, jobs = savedJobs, metadata: Partial<Run> = {}, withFinding = false, sbom?: SBOMSummary) {
   const run = savedRun(status, {snapshot_file_count: fileCount, ...metadata});
   const client = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
   client.setQueryData(['run', run.id], run);
   client.setQueryData(['jobs', run.id, status], {results: jobs});
+  if (sbom) client.setQueryData(['sbom', run.id], sbom);
   client.setQueryData(runFindingsKey(run, '', jobs), {
     results: withFinding ? [{id: 'demo', title: 'Сохранённая запись', severity: 'low', path: 'example'}] : [],
     next_cursor: null,
@@ -99,6 +101,82 @@ it('explains the saved outcomes and groups both jobs skipped for the empty inven
   expect(rowFor('Grype')).toContain('Пропущено. В перечне компонентов Syft нет записей для проверки');
   expect(rowFor('Trivy')).toBe(rowFor('Grype'));
   expect(rowFor('Gitleaks')).toContain('Полное покрытие в рамках профиля');
+});
+
+it('separates completed SAST from dependency coverage without blaming unrelated jobs', () => {
+  const parent = {...syft, coverage: 'partial'};
+  const jobs = [
+    parent,
+    ...['grype', 'trivy'].map(id => ({...job(id, id, 'succeeded', 'partial'), depends_on: parent.id})),
+    job('osv', 'osv', 'succeeded', 'partial'),
+    job('other', 'checkov', 'succeeded', 'complete'),
+    job('semgrep', 'semgrep', 'succeeded', 'complete'),
+    job('codeql', 'codeql', 'succeeded', 'complete'),
+  ];
+  const sbom: SBOMSummary = {
+    id: 'inventory', run_id: 'run', artifact_id: 'artifact', spec_version: '1.6',
+    component_count: 7, coverage: 'partial', warnings: ['unresolved_components'], provenance: {},
+    unresolved_version_count: 4, missing_purl_count: 2,
+  };
+  const page = renderRun('partial', 18, jobs, {}, false, sbom);
+  const rows = page.match(/<li>.*?<\/li>/gs) ?? [];
+  const rowFor = (name: string) => rows.find(row => row.includes('>' + name + '</a>'));
+  expect(rowFor('Syft')).toContain('Без точной версии — 4 из 7');
+  expect(rowFor('Syft')).toContain('Без идентификатора пакета (PURL) — 2 из 7');
+  expect(rowFor('Syft')).toContain('href="#run-sbom"');
+  expect(rowFor('Grype')).toEqual(rowFor('Trivy'));
+  expect(rowFor('Trivy')).toContain('опирается на неполный SBOM');
+  expect(rowFor('OSV-Scanner')).not.toContain('SBOM');
+  expect(rowFor('CodeQL')).toEqual(rowFor('Semgrep'));
+  expect(rowFor('Semgrep')).toContain('Анализ исходного кода (SAST)');
+  expect(rowFor('Checkov')).not.toContain('SAST');
+  expect(page).toContain('3 из 7');
+  const stale = renderRun('partial', 18, jobs, {}, false, {...sbom, run_id: 'previous'});
+  expect(stale).not.toContain('Без точной версии');
+});
+
+it('does not infer missing versions or a dependency relationship from partial coverage alone', () => {
+  const page = renderRun('partial', 3, [
+    {...syft, coverage: 'partial'}, job('grype', 'grype', 'succeeded', 'partial'),
+  ]);
+  expect(page).toContain('Перечень компонентов (SBOM) неполный');
+  expect(page).not.toMatch(/Без точной версии|опирается на неполный SBOM/);
+});
+
+it('shows imported inventories and links to their details only after successful import', () => {
+  const item = job('inventory', 'sbom-import', 'succeeded', 'partial');
+  const page = renderRun('partial', 1, [item]);
+  expect(page).toContain('Импорт SBOM');
+  expect(page).toContain('href="#run-sbom"');
+  expect(page).toContain('id="run-sbom"');
+  expect(page).not.toContain('Версия Semgrep');
+  expect(renderRun('failed', 1, [{...item, status: 'failed'}])).not.toContain('run-sbom');
+});
+
+it('links saved job counts by run and scanner, including Info and unrecognized levels', () => {
+  const codeql = {...job('code', 'codeql', 'succeeded', 'complete'), severity_counts: {info: 5}};
+  const checkov = {...job('checks', 'checkov', 'succeeded', 'partial'), severity_counts: {unknown: 1}};
+  const page = renderRun('partial', 18, [codeql, checkov]);
+  const cards = page.match(/<article\b.*?<\/article>/gs) ?? [];
+  expect(cards[0]).toContain('5 Info');
+  expect(cards[0]).toContain('/projects/project/findings?run_id=run&amp;scanner=codeql');
+  expect(cards[1]).toContain('1 без распознанного уровня');
+  expect(cards[1]).toContain('/projects/project/findings?run_id=run&amp;scanner=checkov');
+  expect(page).not.toContain('Сохранённых находок — 0');
+});
+
+it('shows recorded zero counts only for applicable, completed scanner jobs', () => {
+  const ok = {...job('check', 'semgrep', 'succeeded', 'complete'), severity_counts: {}};
+  const page = renderRun('partial', 8, [ok, {...ok, id: 'partial', coverage: 'partial'}]);
+  expect(page).toContain('Сохранённых находок — 0.');
+  expect(page).toContain('Сохранённых находок — 0. Полнота проверки не подтверждена.');
+  const legacy = renderRun('completed', 8, [job('old', 'semgrep', 'succeeded', 'complete')]);
+  expect(legacy).toContain('Число находок задания недоступно');
+  expect(legacy).not.toContain('Сохранённых находок — 0');
+  const unsupported = {...ok, coverage: 'unsupported'};
+  const other = renderRun('partial', 1, [unsupported, {...syft, severity_counts: {}},
+    {...ok, id: 'skip', status: 'skipped'}, {...ok, id: 'running', status: 'running'}]);
+  expect(other).not.toMatch(/Число находок задания недоступно|Сохранённых находок — 0|Находки задания/);
 });
 
 it('distinguishes an omitted file count from a saved zero', () => {
@@ -336,6 +414,17 @@ it('shows Semgrep parser errors even if all supported files were listed', () => 
   const html = renderRun('partial', 9, [item]);
   expect(html).toContain('Файлов в отчёте Semgrep — 4 из 4 подходящих');
   expect(html).toContain('Ошибок — 2, из них при разборе файлов — 1');
+});
+
+it('does not present an empty Semgrep input as an analysis with no findings', () => {
+  const item = failedJob('semgrep', '', 0);
+  item.status = item.attempt!.status = 'succeeded';
+  item.coverage = 'unsupported';
+  item.attempt!.semgrep_coverage = {expected_files: 0, scanned_files: 0, error_count: 0, parse_error_count: 0};
+  const page = renderRun('partial', 1, [item]);
+  expect(page).toContain('Для профиля Semgrep подходит 0 файлов из 1');
+  expect(page).toContain('Анализ кода не выполнялся');
+  expect(page).not.toMatch(/0 из 0 подходящих|Сохранённых находок — 0/);
 });
 
 it.each([

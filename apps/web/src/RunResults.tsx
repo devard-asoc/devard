@@ -1,9 +1,9 @@
 import {useState} from 'react';
 import {useQuery, type UseQueryResult} from '@tanstack/react-query';
 import {Link} from 'react-router-dom';
-import type {Job, OverviewRun} from '../../../packages/contracts/client';
+import type {Job, OverviewRun, SeverityCounts} from '../../../packages/contracts/client';
 import {api, terminal, type Finding, type JobList, type Run} from './api';
-import {jobCovered} from './RunCoverage';
+import {isInventory, jobCovered} from './RunCoverage';
 
 function resultNote(run: Run, jobsComplete: boolean) {
   switch (run.status) {
@@ -30,20 +30,40 @@ const severities = [
   ['info', 'Info'],
 ] as const;
 
-export function RunSeveritySummary({run, severity_counts, jobs_total, jobs_finished}: OverviewRun) {
-  const saved = severities.filter(([severity]) => severity_counts[severity] > 0);
-  const other = Object.entries(severity_counts)
+function severityBadges(counts: SeverityCounts) {
+  const badges = severities.filter(([key]) => counts[key] > 0).map(([key, label]) =>
+    <span key={key} className={'badge ' + key}>{counts[key]} {label}</span>
+  );
+  const other = Object.entries(counts)
     .filter(([key]) => !severities.some(([severity]) => key === severity))
     .reduce((sum, [, count]) => sum + count, 0);
+  if (other > 0) badges.push(<small key="unknown">{other} без распознанного уровня</small>);
+  return badges;
+}
+
+export function RunSeveritySummary({run, severity_counts, jobs_total, jobs_finished}: OverviewRun) {
+  const badges = severityBadges(severity_counts);
   // The overview counts all terminal jobs as finished, including failures.
   const note = resultNote(run, jobs_total > 0 && jobs_finished === jobs_total)
-    ?? (!saved.length && !other ? 'В сводке нет сохранённых находок.' : null);
+    ?? (!badges.length ? 'В сводке нет сохранённых находок.' : null);
   return <div className="severity-summary">
-    {saved.map(([severity, label]) => <span key={severity} className={'badge ' + severity}>
-      {severity_counts[severity]} {label}
-    </span>)}
-    {other > 0 && <small>{other} без распознанного уровня</small>}
+    {badges}
     {note && <small>{note}</small>}
+  </div>;
+}
+
+export function JobSeveritySummary({job, run}: {job: Job; run: Run}) {
+  if (job.status !== 'succeeded' || isInventory(job) || job.coverage === 'unsupported') return null;
+  if (!job.severity_counts) return <p className="muted">Число находок задания недоступно.</p>;
+  const badges = severityBadges(job.severity_counts);
+  if (!badges.length) {
+    return <p className="muted">Сохранённых находок — 0.{!jobCovered(job) && ' Полнота проверки не подтверждена.'}</p>;
+  }
+  const params = new URLSearchParams({run_id: run.id, scanner: job.scanner});
+  return <div className="severity-summary">
+    <Link to={'/projects/' + run.project_id + '/findings?' + params}
+      aria-label={'Находки ' + job.scanner + ' в этом запуске'}>Находки задания</Link>
+    {badges}
   </div>;
 }
 

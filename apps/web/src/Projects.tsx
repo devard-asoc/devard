@@ -4,6 +4,7 @@ import {useQuery} from '@tanstack/react-query';
 import type {Portfolio,PortfolioProject,ProjectFolders} from '../../../packages/contracts/client';
 import {api,statuses,terminal} from './api';
 import {ProjectCreator} from './ProjectAdmin';
+import {ProjectSeverityBadges} from './ProjectSeverities';
 import {RepositoryLanguages} from './RepositoryLanguages';
 import {
   FolderDialog, FolderGrid, FolderTrail, folderParams, parentPath, projectCount, projectLabel,
@@ -180,14 +181,7 @@ function ProjectRow({row, inFolder}: {row: PortfolioProject; inFolder: boolean})
       <span className="mobile-caption">Security gate</span>
       <span className={'badge gate-badge ' + row.gate_status}>{gateLabels[row.gate_status]}</span>
     </div>
-    <div className="portfolio-severities">
-      <span className="mobile-caption">Активные находки</span>
-      <div>{[['critical','C'], ['high','H'], ['medium','M'], ['low','L']].map(([severity, label]) => {
-        const count = row.severity_counts[severity] ?? 0;
-        return <span key={severity} className={'badge ' + severity + (count === 0 ? ' zero-count' : '')}
-          title={severity}>{label}: {count}</span>;
-      })}</div>
-    </div>
+    <ProjectSeverityBadges counts={row.severity_counts}/>
     <div className="portfolio-scan">
       {run && scan ? <>
         <span className={'scan-status ' + (active ? 'is-live' : '')}>

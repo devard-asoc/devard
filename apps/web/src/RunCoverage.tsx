@@ -1,16 +1,24 @@
 import {terminal, type JobList, type Run} from './api';
-import type {Attempt, SemgrepCoverage} from '../../../packages/contracts/client';
+import type {Attempt, SBOMSummary, SemgrepCoverage} from '../../../packages/contracts/client';
 import {progressLabel} from './ScannerActivity';
 
 type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code' | 'attempt'>
-  & Partial<Pick<JobList['results'][number], 'scanner_profile'>>;
+  & Partial<Pick<JobList['results'][number], 'scanner_profile' | 'depends_on'>>;
 
 const names: Record<string, string> = {
   semgrep: 'Semgrep', syft: 'Syft', grype: 'Grype', trivy: 'Trivy',
   gitleaks: 'Gitleaks', checkov: 'Checkov', osv: 'OSV-Scanner', codeql: 'CodeQL',
+  'sbom-import': 'Импорт SBOM',
 };
 
+export function isInventory(job: Pick<CoverageJob, 'scanner'>) {
+  return job.scanner === 'syft' || job.scanner === 'sbom-import';
+}
+
 export function semgrepSummary(data: SemgrepCoverage) {
+  if (!data.expected_files && !data.scanned_files && !data.error_count) {
+    return 'Для профиля Semgrep нет подходящих файлов. Анализ кода не выполнялся.';
+  }
   return `Файлов в отчёте Semgrep — ${data.scanned_files} из ${data.expected_files} подходящих. ` +
     `Ошибок — ${data.error_count}, из них при разборе файлов — ${data.parse_error_count}.`;
 }
@@ -162,7 +170,7 @@ export function RunFailures({jobs}: {jobs: CoverageJob[]}) {
 
 // Only explain recorded outcomes. An unsuccessful attempt is never evidence
 // that the snapshot had no supported files or no components.
-function explanation(job: CoverageJob, fileCount?: number) {
+function explanation(job: CoverageJob, fileCount?: number, inventory?: CoverageJob, sbom?: SBOMSummary) {
   if (job.status === 'skipped') {
     return job.diagnostic_code === 'dependency_empty'
       ? 'Пропущено. В перечне компонентов Syft нет записей для проверки.'
@@ -185,23 +193,42 @@ function explanation(job: CoverageJob, fileCount?: number) {
     if (job.scanner === 'semgrep' && job.attempt?.status === 'succeeded' && job.attempt.semgrep_coverage) {
       return semgrepSummary(job.attempt.semgrep_coverage);
     }
+    if (job === inventory) {
+      const details = ['Перечень компонентов (SBOM) неполный.'];
+      if (sbom?.unresolved_version_count) {
+        details.push(`Без точной версии — ${sbom.unresolved_version_count} из ${sbom.component_count}.`);
+      }
+      if (sbom?.missing_purl_count) {
+        details.push(`Без идентификатора пакета (PURL) — ${sbom.missing_purl_count} из ${sbom.component_count}.`);
+      }
+      return details.join(' ');
+    }
+    if ((job.scanner === 'grype' || job.scanner === 'trivy') &&
+        inventory?.coverage === 'partial' && job.depends_on === inventory.id) {
+      return 'Проверка зависимостей опирается на неполный SBOM.';
+    }
+    if (job.scanner === 'osv') return 'Проверка зависимостей по файлам проекта выполнена частично.';
     return 'Задание выполнено, покрытие подтверждено лишь частично.';
   }
   return 'Полнота проверки не подтверждена.';
 }
 
-export function RunCoverage({jobs, fileCount}: {jobs: CoverageJob[]; fileCount?: number}) {
+export function RunCoverage({jobs, fileCount, sbom}: {jobs: CoverageJob[]; fileCount?: number; sbom?: SBOMSummary}) {
+  const inventory = jobs.find(job => isInventory(job) && job.status === 'succeeded');
   const covered = jobs.filter(jobCovered);
   const groups = new Map<string, CoverageJob[]>();
   for (const job of jobs) {
     if (jobCovered(job)) continue;
-    const reason = explanation(job, fileCount);
+    const reason = explanation(job, fileCount, inventory, sbom);
     const group = groups.get(reason) ?? [];
     group.push(job);
     groups.set(reason, group);
   }
   if (!groups.size) return null;
-  if (covered.length) groups.set('Полное покрытие в рамках профиля.', covered);
+  const sast = covered.filter(job => job.scanner === 'semgrep' || job.scanner === 'codeql');
+  const other = covered.filter(job => !sast.includes(job));
+  if (sast.length) groups.set('Анализ исходного кода (SAST) завершён с полным покрытием в рамках профиля.', sast);
+  if (other.length) groups.set('Полное покрытие в рамках профиля.', other);
 
   return <section className="run-coverage" aria-labelledby="run-coverage-title">
     <div className="run-coverage-heading">
@@ -213,7 +240,8 @@ export function RunCoverage({jobs, fileCount}: {jobs: CoverageJob[]; fileCount?:
         <span className="run-coverage-scanners">{group.map(job =>
           <a key={job.id} href={'#scanner-job-' + job.id}>{names[job.scanner] ?? job.scanner}</a>
         )}</span>
-        <span>{reason}</span>
+        <span>{reason}{inventory?.coverage === 'partial' && group.includes(inventory) &&
+          <> <a href="#run-sbom">Состав зависимостей</a></>}</span>
       </li>)}
     </ul>
   </section>;
