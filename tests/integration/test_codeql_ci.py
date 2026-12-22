@@ -7,14 +7,24 @@ from core.models import Artifact, Finding, Observation
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from services.codeql import policies
 from tests.integration.test_execution import job as job
 from tests.unit.test_semgrep import report as semgrep_report
 
 pytestmark = pytest.mark.django_db
 
 
+def bind_language(run, language):
+    run["automationDetails"] = {"id": language + "/"}
+    run["tool"]["extensions"] = []
+    run["properties"] = {}
+    if pack := policies.manifest([language]).get(language):
+        run["properties"]["devardPolicySha256"] = pack["sha256"]
+        run["tool"]["extensions"].append({"rules": [{"id": rule} for rule in pack["rules"]]})
+
+
 def sarif():
-    return {
+    report = {
         "version": "2.1.0",
         "runs": [
             {
@@ -51,6 +61,8 @@ def sarif():
             }
         ],
     }
+    bind_language(report["runs"][0], "python")
+    return report
 
 
 def test_ci_codeql_full_run_gate_and_report(job, settings, monkeypatch):
@@ -144,7 +156,7 @@ def test_mixed_report_requires_each_scheduled_language_and_offsets_observations(
     profile = codeql_ci.profile_for(snapshot.manifest)
     report = sarif()
     js = deepcopy(report["runs"][0])
-    js["automationDetails"]["id"] = "javascript/"
+    bind_language(js, "javascript")
     report["runs"].append(js)
     for part in report["runs"]:
         part["results"][0]["locations"] = []
@@ -178,7 +190,7 @@ def test_mixed_build_dependent_languages_block_full_coverage(job, settings, monk
     original_run = document["runs"][0]
     document["runs"] = [copy.deepcopy(original_run) for _ in range(3)]
     for language, row in zip(["java", "python", "swift"], document["runs"]):
-        row["automationDetails"] = {"id": language + "/"}
+        bind_language(row, language)
     monkeypatch.setattr(codeql_ci, "scan", lambda *args: document)
     assert codeql_ci.process_next(None, None)
     codeql.refresh_from_db()

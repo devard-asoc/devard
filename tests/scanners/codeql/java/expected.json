@@ -1,0 +1,6 @@
+{
+  "java/devard/split-index-outside-limit": [12, 17],
+  "java/devard/unmodifiable-collection-write": [29, 30, 31, 32],
+  "java/devard/contradictory-null-stream-match": [44, 48],
+  "java/devard/decoded-class": [65, 68]
+}

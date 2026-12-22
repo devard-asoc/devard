@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from . import policies
 from .languages import TOOLS, include_source, languages_for, uncovered_languages
 
 IMAGE = "python@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df"
@@ -33,6 +34,18 @@ export CODEQL_EXTRACTOR_GO_BUILD_TRACING=off GOTOOLCHAIN=local GOPROXY=off GOSUM
 export CODEQL_EXTRACTOR_GO_OPTION_EXTRACT_TESTS=true CODEQL_EXTRACTOR_GO_OPTION_EXTRACT_VENDOR_DIRS=true
 export GOPATH=/tmp/go-workspace
 export DOTNET_ROOT=/tmp/dotnet DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+analyze_language() {
+    language="$1"
+    suite="$language-$CODEQL_SUITE.qls"
+    set -- "codeql/$language-queries:codeql-suites/$suite"
+    for policy in $DEVARD_POLICIES; do
+        case "$policy" in
+            "$language="*)
+                set -- "$@" "/tmp/devard-policies/$language" "--sarif-run-property=devardPolicySha256=${policy#*=}" ;;
+        esac
+    done
+    bundle/codeql/codeql database analyze /tmp/db "$@" --format=sarif-latest --sarif-category="$language" --output="/tmp/$language.sarif" --threads=2 --ram="$cli_ram"
+}
 for language do
     case "$language" in
         javascript)
@@ -53,9 +66,8 @@ for language do
     else
         bundle/codeql/codeql database create /tmp/db --language="$language" $mode --source-root=/tmp/source --threads=2 --ram="$cli_ram"
     fi
-    suite="$language-$CODEQL_SUITE.qls"
     mkdir "/tmp/.devard-queries-$language" 2>/dev/null || :
-    bundle/codeql/codeql database analyze /tmp/db "codeql/$language-queries:codeql-suites/$suite" --format=sarif-latest --sarif-category="$language" --output="/tmp/$language.sarif" --threads=2 --ram="$cli_ram"
+    analyze_language "$language"
     rm -rf /tmp/db
 done
 mkdir /tmp/.devard-merge 2>/dev/null || :
@@ -150,6 +162,13 @@ def scan_linux(job, bundle, context):
         validate({"codeql": build})
         stage(job.snapshot, source, languages, full=bool(build))
         inputs = [(bundle, "bundle.tar.gz"), (source, "source.tar")]
+        policy_dir = Path(tmp) / "devard-policies"
+        expected = policies.stage(policy_dir, languages, profile)
+        inputs.extend(
+            (path, path.relative_to(tmp).as_posix())
+            for path in sorted(policy_dir.rglob("*"))
+            if path.is_file()
+        )
         build_file, build_script = Path(tmp) / "build.json", Path(tmp) / "build.py"
         build_file.write_text(json.dumps(build))
         build_script.write_text(BUILD)
@@ -193,6 +212,8 @@ def scan_linux(job, bundle, context):
                 "HOME=/tmp",
                 "-e",
                 "CODEQL_SUITE=" + suite,
+                "-e",
+                policies.environment(expected),
                 build.get("image", IMAGE),
                 "timeout",
                 "600",
@@ -254,6 +275,7 @@ def scan_linux(job, bundle, context):
                 )
             ):
                 raise ValueError("CodeQL вернул неполный SARIF")
+            policies.verify(runs, expected)
             uncovered = uncovered_languages(job.snapshot.manifest)
             if uncovered:
                 report["properties"] = {"asocUncoveredLanguages": uncovered}

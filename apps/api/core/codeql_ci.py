@@ -11,6 +11,7 @@ from django.conf import settings
 from django.db import transaction
 from rest_framework.exceptions import AuthenticationFailed
 
+from services.codeql import policies
 from services.codeql.languages import languages_for, uncovered_languages
 from services.codeql.runtime import IMAGE, scan
 
@@ -47,7 +48,8 @@ def profile_for(manifest, build=None):
         "toolchains": {lang: tools_available[lang][2] for lang in tools if lang in tools_available},
         "image": IMAGE,
         "platform": "linux/" + architecture,
-        "parser_version": "codeql-sarif-v2",
+        "parser_version": policies.PARSER_VERSION,
+        "devard_queries": policies.manifest(languages),
         **({"build": build} if build else {}),
     }
 
@@ -73,7 +75,7 @@ def parse_report(content, snapshot, profile=None):
         runs = report["runs"]
         if not runs or report["version"] != "2.1.0":
             raise ValueError("CodeQL SARIF verification failed")
-        if profile and profile.get("parser_version") == "codeql-sarif-v2":
+        if profile and profile.get("parser_version") in {"codeql-sarif-v2", policies.PARSER_VERSION}:
             expected = languages_for(manifest)
             actual = sorted(run["automationDetails"]["id"] for run in runs)
             if expected != profile["languages"] or actual != [lang + "/" for lang in expected]:
@@ -90,6 +92,8 @@ def parse_report(content, snapshot, profile=None):
                 or not isinstance(run["results"], list)
             ):
                 raise ValueError("CodeQL SARIF verification failed")
+        if profile and profile.get("parser_version") == policies.PARSER_VERSION:
+            policies.verify(runs, profile["devard_queries"])
         parsed = list(rows(report, manifest))
         paths = {r["path"] for r in parsed if r["path"] and r["start_line"]}
         if paths:

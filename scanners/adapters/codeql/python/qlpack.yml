@@ -1,0 +1,4 @@
+name: devard/python-policies
+version: 1.0.0
+dependencies:
+  codeql/python-all: 7.2.10

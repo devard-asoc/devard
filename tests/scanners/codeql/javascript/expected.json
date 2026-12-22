@@ -1,0 +1,6 @@
+{
+  "js/devard/async-array-predicate": [6, 7, 8],
+  "js/devard/async-array-comparator": [19, 20],
+  "js/devard/uninvoked-promise-tasks": [29, 30],
+  "js/devard/eval-decoded-literal": [43]
+}

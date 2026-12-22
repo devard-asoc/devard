@@ -9,6 +9,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from . import policies
 from .distribution import BUNDLES, tools_for
 from .languages import languages_for
 from .runtime import ANALYZE, BUILD
@@ -54,6 +55,8 @@ def execute(job, api, workspace, owner, command, delivery):
         return {"outcome": "failed", "exit_code": None}
     build = profile.get("build", {})
     validate({"codeql": build})
+    policy_dir = workspace / "devard-policies"
+    expected = policies.stage(policy_dir, languages, profile)
     work = workspace / "work"
     work.mkdir()
     work.chmod(0o777)
@@ -123,9 +126,15 @@ def execute(job, api, workspace, owner, command, delivery):
             str(work.resolve()) + ":/tmp:rw,Z",
             "--volume",
             str(bundle.parent.resolve()) + ":/tools:ro,Z",
+            *(
+                ["--volume", str(policy_dir.resolve()) + ":/tmp/devard-policies:ro,Z"]
+                if expected
+                else []
+            ),
             "--workdir=/tmp",
             "--env=HOME=/tmp",
             "--env=CODEQL_SUITE=" + suite,
+            "--env=" + policies.environment(expected),
             "--entrypoint=sh",
             build.get("image", profile["image"]),
             "-c",

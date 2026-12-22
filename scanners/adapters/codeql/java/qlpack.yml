@@ -1,0 +1,4 @@
+name: devard/java-policies
+version: 1.0.0
+dependencies:
+  codeql/java-all: 9.3.5
