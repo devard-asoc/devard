@@ -29,6 +29,8 @@ def test_semgrep_constant_fixture_survives_ingest_and_finding_detail(settings, t
         "one.py": "eval('1 + 1')\n",
         "two.js": "eval('2 + 2');\n",
         "three.ts": "eval('3 + 3');\n",
+        "review.py": "# direction marker \u202e\n",
+        "logic.py": "def check(code):\n    return code != 200 or code != 201\n",
         "clean.py": "print(4 + 4)\n",
         # Parsed as text only. No Java compilation, database URL or actual connection.
         "Example.java": (
@@ -82,13 +84,17 @@ def test_semgrep_constant_fixture_survives_ingest_and_finding_detail(settings, t
     # Several rules may match the same expression. Check the files separately
     # from the ingestion count so that a second matching rule isn't a failure.
     assert {item["path"] for item in native["results"]} == {
-        "Example.java", "one.py", "three.ts", "two.js"
+        "Example.java", "one.py", "three.ts", "two.js", "review.py", "logic.py"
     }
     execution.store_report(attempt, proc.stdout)
     execution.finalize(attempt, {"exit_code": 0, "outcome": "completed"})
     run.refresh_from_db()
     assert run.coverage == "complete"
     assert Observation.objects.count() == Finding.objects.count() == len(native["results"])
+    assert {
+        "appsec.review.source.direction-override",
+        "appsec.logic.python.disjoint-inequalities",
+    } <= set(Finding.objects.values_list("rule_id", flat=True))
     client = APIClient()
     client.force_authenticate(user)
     detail = client.get(f"/api/v1/scan-runs/{run.id}")

@@ -29,10 +29,12 @@ expected = set()
 data = io.BytesIO()
 with zipfile.ZipFile(data, "w") as archive:
     for source in sorted((ROOT / "tests/scanners/semgrep").glob("*")):
+        if not source.is_file():
+            continue
         archive.writestr(source.name, source.read_bytes())
         for index, line in enumerate(source.read_text().splitlines(), 1):
-            if "// ruleid:" in line:
-                expected.add((source.name, index + 1, line.split("// ruleid:")[1].strip()))
+            if line.strip().startswith(("// ruleid:", "# ruleid:")):
+                expected.add((source.name, index + 1, line.split("ruleid:", 1)[1].strip()))
 snapshot = upload_snapshot(user, project.id, SimpleUploadedFile("languages.zip", data.getvalue()))
 run, _ = create_run(
     user, project.id, snapshot.id, "languages-" + uuid.uuid4().hex, selected_scanners=["semgrep"]

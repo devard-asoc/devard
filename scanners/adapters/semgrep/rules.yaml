@@ -203,6 +203,366 @@ rules:
   pattern: tx.origin
   metadata:
     cwe: CWE-477
+# Devard logic checks use syntax trees. Compare simple names only, because two
+# calls, property reads or index expressions need not observe the same value.
+# Bound literal comparisons to small decimal integers and plain string tokens.
+# Single quotes can denote character codes in C-like languages.
+- id: appsec.logic.python.disjoint-equalities
+  languages: [python]
+  severity: WARNING
+  message: A single value cannot equal both literals. Use OR if either value should match.
+  metadata:
+    cwe: CWE-570
+  patterns:
+  - pattern: '$VALUE == $A and $VALUE == $B'
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $A
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-regex:
+      metavariable: $B
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-comparison:
+      metavariable: $A
+      comparison: str($A) != str($B)
+- id: appsec.logic.python.disjoint-inequalities
+  languages: [python]
+  severity: WARNING
+  message: At least one inequality holds for distinct literals. Use AND to reject both values.
+  metadata:
+    cwe: CWE-571
+  patterns:
+  - pattern: '$VALUE != $A or $VALUE != $B'
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $A
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-regex:
+      metavariable: $B
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-comparison:
+      metavariable: $A
+      comparison: str($A) != str($B)
+- id: appsec.logic.strict.disjoint-equalities
+  languages: [javascript, typescript, php]
+  severity: WARNING
+  message: A single value cannot equal both literals. Use OR if either value should match.
+  metadata:
+    cwe: CWE-570
+  patterns:
+  - pattern: '$VALUE === $A && $VALUE === $B'
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^\$?[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $A
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-regex:
+      metavariable: $B
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-comparison:
+      metavariable: $A
+      comparison: str($A) != str($B)
+- id: appsec.logic.strict.disjoint-inequalities
+  languages: [javascript, typescript, php]
+  severity: WARNING
+  message: At least one inequality holds for distinct literals. Use AND to reject both values.
+  metadata:
+    cwe: CWE-571
+  patterns:
+  - pattern: '$VALUE !== $A || $VALUE !== $B'
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^\$?[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $A
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-regex:
+      metavariable: $B
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}"|'[A-Za-z0-9_./-]{1,64}')$
+  - metavariable-comparison:
+      metavariable: $A
+      comparison: str($A) != str($B)
+- id: appsec.logic.common.disjoint-equalities
+  languages: [c, cpp, csharp, java, go, kotlin, rust, dart, solidity]
+  severity: WARNING
+  message: A single value cannot equal both literals. Use OR if either value should match.
+  metadata:
+    cwe: CWE-570
+  patterns:
+  - pattern: '$VALUE == $A && $VALUE == $B'
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $A
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}")$
+  - metavariable-regex:
+      metavariable: $B
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}")$
+  - metavariable-comparison:
+      metavariable: $A
+      comparison: str($A) != str($B)
+- id: appsec.logic.common.disjoint-inequalities
+  languages: [c, cpp, csharp, java, go, kotlin, rust, dart, solidity]
+  severity: WARNING
+  message: At least one inequality holds for distinct literals. Use AND to reject both values.
+  metadata:
+    cwe: CWE-571
+  patterns:
+  - pattern: '$VALUE != $A || $VALUE != $B'
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $A
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}")$
+  - metavariable-regex:
+      metavariable: $B
+      regex: >-
+        ^(?:0|[1-9][0-9]{0,6}|"[A-Za-z0-9_./-]{1,64}")$
+  - metavariable-comparison:
+      metavariable: $A
+      comparison: str($A) != str($B)
+- id: appsec.logic.python.empty-range
+  languages: [python]
+  severity: WARNING
+  message: This range has no possible numeric value. Check both bounds and the comparison directions.
+  metadata:
+    cwe: CWE-570
+  patterns:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: '$VALUE >= $LOW and $VALUE < $HIGH'
+        - pattern: '$VALUE < $HIGH and $VALUE >= $LOW'
+        - pattern: '$VALUE > $LOW and $VALUE <= $HIGH'
+        - pattern: '$VALUE <= $HIGH and $VALUE > $LOW'
+        - pattern: '$VALUE > $LOW and $VALUE < $HIGH'
+        - pattern: '$VALUE < $HIGH and $VALUE > $LOW'
+      - metavariable-comparison:
+          metavariable: $LOW
+          comparison: $LOW >= $HIGH
+    - patterns:
+      - pattern-either:
+        - pattern: '$VALUE >= $LOW and $VALUE <= $HIGH'
+        - pattern: '$VALUE <= $HIGH and $VALUE >= $LOW'
+      - metavariable-comparison:
+          metavariable: $LOW
+          comparison: $LOW > $HIGH
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $LOW
+      regex: '^(?:0|[1-9][0-9]{0,6})$'
+  - metavariable-regex:
+      metavariable: $HIGH
+      regex: '^(?:0|[1-9][0-9]{0,6})$'
+- id: appsec.logic.common.empty-range
+  languages: [javascript, typescript, c, cpp, csharp, java, go, kotlin, rust, dart, solidity]
+  severity: WARNING
+  message: This range has no possible numeric value. Check both bounds and the comparison directions.
+  metadata:
+    cwe: CWE-570
+  patterns:
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern: '$VALUE >= $LOW && $VALUE < $HIGH'
+        - pattern: '$VALUE < $HIGH && $VALUE >= $LOW'
+        - pattern: '$VALUE > $LOW && $VALUE <= $HIGH'
+        - pattern: '$VALUE <= $HIGH && $VALUE > $LOW'
+        - pattern: '$VALUE > $LOW && $VALUE < $HIGH'
+        - pattern: '$VALUE < $HIGH && $VALUE > $LOW'
+      - metavariable-comparison:
+          metavariable: $LOW
+          comparison: $LOW >= $HIGH
+    - patterns:
+      - pattern-either:
+        - pattern: '$VALUE >= $LOW && $VALUE <= $HIGH'
+        - pattern: '$VALUE <= $HIGH && $VALUE >= $LOW'
+      - metavariable-comparison:
+          metavariable: $LOW
+          comparison: $LOW > $HIGH
+  - metavariable-regex:
+      metavariable: $VALUE
+      regex: '^[A-Za-z_][A-Za-z0-9_]*$'
+  - metavariable-regex:
+      metavariable: $LOW
+      regex: '^(?:0|[1-9][0-9]{0,6})$'
+  - metavariable-regex:
+      metavariable: $HIGH
+      regex: '^(?:0|[1-9][0-9]{0,6})$'
+- id: appsec.logic.python.repeated-branch
+  languages: [python]
+  severity: WARNING
+  message: The next elif repeats this condition and cannot select its branch. Check the second condition.
+  metadata:
+    cwe: CWE-561
+  patterns:
+  - pattern: |
+      if $COND:
+          ...
+      elif $COND:
+          ...
+  - metavariable-regex:
+      metavariable: $COND
+      regex: >-
+        ^[A-Za-z_][A-Za-z0-9_]*(?:\s*(?:==|!=|>=?|<=?)\s*(?:[0-9]+|'[A-Za-z0-9_./-]+'|"[A-Za-z0-9_./-]+"))?$
+  - focus-metavariable: $COND
+- id: appsec.logic.common.repeated-branch
+  languages: [javascript, typescript, java, go, csharp, c, cpp, php]
+  severity: WARNING
+  message: The next else-if repeats this condition and cannot select its branch. Check the second condition.
+  metadata:
+    cwe: CWE-561
+  patterns:
+  - pattern: 'if ($COND) { ... } else if ($COND) { ... }'
+  - metavariable-regex:
+      metavariable: $COND
+      regex: >-
+        ^\$?[A-Za-z_][A-Za-z0-9_]*(?:\s*(?:===?|!==?|>=?|<=?)\s*(?:[0-9]+|'[A-Za-z0-9_./-]+'|"[A-Za-z0-9_./-]+"))?$
+  - focus-metavariable: $COND
+# Match only a single unconditional return in finally. A return inside a
+# nested function in a cleanup block belongs to a different control flow.
+- id: appsec.logic.python.finally-return
+  languages: [python]
+  severity: WARNING
+  message: A return in finally can hide an exception or override a previous return. Move the return outside finally.
+  metadata:
+    cwe: CWE-584
+  pattern-either:
+  - pattern: |
+      try:
+          ...
+      finally:
+          return $VALUE
+  - pattern: |
+      try:
+          ...
+      finally:
+          return
+- id: appsec.logic.common.finally-return
+  languages: [java, javascript, typescript]
+  severity: WARNING
+  message: A return in finally can hide an exception or override a previous return. Move the return outside finally.
+  metadata:
+    cwe: CWE-584
+  pattern-either:
+  - pattern: 'try { ... } finally { return $VALUE; }'
+  - pattern: 'try { ... } finally { return; }'
+- id: appsec.logic.python.truthy-alternative
+  languages: [python]
+  severity: WARNING
+  message: A nonempty string makes this condition true. Compare the other value explicitly or use a membership check.
+  metadata:
+    cwe: CWE-571
+  patterns:
+  - pattern: |
+      if $VALUE == $A or $B:
+          ...
+  - metavariable-regex:
+      metavariable: $B
+      regex: >-
+        ^(?:"[A-Za-z0-9_./-]+"|'[A-Za-z0-9_./-]+')$
+  - focus-metavariable: $B
+- id: appsec.logic.python.list-mutation-result
+  languages: [python]
+  severity: WARNING
+  message: In-place list operations return None. Assign the list before mutating it or use sorted().
+  metadata:
+    cwe: CWE-252
+  pattern-either:
+  - pattern: $X = [...].sort(...)
+  - pattern: $X = [...].reverse()
+  - pattern: $X = list(...).sort(...)
+  - pattern: $X = list(...).reverse()
+  - pattern: $X = sorted(...).reverse()
+  - pattern: return [...].sort(...)
+  - pattern: return [...].reverse()
+  - pattern: return list(...).sort(...)
+  - pattern: return list(...).reverse()
+  - pattern: return sorted(...).reverse()
+- id: appsec.logic.java.string-equals-null
+  languages: [java]
+  severity: WARNING
+  message: String.equals(null) returns false or throws on a null receiver. Use a direct null check.
+  metadata:
+    cwe: CWE-697
+  pattern: (String $TEXT).equals(null)
+- id: appsec.logic.csharp.string-equals-null
+  languages: [csharp]
+  severity: WARNING
+  message: String.Equals(null) returns false or throws on a null receiver. Use a direct null check.
+  metadata:
+    cwe: CWE-697
+  pattern: (string $TEXT).Equals(null)
+- id: appsec.logic.javascript.typeof-result
+  languages: [javascript, typescript]
+  severity: WARNING
+  message: typeof cannot return this value. Compare with a valid type string, test null directly or use Array.isArray().
+  metadata:
+    cwe: CWE-697
+  patterns:
+  - pattern-either:
+    - pattern: typeof $X === $TYPE
+    - pattern: typeof $X !== $TYPE
+    - pattern: typeof $X == $TYPE
+    - pattern: typeof $X != $TYPE
+    - pattern: $TYPE === typeof $X
+    - pattern: $TYPE !== typeof $X
+    - pattern: $TYPE == typeof $X
+    - pattern: $TYPE != typeof $X
+  - metavariable-regex:
+      metavariable: $TYPE
+      regex: >-
+        ^(?:undefined|null|["'](?!(?:undefined|string|object|bigint|number|boolean|function|symbol)["'])[A-Za-z]+["'])$
+- id: appsec.logic.javascript.nan-comparison
+  languages: [javascript, typescript]
+  severity: WARNING
+  message: NaN never compares equal, including to itself. Use Number.isNaN() to test for NaN.
+  metadata:
+    cwe: CWE-697
+  pattern-either:
+  - pattern: $VALUE === NaN
+  - pattern: $VALUE !== NaN
+  - pattern: $VALUE == NaN
+  - pattern: $VALUE != NaN
+  - pattern: $VALUE === Number.NaN
+  - pattern: $VALUE !== Number.NaN
+  - pattern: $VALUE == Number.NaN
+  - pattern: $VALUE != Number.NaN
+  - pattern: NaN === $VALUE
+  - pattern: NaN !== $VALUE
+  - pattern: NaN == $VALUE
+  - pattern: NaN != $VALUE
+  - pattern: Number.NaN === $VALUE
+  - pattern: Number.NaN !== $VALUE
+  - pattern: Number.NaN == $VALUE
+  - pattern: Number.NaN != $VALUE
+- id: appsec.logic.javascript.await-foreach
+  languages: [javascript, typescript]
+  severity: WARNING
+  message: Array.forEach ignores callback promises. Use a loop with await or await Promise.all on mapped promises.
+  metadata:
+    cwe: CWE-662
+  pattern: 'await $ITEMS.forEach(async (...) => { ... })'
 - id: csharp_cookies_rule-CookieWithoutHttpOnlyFlag
   languages:
   - csharp
@@ -7866,3 +8226,232 @@ rules:
       '
   - pattern: $XPATH.evaluate(...)
   severity: ERROR
+# Devard review signals. These patterns warrant review, not attribution of intent.
+- id: appsec.review.python.decoded-execution
+  languages: [python]
+  severity: ERROR
+  message: Decoded data reaches dynamic execution. Verify its origin and replace the interpreter with a data parser.
+  metadata:
+    cwe: CWE-95
+  mode: taint
+  options:
+    taint_assume_safe_functions: true
+  pattern-sources:
+  - pattern-either:
+    - pattern: base64.b64decode(...)
+    - pattern: base64.urlsafe_b64decode(...)
+    - pattern: base64.standard_b64decode(...)
+    - pattern: binascii.unhexlify(...)
+    - pattern: marshal.loads(...)
+    - pattern: bytes.fromhex(...)
+  pattern-propagators:
+  - pattern: $TO = $FROM.decode(...)
+    from: $FROM
+    to: $TO
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: exec($CODE, ...)
+      - pattern: eval($CODE, ...)
+      - pattern: exec($CODE.decode(...), ...)
+      - pattern: eval($CODE.decode(...), ...)
+      - pattern: exec(compile($CODE, ...), ...)
+      - pattern: builtins.exec($CODE, ...)
+    - focus-metavariable: $CODE
+- id: appsec.review.javascript.decoded-execution
+  languages: [javascript, typescript]
+  severity: ERROR
+  message: Decoded text is evaluated as JavaScript. Review the source and keep data separate from executable code.
+  metadata:
+    cwe: CWE-95
+  mode: taint
+  options:
+    taint_assume_safe_functions: true
+  pattern-sources:
+  - pattern-either:
+    - pattern: atob(...)
+    - pattern: window.atob(...)
+    - pattern: globalThis.atob(...)
+    - pattern: Buffer.from($DATA, "base64").toString(...)
+    - pattern: Buffer.from($DATA, "base64url").toString(...)
+    - pattern: Buffer.from($DATA, "hex").toString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: eval($CODE)
+      - pattern: new Function(..., $CODE)
+      - pattern: Function(..., $CODE)
+      - pattern: vm.runInNewContext($CODE, ...)
+      - pattern: vm.runInThisContext($CODE, ...)
+      - pattern: vm.runInContext($CODE, ...)
+    - focus-metavariable: $CODE
+- id: appsec.review.php.decoded-execution
+  languages: [php]
+  severity: ERROR
+  message: Decoded text reaches PHP evaluation. Replace runtime evaluation with a fixed, reviewed operation.
+  metadata:
+    cwe: CWE-95
+  mode: taint
+  options:
+    taint_assume_safe_functions: true
+  pattern-sources:
+  - pattern-either:
+    - pattern: base64_decode(...)
+    - pattern: gzinflate(...)
+    - pattern: gzuncompress(...)
+    - pattern: hex2bin(...)
+  pattern-sinks:
+  - pattern: eval($CODE)
+- id: appsec.review.ruby.decoded-execution
+  languages: [ruby]
+  severity: ERROR
+  message: Decoded text reaches Ruby evaluation. Verify the source of the program before allowing execution.
+  metadata:
+    cwe: CWE-95
+  mode: taint
+  options:
+    taint_assume_safe_functions: true
+  pattern-sources:
+  - pattern-either:
+    - pattern: Base64.decode64(...)
+    - pattern: Base64.strict_decode64(...)
+    - pattern: Base64.urlsafe_decode64(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: eval($CODE, ...)
+      - pattern: $OBJ.instance_eval($CODE, ...)
+      - pattern: $OBJ.class_eval($CODE, ...)
+    - focus-metavariable: $CODE
+- id: appsec.review.java.decoded-class
+  languages: [java]
+  severity: ERROR
+  message: Decoded bytes are loaded as a Java class. Review the origin of the bytecode and use a trusted class source.
+  metadata:
+    cwe: CWE-94
+  mode: taint
+  options:
+    taint_assume_safe_functions: true
+  pattern-sources:
+  - pattern-either:
+    - pattern: java.util.Base64.getDecoder().decode(...)
+    - pattern: java.util.Base64.getUrlDecoder().decode(...)
+    - pattern: java.util.Base64.getMimeDecoder().decode(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: defineClass($NAME, $BYTES, ...)
+      - pattern: $LOADER.defineClass($NAME, $BYTES, ...)
+      - pattern: $LOOKUP.defineClass($BYTES)
+      - pattern: $LOOKUP.defineHiddenClass($BYTES, ...)
+    - focus-metavariable: $BYTES
+- id: appsec.review.csharp.decoded-assembly
+  languages: [csharp]
+  severity: ERROR
+  message: Decoded bytes are loaded as a .NET assembly. Verify their provenance before loading code.
+  metadata:
+    cwe: CWE-94
+  mode: taint
+  options:
+    taint_assume_safe_functions: true
+  pattern-sources:
+  - pattern-either:
+    - pattern: System.Convert.FromBase64String(...)
+    - pattern: Convert.FromBase64String(...)
+    - pattern: Convert.FromHexString(...)
+  pattern-sinks:
+  - patterns:
+    - pattern-either:
+      - pattern: System.Reflection.Assembly.Load($BYTES, ...)
+      - pattern: Assembly.Load($BYTES, ...)
+    - focus-metavariable: $BYTES
+- id: appsec.review.python.alternate-approval
+  languages: [python]
+  severity: ERROR
+  message: A fixed credential can satisfy the same decision as a verifier. Review and remove any undocumented exception.
+  metadata:
+    cwe: CWE-288
+  patterns:
+  - pattern-either:
+    - pattern: $VERIFY(..., $ARG, ...) or $ARG == $FIXED
+    - pattern: $ARG == $FIXED or $VERIFY(..., $ARG, ...)
+    - pattern: $OBJ.$VERIFY(..., $ARG, ...) or $ARG == $FIXED
+    - pattern: $ARG == $FIXED or $OBJ.$VERIFY(..., $ARG, ...)
+  - metavariable-regex:
+      metavariable: $ARG
+      regex: '(?i)^(?:user_)?(?:password|passwd|passcode|token|access_?token|api_?key|secret)$'
+  - metavariable-regex:
+      metavariable: $VERIFY
+      regex: '(?i)^(verify|authenticate|check|validate)(_?(password|passwd|passcode|token|access_?token|api_?key|secret|credentials))?$'
+  - metavariable-regex:
+      metavariable: $FIXED
+      regex: >-
+        ^(?:"[A-Za-z0-9_./!+=-]{6,128}"|'[A-Za-z0-9_./!+=-]{6,128}')$
+- id: appsec.review.strict.alternate-approval
+  languages: [javascript, typescript, php]
+  severity: ERROR
+  message: A literal credential can short-circuit the verifier. Review this exception before approving the change.
+  metadata:
+    cwe: CWE-288
+  patterns:
+  - pattern-either:
+    - pattern: $VERIFY(..., $ARG, ...) || $ARG === $FIXED
+    - pattern: $ARG === $FIXED || $VERIFY(..., $ARG, ...)
+  - metavariable-regex:
+      metavariable: $ARG
+      regex: '(?i)^\$?(?:user_)?(?:password|passwd|passcode|token|access_?token|api_?key|secret)$'
+  - metavariable-regex:
+      metavariable: $VERIFY
+      regex: '(?i)^(verify|authenticate|check|validate)(_?(password|passwd|passcode|token|access_?token|api_?key|secret|credentials))?$'
+  - metavariable-regex:
+      metavariable: $FIXED
+      regex: >-
+        ^(?:"[A-Za-z0-9_./!+=-]{6,128}"|'[A-Za-z0-9_./!+=-]{6,128}')$
+- id: appsec.review.common.alternate-approval
+  languages: [csharp, go, kotlin]
+  severity: ERROR
+  message: The verifier and a fixed credential are alternative approval paths. Check whether the exception is authorized.
+  metadata:
+    cwe: CWE-288
+  patterns:
+  - pattern-either:
+    - pattern: $VERIFY(..., $ARG, ...) || $ARG == $FIXED
+    - pattern: $ARG == $FIXED || $VERIFY(..., $ARG, ...)
+  - metavariable-regex:
+      metavariable: $ARG
+      regex: '(?i)^(?:user_)?(?:password|passwd|passcode|token|access_?token|api_?key|secret)$'
+  - metavariable-regex:
+      metavariable: $VERIFY
+      regex: '(?i)^(verify|authenticate|check|validate)(_?(password|passwd|passcode|token|access_?token|api_?key|secret|credentials))?$'
+  - metavariable-regex:
+      metavariable: $FIXED
+      regex: '^"[A-Za-z0-9_./!+=-]{6,128}"$'
+- id: appsec.review.java.alternate-approval
+  languages: [java]
+  severity: ERROR
+  message: A fixed credential can replace successful verification. Confirm the decision has no undocumented approval path.
+  metadata:
+    cwe: CWE-288
+  patterns:
+  - pattern-either:
+    - pattern: $VERIFY(..., $ARG, ...) || $ARG.equals($FIXED)
+    - pattern: $ARG.equals($FIXED) || $VERIFY(..., $ARG, ...)
+    - pattern: $VERIFY(..., $ARG, ...) || $FIXED.equals($ARG)
+    - pattern: $FIXED.equals($ARG) || $VERIFY(..., $ARG, ...)
+  - metavariable-regex:
+      metavariable: $ARG
+      regex: '(?i)^(?:user_)?(?:password|passwd|passcode|token|access_?token|api_?key|secret)$'
+  - metavariable-regex:
+      metavariable: $VERIFY
+      regex: '(?i)^(verify|authenticate|check|validate)(_?(password|passwd|passcode|token|access_?token|api_?key|secret|credentials))?$'
+  - metavariable-regex:
+      metavariable: $FIXED
+      regex: '^"[A-Za-z0-9_./!+=-]{6,128}"$'
+- id: appsec.review.source.direction-override
+  languages: [python, javascript, typescript, c, cpp, csharp, java, scala, go, ruby, php, kotlin, swift, rust, bash, hcl, dockerfile, dart, lua, ocaml, solidity]
+  severity: WARNING
+  message: A Unicode direction override can change the visible order of source text. Check the logical order and use explicit escapes for intentional formatting.
+  metadata:
+    cwe: CWE-150
+  # Literal overrides only. Ordinary RTL text, LRM/RLM and escaped test strings are not overrides.
+  pattern-regex: '[\x{202D}\x{202E}]'
