@@ -1,12 +1,12 @@
 """Bounded CycloneDX inventory from real Syft; no inferred dependency versions."""
 
 import json
-import re
 from pathlib import PurePosixPath
 
 from jsonschema import ValidationError
 
 from .schema import validate
+from .versions import version_status
 
 PARSER_VERSION = "syft-cyclonedx-v1"
 LOCKS = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"}
@@ -89,13 +89,7 @@ def parse(report, manifest, scanner_version):
             for name in dotnet_names
         ):
             warnings.append("dotnet_inventory_evidence_missing")
-        if any(
-            not c["version"]
-            or not c["purl"]
-            or c["version"].lower() in {"unknown", "unspecified", "latest"}
-            or re.search(r"[<>=~^*|]|\$\{", c["version"])
-            for c in components
-        ):
+        if any(not c["purl"] or version_status(c["version"]) != "reported" for c in components):
             warnings.append("unresolved_components")
         if not components:
             warnings.append("no_components")

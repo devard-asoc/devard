@@ -307,19 +307,50 @@ class RunCancel(APIView):
 
 class FindingList(APIView):
     def get(self, request, project_id):
+        import uuid
+
         from django.db.models import Q
 
         from .dashboard import finding_metadata
-        from .models import Finding
+        from .models import Finding, Observation
 
         authorize(request.user, project_id)
         query = Finding.objects.filter(project_id=project_id).order_by("id")
+        # A finding may recur under different scanners, severities and CWEs. Keep
+        # run filters on one observation and use the same scope for the result rows.
+        observations = None
+        run_id = request.query_params.get("run_id")
+        if run_id:
+            try:
+                observations = Observation.objects.filter(
+                    attempt__job__run_id=uuid.UUID(run_id),
+                    attempt__job__run__project_id=project_id,
+                )
+            except ValueError:
+                raise serializers.ValidationError("Invalid run_id") from None
+        sources = {
+            "sast": ("semgrep", "codeql"),
+            "sca": ("grype", "trivy", "osv"),
+            "iac": ("checkov",),
+            "secrets": ("gitleaks",),
+        }
         choices = {
             "severity": {"critical", "high", "medium", "low", "info", "unknown"},
             "status": set(Finding.Status.values),
             "disposition": {"active", "false_positive"},
-            "scanner": {"semgrep", "gitleaks", "grype", "syft", "trivy", "osv", "checkov", "codeql", "nuclei", "zap"},
-            "source": {"sast", "sca", "iac", "secrets", "dast"},
+            "scanner": {
+                "semgrep",
+                "gitleaks",
+                "grype",
+                "syft",
+                "trivy",
+                "osv",
+                "checkov",
+                "codeql",
+                "nuclei",
+                "zap",
+            },
+            "source": {*sources, "dast"},
         }
         for name, allowed in choices.items():
             value = request.query_params.get(name)
@@ -328,25 +359,20 @@ class FindingList(APIView):
             if value not in allowed:
                 raise serializers.ValidationError("Invalid " + name)
             if name in {"scanner", "source"}:
-                scanner = {"sast": "semgrep", "sca": "grype", "iac": "checkov", "secrets": "gitleaks"}.get(
-                    value, value
-                )
-                if value == "dast":
+                scanners = sources.get(value, (value,))
+                if observations is not None:
+                    observations = observations.filter(attempt__job__scanner__in=scanners)
+                elif value == "dast":
                     query = query.filter(dynamic_occurrences__isnull=False).distinct()
-                elif value == "codeql":
-                    query = query.filter(Q(codeql_locations__isnull=False) | Q(occurrence__observation__attempt__job__scanner="codeql")).distinct()
-                elif value == "sast":
-                    query = query.filter(Q(occurrence__observation__attempt__job__scanner__in=["semgrep", "codeql"]) | Q(codeql_locations__isnull=False)).distinct()
-                elif value == "sca":
-                    query = query.filter(
-                        occurrence__observation__attempt__job__scanner__in=["grype", "trivy", "osv"]
-                    ).distinct()
                 elif value in {"nuclei", "zap"}:
                     query = query.filter(dynamic_occurrences__run__scanner=value).distinct()
                 else:
-                    query = query.filter(
-                        occurrence__observation__attempt__job__scanner=scanner
-                    ).distinct()
+                    criterion = Q(occurrence__observation__attempt__job__scanner__in=scanners)
+                    if "codeql" in scanners:
+                        criterion |= Q(codeql_locations__isnull=False)
+                    query = query.filter(criterion).distinct()
+            elif name == "severity" and observations is not None:
+                observations = observations.filter(severity=value)
             else:
                 query = query.filter(**{name: value})
         active_only = request.query_params.get("active_only")
@@ -358,27 +384,26 @@ class FindingList(APIView):
         if len(search) > 200:
             raise serializers.ValidationError("Search is too long")
         if search:
+            if observations is not None:
+                cwes = Q(
+                    id__in=observations.filter(location__cwes__icontains=search).values(
+                        "occurrence__finding_id"
+                    )
+                )
+            else:
+                cwes = Q(codeql_locations__cwes__icontains=search) | Q(
+                    occurrence__observation__location__cwes__icontains=search
+                )
             query = query.filter(
                 Q(title__icontains=search)
                 | Q(path__icontains=search)
                 | Q(rule_id__icontains=search)
-                | Q(codeql_locations__cwes__icontains=search)
-                | Q(occurrence__observation__location__cwes__icontains=search)
+                | cwes
             ).distinct()
-        run_id = request.query_params.get("run_id")
-        if run_id:
-            import uuid
-
-            try:
-                query = query.filter(
-                    occurrence__observation__attempt__job__run_id=uuid.UUID(run_id)
-                ).distinct()
-            except ValueError:
-                raise serializers.ValidationError("Invalid run_id") from None
+        if observations is not None:
+            query = query.filter(id__in=observations.values("occurrence__finding_id"))
         cursor = request.query_params.get("cursor")
         if cursor:
-            import uuid
-
             try:
                 query = query.filter(id__gt=uuid.UUID(cursor))
             except ValueError:
@@ -386,7 +411,7 @@ class FindingList(APIView):
         rows = list(query[:101])
         return Response(
             {
-                "results": finding_metadata(rows[:100]),
+                "results": finding_metadata(rows[:100], observations=observations),
                 "next_cursor": str(rows[99].id) if len(rows) > 100 else None,
             }
         )
@@ -500,7 +525,7 @@ class ArtifactDownload(APIView):
 
 class RunJobs(APIView):
     def get(self, request, id):
-        from .job_progress import last_heartbeat, run_progress, semgrep_coverage
+        from .job_progress import job_finding_counts, last_heartbeat, run_progress, semgrep_coverage
         from .models import Artifact, ScannerJob
 
         run = ScanRun.objects.filter(id=id, project__in=accessible_projects(request.user)).first()
@@ -516,13 +541,15 @@ class RunJobs(APIView):
             if can_download:
                 reports[attempt_id] = report_id
             progress[str(attempt_id)].append({"stage": "report_received", "timestamp": created})
-        jobs = []
-        for job in (
+        rows = list(
             ScannerJob.objects.filter(run=run)
             .prefetch_related("attempts")
             .select_related("input_artifact")
             .order_by("created_at", "id")
-        ):
+        )
+        counts = job_finding_counts(run) if any(j.status == "succeeded" for j in rows) else {}
+        jobs = []
+        for job in rows:
             attempts = [
                 {
                     "id": attempt.id,
@@ -552,6 +579,13 @@ class RunJobs(APIView):
                     "scanner": job.scanner,
                     "status": job.status,
                     "coverage": job.coverage,
+                    **(
+                        {"severity_counts": counts[job.id]}
+                        if job.status == "succeeded"
+                        and job.coverage in {"complete", "partial"}
+                        and job.scanner not in {"syft", "sbom-import"}
+                        else {}
+                    ),
                     "required": job.required,
                     "depends_on": job.depends_on_id,
                     "input_artifact_sha256": job.input_artifact.sha256

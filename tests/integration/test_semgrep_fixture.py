@@ -30,6 +30,13 @@ def test_semgrep_constant_fixture_survives_ingest_and_finding_detail(settings, t
         "two.js": "eval('2 + 2');\n",
         "three.ts": "eval('3 + 3');\n",
         "clean.py": "print(4 + 4)\n",
+        # Parsed as text only. No Java compilation, database URL or actual connection.
+        "Example.java": (
+            "class Example { void demo(String url, String user) throws Exception {\n"
+            '  java.sql.DriverManager.getConnection(url, user, "");\n'
+            "} }\n"
+        ),
+        "Plain.java": "class Plain { int value() { return 2 + 2; } }\n",
     }
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as z:
@@ -72,7 +79,11 @@ def test_semgrep_constant_fixture_survives_ingest_and_finding_detail(settings, t
     )
     native = json.loads(proc.stdout)
     assert not native["errors"]
-    assert sorted(item["path"] for item in native["results"]) == ["one.py", "three.ts", "two.js"]
+    # Several rules may match the same expression. Check the files separately
+    # from the ingestion count so that a second matching rule isn't a failure.
+    assert {item["path"] for item in native["results"]} == {
+        "Example.java", "one.py", "three.ts", "two.js"
+    }
     execution.store_report(attempt, proc.stdout)
     execution.finalize(attempt, {"exit_code": 0, "outcome": "completed"})
     run.refresh_from_db()
@@ -83,6 +94,10 @@ def test_semgrep_constant_fixture_survives_ingest_and_finding_detail(settings, t
     detail = client.get(f"/api/v1/scan-runs/{run.id}")
     assert detail.status_code == 200
     assert detail.data["scanner_profile"]["semgrep_language_counts"]["python"] > 0
+    assert detail.data["scanner_profile"]["semgrep_language_counts"]["java"] > 0
+    job = client.get(f"/api/v1/scan-runs/{run.id}/jobs").data["results"][0]
+    assert sum(job["severity_counts"].values()) == len(native["results"])
+    assert job["attempt"]["semgrep_coverage"]["scanned_files"] == len(sources)
     for finding in Finding.objects.all():
         response = client.get(f"/api/v1/findings/{finding.id}")
         assert response.status_code == 200

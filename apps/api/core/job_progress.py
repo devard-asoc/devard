@@ -3,9 +3,10 @@
 from collections import defaultdict
 from datetime import timedelta
 
+from django.db.models import Count
 from rest_framework.exceptions import ValidationError
 
-from .models import OutboxEvent
+from .models import Observation, OutboxEvent
 
 LEASE_DURATION = timedelta(seconds=60)
 STAGES = {"inputs_ready", "database_ready", "analyzing"}
@@ -58,6 +59,21 @@ def run_progress(run):
             item["language"] = event.payload["language"]
         result[event.payload["attempt_id"]].append(item)
     return result
+
+
+def job_finding_counts(run):
+    """Use the severity recorded in this run, independent of later project triage."""
+    grouped = (
+        Observation.objects.filter(
+            attempt__job__run=run, occurrence__finding__project_id=run.project_id
+        )
+        .values("attempt__job_id", "severity")
+        .annotate(count=Count("occurrence__finding_id", distinct=True))
+    )
+    counts = defaultdict(dict)
+    for item in grouped:
+        counts[item["attempt__job_id"]][item["severity"]] = item["count"]
+    return counts
 
 
 def semgrep_coverage(run):

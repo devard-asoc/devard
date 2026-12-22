@@ -15,6 +15,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from scanners.adapters.syft.versions import version_status
+
 from .authorization import authorize
 from .models import (
     SBOM,
@@ -93,7 +95,7 @@ def normalize(raw):
                 licenses.append(value)
             rows.append({"ref": ref, "name": name, "version": version, "purl": purl, "licenses": sorted(set(licenses))})
             canonical.append({key: item[key] for key in ("type", "bom-ref", "group", "name", "version", "purl", "cpe", "licenses", "hashes", "properties") if key in item})
-            if not version or not purl:
+            if not purl or version_status(version) != "reported":
                 warnings.add("unresolved_components")
         if not isinstance(dependencies, list) or len(dependencies) > 50000:
             raise ValueError()

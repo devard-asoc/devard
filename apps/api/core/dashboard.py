@@ -31,42 +31,61 @@ def counts(query, field="severity"):
     }
 
 
-def finding_metadata(rows):
+def finding_metadata(rows, *, observations=None):
     """Bounded page enrichment without snippets or raw reports."""
     ids = [f.id for f in rows]
+    scoped = observations is not None
+    if not scoped:
+        observations = Observation.objects.all()
     observations = (
-        Observation.objects.filter(occurrence__finding_id__in=ids)
-        .values("occurrence__finding_id", "provenance", "location")
-        .order_by("-created_at")
+        observations.filter(occurrence__finding_id__in=ids)
+        .values(
+            "occurrence__finding_id",
+            "attempt__job__scanner" if scoped else "provenance",
+            "location",
+            "severity",
+        )
+        .order_by("-created_at", "-id")
     )
     details = {}
     for o in observations:
         meta = details.setdefault(
             o["occurrence__finding_id"],
-            {"scanners": set(), "cwes": set(), "start_line": o["location"].get("start_line")},
+            {
+                "scanners": set(),
+                "cwes": set(),
+                "start_line": o["location"].get("start_line"),
+                "severity": o["severity"],
+            },
         )
-        meta["scanners"].add(o["provenance"].get("scanner", "unknown"))
+        scanner = (
+            o["attempt__job__scanner"] if scoped else o["provenance"].get("scanner", "unknown")
+        )
+        meta["scanners"].add(scanner)
         meta["cwes"].update(o["location"].get("cwes", []))
-    from .models import CodeQLLocation
-    for o in CodeQLLocation.objects.filter(finding_id__in=ids):
-        meta = details.setdefault(o.finding_id, {"scanners":set(), "cwes":set(), "start_line":o.start_line})
-        meta["scanners"].add("codeql")
-        meta["cwes"].update(o.cwes)
-    from .dast_models import DastOccurrence
+    if not scoped:
+        from .dast_models import DastOccurrence
+        from .models import CodeQLLocation
 
-    for o in DastOccurrence.objects.filter(finding_id__in=ids).select_related("run"):
-        meta = details.setdefault(
-            o.finding_id, {"scanners": set(), "cwes": set(), "start_line": None}
-        )
-        meta["scanners"].add(o.run.scanner)
-        if o.cwe:
-            meta["cwes"].add(o.cwe)
+        for o in CodeQLLocation.objects.filter(finding_id__in=ids):
+            meta = details.setdefault(
+                o.finding_id, {"scanners": set(), "cwes": set(), "start_line": o.start_line}
+            )
+            meta["scanners"].add("codeql")
+            meta["cwes"].update(o.cwes)
+        for o in DastOccurrence.objects.filter(finding_id__in=ids).select_related("run"):
+            meta = details.setdefault(
+                o.finding_id, {"scanners": set(), "cwes": set(), "start_line": None}
+            )
+            meta["scanners"].add(o.run.scanner)
+            if o.cwe:
+                meta["cwes"].add(o.cwe)
     return [
         dict(
             id=f.id,
             project_id=f.project_id,
             title=f.title,
-            severity=f.severity,
+            severity=details[f.id]["severity"] if scoped else f.severity,
             rule_id=f.rule_id,
             path=f.path,
             status=f.status,

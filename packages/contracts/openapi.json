@@ -11011,6 +11011,14 @@
               "string",
               "null"
             ]
+          },
+          "severity_counts": {
+            "type": "object",
+            "description": "Distinct findings per recorded severity for this job. Omitted before results are available and for inventory-only jobs.",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "required": [
@@ -11181,6 +11189,18 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "unresolved_version_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing_purl_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unresolved_component_count": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -11225,6 +11245,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "version_status": {
+            "type": "string",
+            "enum": [
+              "reported",
+              "missing",
+              "placeholder",
+              "variable",
+              "range"
+            ]
           }
         },
         "required": [

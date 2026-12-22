@@ -77,10 +77,39 @@ def test_dotnet_source_without_inventory_inputs_is_not_clean():
 @pytest.mark.parametrize("evidence", ["packages.lock.json", "App.deps.json", "App.DLL"])
 def test_dotnet_inventory_inputs_remove_missing_input_warning_only(evidence):
     manifest = [{"path": "src/App/App.vbproj"}, {"path": "src/App/" + evidence}]
-    package = component(name="Newtonsoft.Json", version="13.0.3", purl="pkg:nuget/Newtonsoft.Json@13.0.3")
+    package = component(
+        name="Newtonsoft.Json", version="13.0.3", purl="pkg:nuget/Newtonsoft.Json@13.0.3"
+    )
     inventory = parse(report([package]), manifest, "1.57.2")
     assert inventory["coverage"] == "complete"
     assert "dotnet_inventory_evidence_missing" not in inventory["warnings"]
     empty = parse(report([]), manifest, "1.57.2")
     assert empty["coverage"] == "unsupported"
     assert empty["warnings"] == ["no_components"]
+
+
+@pytest.mark.parametrize(
+    "version, status",
+    [
+        (None, "missing"),
+        (" ", "missing"),
+        ("UNKNOWN", "placeholder"),
+        ("Latest", "placeholder"),
+        ("NOASSERTION", "placeholder"),
+        ("${project.version}", "variable"),
+        ("(,1.2]", "range"),
+        ("[1.0,2.0)", "range"),
+        ("^2.0.0", "range"),
+        ("[1.0]", "reported"),
+        ("1.6.7-rc2", "reported"),
+        ("2:1.1.3-2+deb12u2", "reported"),
+    ],
+)
+def test_version_status_keeps_the_original_evidence(version, status):
+    from scanners.adapters.syft.versions import version_status
+
+    assert version_status(version) == status
+    if version is not None:
+        inventory = parse(report([component(version=version)]), [], "1.57.2")
+        assert ("unresolved_components" in inventory["warnings"]) == (status != "reported")
+        assert inventory["components"][0]["version"] == version
