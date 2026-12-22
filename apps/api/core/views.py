@@ -211,6 +211,35 @@ class RunCreate(APIView):
         return Response(run_metadata(run), status=201 if created else 200)
 
 
+def input_summary(manifest):
+    """Describe the stored file types, independently of scanner applicability."""
+    if not manifest or not all(
+        isinstance(row, dict) and isinstance(row.get("path"), str) and row["path"]
+        for row in manifest
+    ):
+        return None
+    js = {"js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts", "es", "es6"}
+    markup = {"vue", "html", "htm", "xhtm", "xhtml"}
+    readmes = {"readme", "readme.md", "readme.rst", "readme.txt", "readme.markdown"}
+    docs = {"md", "markdown", "rst"}
+    scripts = pages = 0
+    documentation_only = True
+    for row in manifest:
+        name = row["path"].rsplit("/", 1)[-1].lower()
+        stem, _, suffix = name.rpartition(".")
+        extension = suffix if stem else ""
+        scripts += extension in js
+        pages += extension in markup
+        documentation_only &= name in readmes or extension in docs
+    return {
+        "file_count": len(manifest),
+        "documentation_only": documentation_only,
+        "readme_only": len(manifest) == 1 and name in readmes,
+        "javascript_files": scripts,
+        "markup_files": pages,
+    }
+
+
 class RunDetail(APIView):
     def get(self, request, id):
         run = (
@@ -232,11 +261,15 @@ class RunDetail(APIView):
         # Explain historical coverage from the saved snapshot, without exposing
         # file names or recalculating applicability with today's rules.
         if (
-            run.status == "partial"
+            run.status in {"partial", "failed"}
             and has_permission(request.user, run.project, "source:read")
             and isinstance(run.snapshot.manifest, list)
         ):
-            result["snapshot_file_count"] = len(run.snapshot.manifest)
+            if run.status == "partial":
+                result["snapshot_file_count"] = len(run.snapshot.manifest)
+            summary = input_summary(run.snapshot.manifest)
+            if summary:
+                result["input_summary"] = summary
         if run.snapshot.origin.get("kind") == "gitlab":
             from .ci import pipeline_progress
 

@@ -108,6 +108,33 @@ it('distinguishes an omitted file count from a saved zero', () => {
   expect(renderRun('partial', 0)).toContain('В снимке нет файлов.');
 });
 
+const documentation = {
+  file_count: 1, documentation_only: true, readme_only: true, javascript_files: 0, markup_files: 0,
+};
+
+it('explains a README-only snapshot before coverage details without claiming there are no findings', () => {
+  const page = renderRun('partial', 1, savedJobs, {input_summary: documentation}, true);
+  const intro = page.split('id="run-coverage-title"')[0];
+  expect(intro).toContain('В снимке только README.');
+  expect(intro).toContain('Исходного кода приложения в снимке нет');
+  expect(intro).toContain('безопасность кода не проверена');
+  expect(intro).toContain('Загрузите архив с исходным кодом');
+  expect(page).toContain('Сохранённая запись');
+  expect(page).toContain('Для профиля Semgrep подходит 0 файлов из 1');
+});
+
+it('distinguishes documentation from a README and never infers either from a file count', () => {
+  const page = renderRun('partial', 2, savedJobs, {
+    input_summary: {...documentation, readme_only: false, file_count: 2},
+    source: {kind: 'gitlab', instance_url: '', remote_project_id: 1, repository_path: 'sample',
+      ref: 'main', commit_sha: 'abc', tree_sha: 'def', web_url: ''},
+  });
+  expect(page).toContain('В снимке только документация.');
+  expect(page).toContain('Выберите ветку или коммит с исходным кодом');
+  expect(page).not.toContain('только README');
+  expect(renderRun('partial', 1)).not.toContain('Исходного кода приложения в снимке нет');
+});
+
 it('links each scanner to its own job card and describes skipped jobs as final', () => {
   const page = renderRun('partial');
   const cards = page.match(/<article\b.*?<\/article>/gs) ?? [];
@@ -177,6 +204,43 @@ function failedJob(scanner: string, code: string, exitCode: number | null): Job 
   };
   return {...job(scanner, scanner, 'failed', 'error'), attempt, attempts: [attempt]};
 }
+
+function javascriptFailure(code = 'codeql_no_extracted_code', exit = 32) {
+  const item = failedJob('codeql', code, exit);
+  item.attempt!.progress = [{stage: 'codeql_database', language: 'javascript', timestamp: '2026-01-01T12:02:00Z'}];
+  return item;
+}
+
+it('explains a JavaScript extraction failure at the top and preserves successful results', () => {
+  const page = renderRun('failed', 10, [
+    javascriptFailure(), job('ok', 'semgrep', 'succeeded', 'complete'), syft,
+  ], {
+    input_summary: {file_count: 10, documentation_only: false, readme_only: false, javascript_files: 2, markup_files: 7},
+  }, true);
+  const intro = page.split('id="run-failures-title"')[0];
+  expect(intro).toContain('CodeQL не извлёк код JavaScript/TypeScript');
+  expect(intro).toContain('Код завершения — 32. При нехватке памяти CodeQL возвращает 99.');
+  expect(intro).toContain('Всего файлов в снимке — 10, из них JavaScript/TypeScript — 2, HTML/Vue — 7.');
+  expect(intro).toContain('Результаты других проверок сохранены (Semgrep)');
+  expect(intro).not.toContain('Syft');
+  expect(page).toContain('Код завершения процесса — 32.');
+  expect(page).toContain('Сохранённая запись');
+});
+
+it('uses stage evidence without disclosing withheld input counts or inventing successful jobs', () => {
+  const intro = renderRun('failed', 10, [javascriptFailure('runner_error')]).split('id="run-failures-title"')[0];
+  expect(intro).toContain('CodeQL не извлёк код JavaScript/TypeScript');
+  expect(intro).not.toMatch(/Всего файлов|HTML\/Vue|Результаты других проверок|undefined/);
+});
+
+it('only attributes extraction to the last failed CodeQL database stage', () => {
+  const multilingual = javascriptFailure();
+  multilingual.attempt!.progress!.push({stage: 'codeql_database', language: 'python', timestamp: '2026-01-01T12:03:00Z'});
+  for (const item of [multilingual, failedJob('codeql', 'runner_error', 32), javascriptFailure('report_validation_failed'),
+    javascriptFailure('codeql_out_of_memory', 99), {...javascriptFailure(), status: 'succeeded'}]) {
+    expect(renderRun('failed', undefined, [item])).not.toContain('не извлёк код JavaScript/TypeScript');
+  }
+});
 
 it('separates rejected reports from runner errors even when the process exit code is zero', () => {
   const page = renderRun('failed', undefined, [

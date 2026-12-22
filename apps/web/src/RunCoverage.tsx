@@ -48,6 +48,44 @@ export function diagnosticMessage(job: CoverageJob, attempt: Attempt) {
   return null;
 }
 
+function failedJavaScriptExtraction(job: CoverageJob) {
+  const {attempt} = job;
+  if (job.scanner !== 'codeql' || job.status !== 'failed' || attempt?.status !== 'failed' ||
+      attempt.exit_code !== 32 || !['runner_error', 'codeql_no_extracted_code'].includes(attempt.diagnostic_code)) {
+    return false;
+  }
+  // A multilingual run can have passed the JavaScript stage before another language failed.
+  const last = attempt.progress?.at(-1);
+  return last?.stage === 'codeql_database' && last.language === 'javascript';
+}
+
+export function RunExplanation({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
+  if (run.status !== 'partial' && run.status !== 'failed') return null;
+  const input = run.input_summary;
+  const docs = input?.readme_only || input?.documentation_only;
+  const extraction = jobs.some(failedJavaScriptExtraction);
+  if (!docs && !extraction) return null;
+
+  const saved = jobs.filter(job => job.status === 'succeeded' &&
+    (job.coverage === 'complete' || job.coverage === 'partial')).map(job => names[job.scanner]).filter(Boolean);
+  return <>
+    {docs && <p className="notice" role="note">
+      <strong>{input.readme_only ? 'В снимке только README.' : 'В снимке только документация.'}</strong>{' '}
+      Исходного кода приложения в снимке нет. Даже если находок нет, безопасность кода не проверена.{' '}
+      {run.source.kind === 'gitlab'
+        ? 'Выберите ветку или коммит с исходным кодом и повторите проверку.'
+        : 'Загрузите архив с исходным кодом и повторите проверку.'}
+    </p>}
+    {extraction && <p className="notice" role="note">
+      <strong>CodeQL не извлёк код JavaScript/TypeScript для анализа.</strong>{' '}
+      Последний записанный этап — создание базы CodeQL. Код завершения — 32. При нехватке памяти CodeQL возвращает 99.{' '}
+      {input && !docs && <>Всего файлов в снимке — {input.file_count}, из них JavaScript/TypeScript — {input.javascript_files}, HTML/Vue — {input.markup_files}.{' '}</>}
+      {saved.length > 0 && <>Результаты других проверок сохранены ({saved.join(', ')}).{' '}</>}
+      Покрытие запуска неполное.
+    </p>}
+  </>;
+}
+
 export function RunApplicability({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
   const represented = new Set([
     ...jobs.map(job => job.scanner),

@@ -10370,6 +10370,37 @@
                 }
               }
             }
+          },
+          "input_summary": {
+            "type": "object",
+            "properties": {
+              "file_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "documentation_only": {
+                "type": "boolean"
+              },
+              "readme_only": {
+                "type": "boolean"
+              },
+              "javascript_files": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "markup_files": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "file_count",
+              "documentation_only",
+              "readme_only",
+              "javascript_files",
+              "markup_files"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

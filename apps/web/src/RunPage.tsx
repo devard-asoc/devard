@@ -9,7 +9,7 @@ import {GatePanel} from './GatePanel';
 import {SBOMPanel} from './SBOMPanel';
 import {useRunEvents} from './useRunEvents';
 import {ScannerActivity} from './ScannerActivity';
-import {databaseMessage,diagnosticMessage,RunApplicability,RunCoverage,RunFailures,semgrepSummary} from './RunCoverage';
+import {databaseMessage,diagnosticMessage,RunApplicability,RunCoverage,RunExplanation,RunFailures,semgrepSummary} from './RunCoverage';
 
 export function timestamp(value:string|null){return value?new Date(value).toLocaleString('ru-RU'):'—';}
 export function duration(run:Run){
@@ -40,6 +40,7 @@ function RunContent({id}:{id:string}){
  <section className="card"><h2>{r.ci?'Статический анализ':'Состояние запуска'}</h2><p role="status"><span className={'badge '+r.status}>{statuses[r.status]??r.status}</span></p>
  {r.status==='preparing'&&<p className="notice">Запуск сохранён и ожидает разрешения оркестратора. Анализ ещё не начался. При длительном ожидании обратитесь к администратору.</p>}
  {r.status==='pending'&&<p className="notice">Для запуска требуется настроенный и проверенный профиль сканера. Обратитесь к администратору.</p>}
+ <RunExplanation run={r} jobs={jobs.isSuccess ? jobs.data.results : []}/>
  {jobs.isSuccess&&<>
    {r.status==='partial'&&<RunCoverage jobs={jobs.data.results} fileCount={r.snapshot_file_count}/>}
    {(r.status==='failed'||r.status==='timed_out')&&<RunFailures jobs={jobs.data.results}/>}

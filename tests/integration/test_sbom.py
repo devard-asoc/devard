@@ -132,10 +132,12 @@ def test_partial_run_explains_empty_inventory_without_revealing_source_paths(job
     listing = api.get(f"/api/v1/projects/{run.project_id}/scan-runs")
     assert listing.status_code == 200
     assert b"snapshot_file_count" not in listing.content
+    assert b"input_summary" not in listing.content
     detail = api.get(url)
     assert detail.status_code == 200
     assert (detail.data["status"], detail.data["coverage"]) == ("partial", "partial")
     assert detail.data["snapshot_file_count"] == 2
+    assert detail.data["input_summary"]["documentation_only"] is False
     assert detail.data["not_applicable_scanners"] == ["codeql", "osv"]
     assert b"private-config-value" not in detail.content
     assert b"private.pdf" not in detail.content and b"inventory.csv" not in detail.content
@@ -149,7 +151,27 @@ def test_partial_run_explains_empty_inventory_without_revealing_source_paths(job
     restricted = api.get(url)
     assert restricted.status_code == 200
     assert "snapshot_file_count" not in restricted.data
+    assert "input_summary" not in restricted.data
     assert b"private.pdf" not in restricted.content
+    api.force_authenticate(developer)
+    snapshot.manifest = [{"path": "README.md"}]
+    snapshot.save(update_fields=["manifest"])
+    assert api.get(url).data["input_summary"] == {
+        "file_count": 1, "readme_only": True, "documentation_only": True,
+        "javascript_files": 0, "markup_files": 0,
+    }
+    run.status = "failed"
+    run.save(update_fields=["status"])
+    snapshot.manifest = [{"path": p} for p in ("private/app.JS", "index.html", "lib.ts", "private.md")]
+    snapshot.save(update_fields=["manifest"])
+    failed = api.get(url)
+    assert b"private" not in failed.content
+    assert failed.data["input_summary"] == {
+        "file_count": 4, "readme_only": False, "documentation_only": False,
+        "javascript_files": 2, "markup_files": 1,
+    }
+    api.force_authenticate(viewer)
+    assert "input_summary" not in api.get(url).data
     api.force_authenticate(developer)
     snapshot.manifest = {}
     snapshot.save(update_fields=["manifest"])
