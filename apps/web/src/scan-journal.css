@@ -1,0 +1,65 @@
+.scan-journal {
+  container-type: inline-size;
+  min-width: 0;
+  color: #e1e7f0;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+details.scan-journal { margin: 6px 0; }
+td.journal-row { border-top: 0; padding-top: 0; }
+.scan-journal > summary { color: var(--accent); font-weight: 550; }
+.scan-journal[open] > summary { margin-bottom: 12px; }
+.scan-journal .journal-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.scan-journal .journal-controls select,
+.scan-journal .journal-controls button {
+  width: auto;
+  max-width: 100%;
+  font-size: 12px;
+  padding: 8px 11px;
+}
+.scan-journal .journal-controls label { display: flex; align-items: center; gap: 7px; margin: 0; }
+.scan-journal .journal-controls input { margin: 0; }
+.scan-journal .journal-controls > span { margin-right: auto; color: var(--muted); font-size: 12px; }
+.scan-journal .journal-live { color: #83e3c3; }
+.scan-journal ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: min(28rem, 60vh);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #0e1625;
+}
+.scan-journal ol:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scan-journal li {
+  display: grid;
+  align-items: start;
+  gap: 8px 16px;
+  grid-template-columns: 3.5em 6.5em 11em minmax(0, 1fr);
+  padding: 12px 16px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.scan-journal li + li { border-top: 1px solid var(--border); }
+.scan-journal .journal-index { color: var(--accent); }
+.scan-journal li small { display: block; margin: 2px 0 0; font-size: 12px; color: #a5b3c9; }
+.scan-journal li.has-issue { background: #211f22; box-shadow: inset 3px 0 #e6ad56; }
+.scan-journal .has-issue .journal-detail > span,
+.scan-journal .has-issue .journal-reason { color: #f2cc8f; }
+@container (max-width: 640px) {
+  .scan-journal li { grid-template-columns: auto auto 1fr; gap: 6px 12px; padding: 10px 12px; }
+  .scan-journal .journal-detail { grid-column: 1 / -1; }
+  .scan-journal .journal-controls { gap: 10px; }
+}
+@container (max-width: 300px) {
+  .scan-journal li { grid-template-columns: auto 1fr; }
+  .scan-journal li > div { grid-column: 1 / -1; }
+}

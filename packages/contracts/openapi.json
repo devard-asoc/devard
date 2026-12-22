@@ -983,6 +983,255 @@
         }
       }
     },
+    "/scan-runs/{id}/journal": {
+      "get": {
+        "operationId": "scanJournal",
+        "x-permission": "logs:read",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered, sanitized scan events and timings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJournalData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/dast/runs/{run_id}/journal": {
+      "get": {
+        "operationId": "dastJournal",
+        "x-permission": "logs:read",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered, sanitized scan events and timings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJournalData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/codeql/{job_id}/journal": {
+      "get": {
+        "operationId": "personalJournal",
+        "x-permission": "logs:read",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered, sanitized scan events and timings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJournalData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/source-imports/{import_id}/journal": {
+      "get": {
+        "operationId": "importJournal",
+        "x-permission": "logs:read",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered, sanitized scan events and timings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJournalData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan-runs/{id}/sonar/submissions/{job_id}/journal": {
+      "get": {
+        "operationId": "sonarJournal",
+        "x-permission": "logs:read",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered, sanitized scan events and timings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJournalData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/registry-imports/{import_id}/journal": {
+      "get": {
+        "operationId": "registryJournal",
+        "x-permission": "logs:read",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered, sanitized scan events and timings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJournalData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scan-runs/{id}/jobs": {
       "get": {
         "operationId": "listJobs",
@@ -11183,6 +11432,105 @@
           "triage_revision",
           "can_triage",
           "project_id"
+        ]
+      },
+      "ScanJournalEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "scanner": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "coverage": {
+            "type": "string"
+          },
+          "diagnostic_code": {
+            "type": "string"
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "wait_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "depends_on": {
+            "type": "string"
+          },
+          "runner": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "seq",
+          "at",
+          "kind",
+          "status"
+        ]
+      },
+      "ScanJournalData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stream_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partial_history": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScanJournalEntry"
+            }
+          }
+        },
+        "required": [
+          "stream_id",
+          "partial_history",
+          "entries"
         ]
       },
       "SemgrepCoverage": {

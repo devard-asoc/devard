@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {ScanJournal} from './ScanJournal';
 import {api} from './api';
 import type {SonarSubmissions} from '../../../packages/contracts/client';
 
@@ -10,7 +11,7 @@ const labels: Record<string, string> = {
   rejected: 'Привязка или права изменились',
 };
 
-export function SonarSubmissionPanel({runId}: {runId:string}) {
+export function SonarSubmissionPanel({runId, canReadLogs}: {runId:string; canReadLogs:boolean}) {
   const cache = useQueryClient();
   const [key,setKey] = useState(() => crypto.randomUUID());
   const path = '/scan-runs/' + runId + '/sonar/submissions';
@@ -32,6 +33,7 @@ export function SonarSubmissionPanel({runId}: {runId:string}) {
     {!!tasks.data?.results.length && <ul>{tasks.data.results.map(item => <li key={item.id}>
       {labels[item.status] ?? item.status} · {new Date(item.created_at).toLocaleString('ru-RU')}
       {item.ce_task_id && <> · CE task <code>{item.ce_task_id}</code></>}
+      {canReadLogs && <ScanJournal endpoint={path + '/' + item.id + '/journal'} active={['queued', 'running'].includes(item.status)} compact/>}
     </li>)}</ul>}
   </div>;
 }

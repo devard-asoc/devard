@@ -1,10 +1,12 @@
+import {Fragment} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
+import {ScanJournal} from './ScanJournal';
 import {api} from './api';
 import type {PersonalCodeQLHistory} from '../../../packages/contracts/client';
 
 const labels:Record<string,string>={queued:'В очереди',running:'Выполняется',failed:'Ошибка',completed:'Завершён',cancelled:'Отменён'};
 
-export function PersonalCodeQL({projectId,snapshotId}:{projectId:string;snapshotId?:string|null}){
+export function PersonalCodeQL({projectId,snapshotId,canReadLogs = false}:{projectId:string;snapshotId?:string|null;canReadLogs?:boolean}){
   const cache=useQueryClient();
   const path='/projects/'+projectId+'/codeql';
   const key=['personal-codeql',projectId,snapshotId??'all'];
@@ -25,10 +27,15 @@ export function PersonalCodeQL({projectId,snapshotId}:{projectId:string;snapshot
       :<p className="muted">Загрузите ZIP выше или откройте карточку запуска GitLab, чтобы выбрать снимок исходников.</p>}
     {start.error&&<p role="alert">{start.error.message}</p>}
     {jobs.some(j=>!!j.findings)&&<p><a href={'/projects/'+projectId+'/findings?scanner=codeql'}>Открыть находки CodeQL проекта</a></p>}
-    {jobs.length>0&&<div className="table"><table><thead><tr><th>Снимок</th><th>Запрос</th><th>Состояние</th><th>Результат</th></tr></thead><tbody>{jobs.map(job=><tr key={job.id}>
+    {jobs.length>0&&<div className="table"><table><thead><tr><th>Снимок</th><th>Запрос</th><th>Состояние</th><th>Результат</th></tr></thead><tbody>{jobs.map(job=><Fragment key={job.id}>
+    <tr>
       <td><code title={job.snapshot_id}>{job.snapshot_id.slice(0,8)}</code>{job.commit_sha&&<small title={job.commit_sha}>Git · {job.commit_sha.slice(0,8)}</small>}</td><td>{new Date(job.created_at).toLocaleString('ru-RU')}</td>
       <td>{labels[job.status]??job.status}{job.diagnostic&&<small>{job.diagnostic}</small>}</td>
       <td>{job.status==='completed'?<>{job.findings} находок · <a href={'/api/v1'+path+'/'+job.id+'/sarif'} download>Скачать SARIF</a></>:'—'}</td>
-    </tr>)}</tbody></table></div>}
+    </tr>
+    {canReadLogs && <tr><td colSpan={4} className="journal-row">
+      <ScanJournal endpoint={path+'/'+job.id+'/journal'} active={['queued','running'].includes(job.status)} compact/>
+    </td></tr>}
+    </Fragment>)}</tbody></table></div>}
   </section>;
 }

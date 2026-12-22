@@ -349,6 +349,11 @@ def test_revocation_fences_queued_and_in_flight_work(bulk, phase, monkeypatch):
     drain()
     row = SourceImport.objects.get() if phase == "import" else OrganizationScanProject.objects.get()
     assert row.status == "failed" and row.diagnostic_code == "owner_access_revoked"
+    if phase == "import":
+        # The actor still has the project role needed to read the import's journal.
+        url = f"/api/v1/projects/{row.project_id}/source-imports/{row.pk}/journal"
+        journal = bulk.client.get(url).json()
+        assert journal["entries"][-1]["diagnostic_code"] == "owner_access_revoked"
     assert post(bulk).status_code == bulk.client.get(bulk.url).status_code == 403
     assert bulk.pages == ([] if phase == "queued" else [(14, 1)])
     assert not bulk.exports and not ScanRun.objects.exists()
