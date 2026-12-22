@@ -9,6 +9,7 @@ from rest_framework.exceptions import APIException
 
 from scanners.adapters.semgrep.languages import LANGUAGES, PROFILE_ID
 from scanners.adapters.semgrep.parser import PARSER_VERSION, RULES
+from scanners.adapters.trivy.parser import PARSER_VERSION as TRIVY_PARSER_VERSION
 
 RULES_PATH = settings.BASE_DIR / "scanners/adapters/semgrep/rules.yaml"
 
@@ -201,7 +202,7 @@ def inventory_profile(scanner):
             "id": scanner + "-sbom-v1",
             "languages": [],
             "rule_count": 0,
-            "parser_version": "trivy-sbom-json-v1"
+            "parser_version": TRIVY_PARSER_VERSION
             if scanner == "trivy"
             else scanner + "-cyclonedx-v1",
         }

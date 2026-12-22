@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
-PARSER_VERSION = "trivy-sbom-json-v1"
+PARSER_VERSION = "trivy-sbom-json-v2"
 MAX_REPORT = 20 * 1024 * 1024
 SEVERITIES = {
     "CRITICAL": "critical",
@@ -15,6 +15,24 @@ SEVERITIES = {
     "LOW": "low",
     "UNKNOWN": "unknown",
 }
+
+
+def _maven_name(component, reported):
+    # Syft records artifactId. Trivy can render groupId:artifactId for the
+    # very same BOMRef and PURL. Derive both parts from the accepted SBOM.
+    match = re.fullmatch(
+        r"pkg:maven/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:@[^/?#]+)?(?:[?#].*)?",
+        component["purl"] or "",
+    )
+    return bool(match and component["name"] == match[2] and reported == f"{match[1]}:{match[2]}")
+
+
+def _unversioned(component):
+    # The inventory can contain a literal UNKNOWN placeholder. Only a package
+    # row may omit this version. It can never substantiate complete coverage.
+    return component["version"] == "UNKNOWN" and bool(
+        re.fullmatch(r"pkg:(?:maven|npm)/[^@?#]+(?:[?#].*)?", component["purl"] or "")
+    )
 
 
 def parse(report, components, profile, input_sha256):
@@ -64,13 +82,23 @@ def parse(report, components, profile, input_sha256):
         seen = set()
         parsed = []
 
+        normalize = profile.get("parser_version", PARSER_VERSION) == PARSER_VERSION
+        missing = object()
+        unresolved = set()
+
         def bound(identifier, name, version):
             component = by_ref.get(identifier.get("BOMRef"))
-            if not component or (identifier.get("PURL"), name, version) != (
-                component["purl"],
-                component["name"],
-                component["version"],
+            if not component or identifier.get("PURL") != component["purl"]:
+                raise ValueError()
+            if name != component["name"] and not (normalize and _maven_name(component, name)):
+                raise ValueError()
+            if (
+                normalize
+                and (version is missing or version == "UNKNOWN")
+                and _unversioned(component)
             ):
+                unresolved.add(component["ref"])
+            elif version != component["version"]:
                 raise ValueError()
             return component
 
@@ -85,11 +113,17 @@ def parse(report, components, profile, input_sha256):
             ):
                 raise ValueError()
             for package in packages:
-                component = bound(package["Identifier"], package["Name"], package["Version"])
+                component = bound(
+                    package["Identifier"], package["Name"], package.get("Version", missing)
+                )
                 seen.add(component["ref"])
             for vuln in vulns:
                 component = bound(vuln["PkgIdentifier"], vuln["PkgName"], vuln["InstalledVersion"])
-                if component["ref"] not in seen or vuln["Severity"] not in SEVERITIES:
+                if (
+                    component["ref"] not in seen
+                    or component["ref"] in unresolved
+                    or vuln["Severity"] not in SEVERITIES
+                ):
                     raise ValueError()
                 vendor_ids = vuln.get("VendorIDs") or []
                 if not isinstance(vendor_ids, list):
@@ -190,7 +224,7 @@ def parse(report, components, profile, input_sha256):
                 )
                 if len(parsed) > 100000:
                     raise ValueError()
-        coverage = "complete" if set(by_ref) == seen else "partial"
+        coverage = "complete" if not unresolved and set(by_ref) == seen else "partial"
         if not by_ref:
             coverage = "unsupported"
         return parsed, coverage

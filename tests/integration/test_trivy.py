@@ -27,7 +27,7 @@ def prepare(job):
         image="test/trivy@sha256:" + "d" * 64,
         platform="linux/arm64",
         rules_sha256="e" * 64,
-        parser_version="trivy-sbom-json-v1",
+        parser_version="trivy-sbom-json-v2",
     )
     sbom.artifact.sha256 = sha
     sbom.artifact.save(update_fields=["sha256"])
@@ -63,6 +63,28 @@ def test_trivy_ingestion_binds_accepted_sbom_and_saves_sca_provenance(job):
     assert observation.location["start_line"] is None
 
 
+def test_unresolved_package_never_promotes_inventory_coverage(job):
+    run, child, sbom, profile, doc, sbom_bytes, leased = prepare(job)
+    sbom.components.create(
+        ref="two", name="example", purl="pkg:maven/org.example/example", version="UNKNOWN",
+    )
+    sbom.component_count = 2
+    sbom.coverage = "partial"
+    sbom.save(update_fields=["component_count", "coverage"])
+    doc["Results"][0]["Packages"].append(
+        {
+            "Identifier": {"BOMRef": "two", "PURL": "pkg:maven/org.example/example"},
+            "Name": "org.example:example",
+        }
+    )
+    raw = envelope(json.dumps(doc).encode(), sbom_bytes, profile)
+    execution.store_report(leased["attempt_id"], raw)
+    execution.finalize(leased["attempt_id"], {"exit_code": 0, "outcome": "completed"})
+    child.refresh_from_db()
+    assert (child.status, child.coverage) == ("succeeded", "partial")
+    assert Observation.objects.get().provenance["parser_version"] == "trivy-sbom-json-v2"
+
+
 def test_wrong_sbom_envelope_cannot_be_successful_clean(job):
     run, child, sbom, profile, doc, sbom_bytes, leased = prepare(job)
     raw = envelope(json.dumps(doc).encode(), b"foreign SBOM bytes", profile)
@@ -86,7 +108,7 @@ def test_trivy_profile_requires_official_pinned_fresh_database(settings, tmp_pat
     path = tmp_path / "trivy.json"
     path.write_text(json.dumps(profile))
     settings.TRIVY_PROFILE = str(path)
-    assert inventory_profile("trivy")["parser_version"] == "trivy-sbom-json-v1"
+    assert inventory_profile("trivy")["parser_version"] == "trivy-sbom-json-v2"
     profile["database_built_at"] = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
     path.write_text(json.dumps(profile))
     with pytest.raises(ProfileUnavailable, match="72 часов"):

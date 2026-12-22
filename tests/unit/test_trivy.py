@@ -122,6 +122,79 @@ def test_missing_input_component_is_partial_not_complete():
     )
 
 
+def maven_fixture():
+    profile, components, doc, sbom, sha = fixture()
+    component = components[0]
+    component.update(
+        name="example", ref="bom-one", purl="pkg:maven/org.example/example@1.0", version="1.0"
+    )
+    section = doc["Results"][0]
+    identifier = {"BOMRef": "bom-one", "PURL": component["purl"]}
+    section["Packages"][0].update(Identifier=identifier, Name="org.example:example", Version="1.0")
+    section["Vulnerabilities"][0].update(
+        PkgIdentifier=identifier, PkgName="org.example:example", InstalledVersion="1.0"
+    )
+    return profile, components, doc, sbom, sha
+
+
+@pytest.mark.parametrize("kind", ["maven/org.example", "npm"])
+def test_maven_names_and_missing_placeholder_keep_partial_coverage(kind):
+    profile, components, doc, sbom, sha = maven_fixture()
+    rows, coverage = parser.parse(
+        runtime.envelope(json.dumps(doc).encode(), sbom, profile), components, profile, sha
+    )
+    assert coverage == "complete" and rows[0]["metadata"]["package_name"] == "example"
+    second = {"name": "other", "ref": "bom-two", "version": "UNKNOWN", "purl": f"pkg:{kind}/other"}
+    components.append(second)
+    doc["Results"][0]["Packages"].append(
+        {
+            "Identifier": {"BOMRef": "bom-two", "PURL": second["purl"]},
+            "Name": "other" if kind == "npm" else "org.example:other",
+        }
+    )
+    parsed, coverage = parser.parse(
+        runtime.envelope(json.dumps(doc).encode(), sbom, profile), components, profile, sha
+    )
+    assert coverage == "partial" and parsed == rows
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["group", "artifact", "name", "ref", "purl", "null", "known", "versioned", "vuln", "legacy"],
+)
+def test_maven_aliases_do_not_erase_identity_or_version_checks(case):
+    profile, components, doc, sbom, sha = maven_fixture()
+    section = doc["Results"][0]
+    package = section["Packages"][0]
+    if case == "group":
+        package["Name"] = "org.different:example"
+    elif case == "artifact":
+        components[0]["name"] = "different"
+    elif case == "name":
+        section["Vulnerabilities"][0]["PkgName"] = "org.example:different"
+    elif case == "ref":
+        package["Identifier"]["BOMRef"] = "different"
+    elif case == "purl":
+        package["Identifier"]["PURL"] = "pkg:maven/org.different/example@1.0"
+    elif case == "null":
+        package["Version"] = None
+    elif case == "legacy":
+        profile["parser_version"] = "trivy-sbom-json-v1"
+    else:
+        del package["Version"]
+        if case != "known":
+            components[0]["version"] = "UNKNOWN"
+        if case == "vuln":
+            components[0]["purl"] = package["Identifier"]["PURL"] = "pkg:maven/org.example/example"
+            section["Vulnerabilities"][0]["InstalledVersion"] = "UNKNOWN"
+        else:
+            section["Vulnerabilities"] = []
+    with pytest.raises(ValueError, match="invalid_trivy"):
+        parser.parse(
+            runtime.envelope(json.dumps(doc).encode(), sbom, profile), components, profile, sha
+        )
+
+
 def test_runtime_uses_only_sbom_and_pinned_readonly_database():
     from services.runner.runtime import build_argv
 
