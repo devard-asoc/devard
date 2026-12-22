@@ -8,7 +8,8 @@ coverage. parse(artifacts) → observation.schema.json[] с evidence references.
 Не принимать argv/image/mounts от пользователя; JobSpec генерирует trusted adapter,
 runner дополнительно сверяет allowlist. Schema не заменяет runtime policy.
 
-Semgrep OSS 1.145.0 загружает закреплённый локальный набор из 293 правил для 21 языка и формата.
+Semgrep OSS 1.145.0 загружает закреплённый локальный набор из 323 правил для 21 языка и формата.
+Состав и проверка [локальных правил Devard](../deployment/scanner-policies.md).
 Набор включает правила ASOC, MIT-правила GitLab и проверки Go по Apache-2.0. Идентификатор,
 название, нормализованная критичность и CWE берутся из утверждённого набора. Исходная
 критичность сохраняется. Неизвестные правила, уровни и версии отклоняются.
@@ -19,7 +20,7 @@ Clean/findings определяются после валидного report и 
 
 Второй adapter: Gitleaks dir v8.30.1. Strict redacted report envelope перед
 S3 storage, per-project HMAC, non-source evidence и capability-scoped key endpoint.
-222 pinned upstream MIT rules; live scanner allowlist передаётся в lease request.
+Включены 222 исходных правила MIT и 2 локальных правила Devard. Актуальный список разрешённых сканеров передаётся в lease request.
 [ADR 0007](../adr/0007-gitleaks.md) описывает source/report privacy boundary.
 
 Syft/Grype adapters: standard CycloneDX 1.7 validated offline, exact accepted

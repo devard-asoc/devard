@@ -21,6 +21,7 @@ for software delivery.
 | GitLab / CI/CD | Exact-SHA imports, pipeline checks, Security Gate, merge and release integrations |
 | Runners | Project runner registration, admission, job queues, and diagnostics |
 
+See [Devard scanner policies](docs/deployment/scanner-policies.md) for rule coverage, review guidance, and offline tests.
 Scanner availability depends on the installed runtime, profiles, and supported language/build.
 SonarScanner requires SonarQube. GitLab features depend on the server edition and configuration.
 

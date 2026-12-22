@@ -99,7 +99,7 @@ compiled classes for this job. C# and VB require a separate .NET scanner integra
 
 ## Multilingual Semgrep and Juice Shop
 
-The offline Semgrep OSS profile enables all 293 pinned rules across 21 languages and formats, including Java, C#, Go, C/C++, Ruby, PHP, Kotlin, Rust, Scala, Terraform and Dockerfiles. The full profile scans test trees and files larger than 1 MB and reports inline nosem findings; manual exclusions apply to preliminary jobs. Run details show the frozen profile/languages/rule count.
+The offline Semgrep OSS profile enables all 323 pinned rules across 21 languages and formats, including Java, C#, Go, C/C++, Ruby, PHP, Kotlin, Rust, Scala, Terraform and Dockerfiles. The full profile scans test trees and files larger than 1 MB and reports inline nosem findings; manual exclusions apply to preliminary jobs. Run details show the frozen profile/languages/rule count.
 Do not enable a changed rules pack by editing only its hash: verify the pinned
 engine in Linux, roll out the matching profile to API and runner, and run real
 positive/negative scanner checks:
