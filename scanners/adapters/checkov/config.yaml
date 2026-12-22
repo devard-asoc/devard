@@ -20,3 +20,4 @@ include-all-checkov-policies: true
 download-external-modules: false
 skip-download: true
 compact: true
+external-checks-dir: /devard-checks/269df8b5bdd45bf6ae236678657b1492037061d6c0f7d19a958ba4d094f64b77

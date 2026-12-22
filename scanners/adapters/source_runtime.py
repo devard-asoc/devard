@@ -87,6 +87,11 @@ def argv(base, job, workspace):
                 *["--lockfile=/input/" + str(p) for p in files],
             ]
     else:
+        from .checkov.policies import stage_policies
+        from .source_full import PROFILE_IDS
+
+        if job["profile"].get("id") == PROFILE_IDS["checkov"]:
+            base += ["--volume", stage_policies(workspace)]
         args = [
             "checkov",
             "--config-file",

@@ -1,0 +1,76 @@
+# Native Checkov graph policies. Update the content-addressed mount in config.yaml
+# with the SHA-256 of this file whenever changing a policy.
+- metadata:
+    id: CKV2_DEVARD_1
+    name: Keep automatic backups or a final snapshot when deleting an RDS instance
+    category: BACKUP_AND_RECOVERY
+    severity: HIGH
+  definition:
+    or:
+      - cond_type: attribute
+        resource_types: [aws_db_instance]
+        attribute: skip_final_snapshot
+        operator: not_equals
+        value: true
+      - cond_type: attribute
+        resource_types: [aws_db_instance]
+        attribute: backup_retention_period
+        operator: not_equals
+        value: 0
+
+- metadata:
+    id: CKV2_DEVARD_2
+    name: Preserve nonempty storage buckets on destroy by disabling force_destroy
+    category: BACKUP_AND_RECOVERY
+    severity: MEDIUM
+  definition:
+    cond_type: attribute
+    resource_types: [aws_s3_bucket, google_storage_bucket]
+    attribute: force_destroy
+    operator: not_equals
+    value: true
+
+- metadata:
+    id: CKV2_DEVARD_3
+    name: Keep a recovery window when deleting a Secrets Manager secret
+    category: BACKUP_AND_RECOVERY
+    severity: MEDIUM
+  definition:
+    cond_type: attribute
+    resource_types: [aws_secretsmanager_secret]
+    attribute: recovery_window_in_days
+    operator: not_equals
+    value: 0
+
+- metadata:
+    id: CKV2_DEVARD_4
+    name: Set only one of minAvailable and maxUnavailable in a PodDisruptionBudget
+    category: KUBERNETES
+    severity: MEDIUM
+  definition:
+    or:
+      - cond_type: attribute
+        resource_types: [PodDisruptionBudget]
+        attribute: spec.minAvailable
+        operator: not_exists
+      - cond_type: attribute
+        resource_types: [PodDisruptionBudget]
+        attribute: spec.maxUnavailable
+        operator: not_exists
+
+- metadata:
+    id: CKV2_DEVARD_5
+    name: Remove rollingUpdate parameters when a Deployment uses the Recreate strategy
+    category: KUBERNETES
+    severity: MEDIUM
+  definition:
+    or:
+      - cond_type: attribute
+        resource_types: [Deployment]
+        attribute: spec.strategy.type
+        operator: not_equals
+        value: Recreate
+      - cond_type: attribute
+        resource_types: [Deployment]
+        attribute: spec.strategy.rollingUpdate
+        operator: not_exists

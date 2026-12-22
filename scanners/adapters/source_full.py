@@ -50,7 +50,14 @@ PROFILE_IDS = {"osv": "osv-offline-lockfiles-v2", "checkov": "checkov-builtin-ia
 
 @lru_cache(maxsize=1)
 def builtin_checks():
-    return json.loads((Path(__file__).parent / "checkov/builtin-policies.json").read_text())
+    """Approved Checkov IDs and titles for the bundled profile, including Devard rules."""
+    from .checkov.policies import catalog
+
+    checks = json.loads((Path(__file__).parent / "checkov/builtin-policies.json").read_text())
+    _, local = catalog()
+    if checks.keys() & local.keys():
+        raise ValueError("duplicate_checkov_policy")
+    return checks | {rule: metadata["name"] for rule, metadata in local.items()}
 
 
 def bundle_digest(digests):
@@ -338,6 +345,16 @@ def parse(data, scanner, sources, profile):
                         if hashlib.sha256(resource.encode()).hexdigest() == address:
                             identity = [resource, lines[start - 1]]
             metadata = {"resource_sha256": address}
+            if rule.startswith("CKV2_DEVARD_"):
+                from .checkov.policies import catalog
+
+                digest, local = catalog()
+                if (
+                    profile.get("rules_sha256") != digest
+                    or severity != local[rule]["severity"].lower()
+                ):
+                    raise ValueError("invalid_checkov_policy_evidence")
+                metadata["severity_source"] = "Devard Checkov policy"
         if severity not in LEVELS:
             raise ValueError("invalid_severity")
         if path in go_packages:
