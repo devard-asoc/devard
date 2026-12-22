@@ -2,30 +2,39 @@ import {useState} from 'react';
 import {FindingLineHistory} from './FindingLineHistory';
 import type {Occurrence} from '../../../packages/contracts/client';
 
+// Keep stored evidence intact. Make direction controls explicit in the viewer.
+const directionControl = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
+function visibleText(value:string) {
+ return value.replace(new RegExp(directionControl, 'gu'), c => '⟦U+'+c.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0')+'⟧');
+}
+
 function Highlight({line}:{line:string}) {
- const tokens=line.split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/.*$|#.*$|\b(?:FROM|WORKDIR|USER|RUN|CMD|HEALTHCHECK|COPY|ENV|import|from|def|class|return|if|else|const|let|function|export|public|private|void|new|true|false|null|None|async|await|SELECT|WHERE)\b|\b\d+\b)/g);
+ const tokens=visibleText(line).split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/.*$|#.*$|\b(?:FROM|WORKDIR|USER|RUN|CMD|HEALTHCHECK|COPY|ENV|import|from|def|class|return|if|else|const|let|function|export|public|private|void|new|true|false|null|None|async|await|SELECT|WHERE)\b|\b\d+\b)/g);
  return <>{tokens.map((token,index)=><span key={index} className={/^["']/.test(token)?'syntax-string':/^(\/\/|#)/.test(token)?'syntax-comment':/^\d+$/.test(token)?'syntax-number':index%2?'syntax-keyword':undefined}>{token}</span>)}</>;
 }
-export function SourceCode({path,occurrence,findingId}:{path:string;occurrence:Occurrence;findingId?:string}) {
+export function SourceCode({path,occurrence,findingId,flagged=false}:{flagged?:boolean;path:string;occurrence:Occurrence;findingId?:string}) {
  const [open,setOpen]=useState(true);const [copy,setCopy]=useState('');
  const source=occurrence.source_context;
  const start=occurrence.location.start_line;
  const end=occurrence.location.end_line??start;
  const lines=source?.lines??(occurrence.snippet??'').split('\n');
+ const displayPath=visibleText(path);
+ const hasControls=path!==displayPath || lines.some(line=>directionControl.test(line));
  const first=source?.start_line??start;
  const before=source&&start!=null?Math.max(0,start-source.start_line):0;
  const after=source&&end!=null?Math.max(0,source.start_line+source.lines.length-1-end):0;
  const link=occurrence.provenance.source_kind==='gitlab'&&occurrence.provenance.gitlab_web_url&&occurrence.provenance.commit_sha
   ?occurrence.provenance.gitlab_web_url+'/-/blob/'+occurrence.provenance.commit_sha+'/'+path.split('/').map(encodeURIComponent).join('/')+(start?'#L'+start:''):null;
  async function copyPath(){try{await navigator.clipboard.writeText(path);setCopy('Путь скопирован');}catch{setCopy('Не удалось скопировать путь');}}
- return <section className="source-file" data-snapshot-id={occurrence.snapshot_id} aria-label={'Исходный код '+path}>
-  <header className="source-file-header"><button type="button" className="ghost source-toggle" aria-expanded={open} aria-label={open?'Свернуть код':'Развернуть код'} onClick={()=>setOpen(!open)}>{open?'▾':'▸'}</button><strong title={path}>{path}</strong><button type="button" className="ghost" onClick={()=>void copyPath()} aria-label="Скопировать путь">Копировать путь</button>{link&&<a href={link} target="_blank" rel="noreferrer">Открыть в GitLab ↗</a>}</header>
-  <div className="source-caption"><span>{occurrence.provenance.scanner}{start!=null?' · строка '+start+(end!==start?'–'+end:''):''}</span><span>{source?source.total_lines+' строк в файле · '+before+' до / '+after+' после':'Сохранённый фрагмент'}</span>{start!=null&&<span className="source-legend">! Уязвимый участок выделен красным</span>}<span role="status">{copy}</span></div>
+ return <section className="source-file" data-snapshot-id={occurrence.snapshot_id} aria-label={'Исходный код '+displayPath}>
+  <header className="source-file-header"><button type="button" className="ghost source-toggle" aria-expanded={open} aria-label={open?'Свернуть код':'Развернуть код'} onClick={()=>setOpen(!open)}>{open?'▾':'▸'}</button><strong title={displayPath}>{displayPath}</strong><button type="button" className="ghost" onClick={()=>void copyPath()} aria-label="Скопировать путь">Копировать путь</button>{link&&<a href={link} target="_blank" rel="noreferrer">Открыть в GitLab ↗</a>}</header>
+  <div className="source-caption"><span>{occurrence.provenance.scanner}{start!=null?' · строка '+start+(end!==start?'–'+end:''):''}</span><span>{source?source.total_lines+' строк в файле · '+before+' до / '+after+' после':'Сохранённый фрагмент'}</span>{start!=null&&<span className="source-legend">{flagged?'Участок для проверки выделен красным':'! Уязвимый участок выделен красным'}</span>}<span role="status">{copy}</span></div>
   {findingId&&start!=null&&<FindingLineHistory id={findingId} snapshot={occurrence.snapshot_id} path={path} line={start}/>}
+  {open&&hasControls&&<p className="source-context-notice">В тексте есть невидимые символы направления письма. Они показаны в виде ⟦U+…⟧.</p>}
   {open&&source&&start==null&&<p className="source-context-notice">Сканер связал находку с файлом без точного номера строки. Показано начало файла.</p>}
   {open&&source&&start!=null&&before===0&&after===0&&<p className="source-context-notice">В проверенном файле {source.total_lines} строк. Весь доступный фрагмент входит в диапазон срабатывания сканера.</p>}
   {open&&!source&&occurrence.provenance.scanner!=='gitleaks'&&<p className="source-context-notice">Окружающие строки недоступны в этом результате. Показан сохранённый сканером фрагмент.</p>}
-  {open&&<div className="source-scroll" tabIndex={0} aria-label="Код с номерами строк"><table className="source-lines"><caption className="sr-only">{path}, уязвимый участок {start??'без номера строки'}</caption><tbody>{lines.map((line,index)=>{const number=first==null?null:first+index;const marked=number!=null&&start!=null&&number>=start&&number<=(end??start);return <tr key={index} className={marked?'source-line vulnerable':'source-line'}><td className="source-gutter">{number??'·'}</td><td className="source-marker" aria-label={marked?'Уязвимая строка':undefined}>{marked?'!':''}</td><td><pre data-testid="snippet"><code><Highlight line={line}/>{line===''?' ':''}</code></pre></td></tr>;})}</tbody></table></div>}
-  {open&&source&&source.start_line+source.lines.length-1===source.total_lines&&<div className="source-boundary">Конец файла{end!=null&&end>=source.total_lines?' · После уязвимого участка строк нет':''}</div>}
+  {open&&<div className="source-scroll" tabIndex={0} aria-label="Код с номерами строк"><table className="source-lines"><caption className="sr-only">{displayPath}, {flagged?'участок для проверки':'уязвимый участок'} {start??'без номера строки'}</caption><tbody>{lines.map((line,index)=>{const number=first==null?null:first+index;const marked=number!=null&&start!=null&&number>=start&&number<=(end??start);return <tr key={index} className={marked?'source-line vulnerable':'source-line'}><td className="source-gutter">{number??'·'}</td><td className="source-marker" aria-label={marked?(flagged?'Строка для проверки':'Уязвимая строка'):undefined}>{marked?'!':''}</td><td><pre data-testid="snippet"><code><Highlight line={line}/>{line===''?' ':''}</code></pre></td></tr>;})}</tbody></table></div>}
+  {open&&source&&source.start_line+source.lines.length-1===source.total_lines&&<div className="source-boundary">Конец файла{end!=null&&end>=source.total_lines?(flagged?' · После отмеченного участка строк нет':' · После уязвимого участка строк нет'):''}</div>}
  </section>;
 }

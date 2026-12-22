@@ -1,3 +1,4 @@
+import { policyKind, PolicyNotice } from "./ScannerPolicies";
 import React, { useState } from "react";
 import { SourceCode } from "./SourceCode";
 import { FindingComments } from "./FindingComments";
@@ -56,6 +57,7 @@ export function FindingContent({ id }: { id: string }) {
 }
 
 function FindingBody({ f }: { f: Detail }) {
+  const kind = policyKind(f);
   const [tab, setTab] = useState("evidence");
   const overviewTab = React.useRef<HTMLButtonElement>(null);
   const { data, error } = useQuery({
@@ -72,6 +74,7 @@ function FindingBody({ f }: { f: Detail }) {
         </span>{" "}
         <code>{f.rule_id}</code>
       </p>
+      <PolicyNotice kind={kind} />
       {data && <FindingSummary data={data} />}
       <div className="finding-tabs" role="tablist" aria-label="Разделы находки">
         {tabs.map(([value, label]) => (
@@ -114,6 +117,7 @@ function FindingBody({ f }: { f: Detail }) {
             </p>
             {o.source_context ? (
               <SourceCode
+                flagged={!!kind}
                 findingId={f.id}
                 path={f.path}
                 occurrence={{
@@ -232,6 +236,7 @@ function FindingBody({ f }: { f: Detail }) {
             {!["grype", "trivy"].includes(o.provenance.scanner) &&
               (o.snippet !== undefined ? (
                 <SourceCode
+                  flagged={!!kind}
                   findingId={f.id}
                   path={o.location.path ?? f.path}
                   occurrence={o}

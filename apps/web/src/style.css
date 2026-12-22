@@ -525,6 +525,9 @@ dd{margin-top:6px;margin-bottom:12px}
 .merge-control{scroll-margin-top:100px}@media(max-width:600px){.banner-actions{flex-wrap:wrap}.merge-control{scroll-margin-top:190px}}
 
 .semgrep-rules { min-inline-size: 0; margin: .75rem 0 0; padding: .5rem .65rem; border: 1px solid var(--border); }
+.rule-filters { display: flex; flex-wrap: wrap; gap: .25rem; margin-block: .4rem; }
+.rule-filters button { font-size: .8rem; padding: .3rem .5rem; }
+.rule-filters button[aria-pressed="true"] { outline: 1px solid currentColor; }
 .semgrep-rules legend { font-size: .8rem; }
 .semgrep-rules label { display: flex; align-items: baseline; gap: .4rem; }
 .semgrep-rules code { white-space: normal; overflow-wrap: anywhere; }

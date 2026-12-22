@@ -1,3 +1,4 @@
+import {RuleFilters} from './ScannerPolicies';
 import {SemgrepPolicySummary} from './SemgrepPolicySummary';
 import {BuildProfiles} from './BuildProfiles';
 import {RegistryInventory} from './RegistryInventory';
@@ -15,7 +16,7 @@ import {GitLabSource} from './GitLabSource';
 import {StaticContact, StaticPaths, ZipProfile} from './StaticAnalysisPaths';
 import {codeqlPolicy, ScannerReadiness} from './ScannerReadiness';
 
-const engines:Record<string,{name:string;type:string;desc:string;icon:string}>={osv:{name:'OSV-Scanner',type:'SCA',desc:'Вложенные манифесты и lock-файлы · 9 офлайн-баз экосистем',icon:'box'},checkov:{name:'Checkov',type:'IaC',desc:'Конфигурации инфраструктуры и CI · 1 313 политик',icon:'code'},trivy:{name:'Trivy',type:'SCA',desc:'Компоненты ОС и библиотеки в CycloneDX · расширенное сопоставление',icon:'shield'},semgrep:{name:'Semgrep OSS',type:'SAST',desc:'Мультиязычный анализ исходников и IaC · локальные правила',icon:'code'},gitleaks:{name:'Gitleaks',type:'Secrets',desc:'Секреты в файлах, вложенных архивах и закодированных строках снимка',icon:'key'},syft:{name:'Syft',type:'SBOM',desc:'Манифесты, бинарные пакеты и вложенные архивы · CycloneDX',icon:'box'},grype:{name:'Grype',type:'SCA',desc:'Уязвимости из SBOM Syft · сопоставление по пакетам и CPE',icon:'shield'}};
+const engines:Record<string,{name:string;type:string;desc:string;icon:string}>={osv:{name:'OSV-Scanner',type:'SCA',desc:'Вложенные манифесты и lock-файлы · 9 офлайн-баз экосистем',icon:'box'},checkov:{name:'Checkov',type:'IaC',desc:'Конфигурации инфраструктуры и CI · Terraform и Kubernetes',icon:'code'},trivy:{name:'Trivy',type:'SCA',desc:'Компоненты ОС и библиотеки в CycloneDX · расширенное сопоставление',icon:'shield'},semgrep:{name:'Semgrep OSS',type:'SAST',desc:'Исходники и IaC · признаки бэкдоров и логические ошибки',icon:'code'},gitleaks:{name:'Gitleaks',type:'Secrets',desc:'Секреты в файлах, вложенных архивах и закодированных строках снимка',icon:'key'},syft:{name:'Syft',type:'SBOM',desc:'Манифесты, бинарные пакеты и вложенные архивы · CycloneDX',icon:'box'},grype:{name:'Grype',type:'SCA',desc:'Уязвимости из SBOM Syft · сопоставление по пакетам и CPE',icon:'shield'}};
 
 type Source = 'zip' | 'gitlab' | 'sbom';
 
@@ -233,6 +234,7 @@ function ProjectScanning({project}: {project: Project}) {
                 {zip && preliminary && s.scanner === 'semgrep' && <fieldset className="semgrep-rules" disabled={busy || !writable || !chosen.includes('semgrep')}>
                   <legend>Правила Semgrep</legend>
                   <label>Поиск правил<input type="search" value={ruleSearch} onChange={e => setRuleSearch(e.target.value)} placeholder="Название правила или язык"/></label>
+                  <RuleFilters rules={availableRules} search={ruleSearch} filter={setRuleSearch}/>
                   <small>Выбрано {enabledRules.length} из {availableRules.length}</small>
                   <div style={{maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere'}}>
                     {availableRules.filter(rule => rule.toLowerCase().includes(ruleSearch.trim().toLowerCase())).map(rule =>
