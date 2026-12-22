@@ -12,8 +12,11 @@ from .languages import TOOLS, include_source, languages_for, uncovered_languages
 
 IMAGE = "python@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df"
 BUNDLE_SHA = "6f6d9d761cb558f0506acee422ea8f7e38e83d8c1010ad6e676e3bcd56471cca"
+# Both Linux executors have a 4 GiB cgroup. Reserve 1 GiB outside the CLI
+# budget for the launcher, extractors and container overhead.
 ANALYZE = """
 set -eu
+cli_ram=3072
 mkdir bundle source
 tar -xzf bundle.tar.gz -C bundle
 tar -xf source.tar -C source
@@ -46,13 +49,13 @@ for language do
     if [ "$language" = go ]; then mode=; fi
     mkdir "/tmp/.devard-database-$language" 2>/dev/null || :
     if python -I build.py --configured "$language"; then
-        bundle/codeql/codeql database create /tmp/db --language="$language" --build-mode=manual --command="python -I /tmp/build.py $language" --source-root=/tmp/source --threads=2
+        bundle/codeql/codeql database create /tmp/db --language="$language" --build-mode=manual --command="python -I /tmp/build.py $language" --source-root=/tmp/source --threads=2 --ram="$cli_ram"
     else
-        bundle/codeql/codeql database create /tmp/db --language="$language" $mode --source-root=/tmp/source --threads=2
+        bundle/codeql/codeql database create /tmp/db --language="$language" $mode --source-root=/tmp/source --threads=2 --ram="$cli_ram"
     fi
     suite="$language-$CODEQL_SUITE.qls"
     mkdir "/tmp/.devard-queries-$language" 2>/dev/null || :
-    bundle/codeql/codeql database analyze /tmp/db "codeql/$language-queries:codeql-suites/$suite" --format=sarif-latest --sarif-category="$language" --output="/tmp/$language.sarif" --threads=2 --ram=2048
+    bundle/codeql/codeql database analyze /tmp/db "codeql/$language-queries:codeql-suites/$suite" --format=sarif-latest --sarif-category="$language" --output="/tmp/$language.sarif" --threads=2 --ram="$cli_ram"
     rm -rf /tmp/db
 done
 mkdir /tmp/.devard-merge 2>/dev/null || :

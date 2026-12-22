@@ -187,7 +187,8 @@ it('separates rejected reports from runner errors even when the process exit cod
   ]);
   const summary = page.split('id="run-failures-title"')[1].split('</section>')[0];
   expect(summary).toContain('Devard не принял отчёт на этапе проверки. Код завершения процесса — 0.');
-  expect(summary).toContain('Исполнитель сообщил об ошибке выполнения. Код завершения процесса — 99.');
+  expect(summary).toContain('CodeQL не хватило памяти.');
+  expect(summary).toContain('Код завершения процесса — 99.');
   expect(summary).toContain('href="#scanner-job-checkov"');
   expect(summary).not.toMatch(/null|undefined|Syft|полным покрытием/);
 });
@@ -213,7 +214,7 @@ it('uses a recorded dependency failure even without an attempt and shows timeout
 });
 
 it('separates the last reported stage from the unknown cause of a runner failure', () => {
-  const failed = failedJob('codeql', 'runner_error', 99);
+  const failed = failedJob('codeql', 'runner_error', 2);
   failed.attempt!.progress = [
     {stage: 'codeql_setup', timestamp: '2026-01-01T12:01:00Z'},
     {stage: 'codeql_database', language: 'java', timestamp: '2026-01-01T12:02:00Z'},
@@ -224,6 +225,41 @@ it('separates the last reported stage from the unknown cause of a runner failure
   expect(summary).not.toContain('Подготовка среды CodeQL');
   const legacy = renderRun('failed', undefined, [failedJob('codeql', 'runner_error', 99)]);
   expect(legacy).not.toContain('Последний записанный этап');
+});
+
+it.each([
+  [99, 'CodeQL не хватило памяти'],
+  [32, 'CodeQL не извлёк код для анализа'],
+  [33, 'CodeQL не успел выполнить запросы'],
+])('explains CodeQL exit %i from legacy history only for CodeQL', (exit, explanation) => {
+  const html = renderRun('failed', undefined, [failedJob('codeql', 'runner_error', exit)]);
+  expect(html).toContain(explanation);
+  expect(html).not.toContain('Точная причина не записана');
+  expect(renderRun('failed', undefined, [failedJob('semgrep', 'runner_error', exit)]))
+    .not.toContain(explanation);
+  expect(renderRun('failed', undefined, [failedJob('codeql', 'report_validation_failed', exit)]))
+    .not.toContain(explanation);
+});
+
+it('shows a stale queue diagnosis with and without an old Grype attempt', () => {
+  const item = failedJob('grype', 'runner_error', 1);
+  item.scanner_profile = {...profile, database_built_at: '2026-01-01T01:00:00Z'};
+  item.attempt!.started_at = '2026-01-04T01:00:05Z';
+  expect(renderRun('failed', undefined, [item])).toContain('база была старше 72 часов');
+  item.attempt!.started_at = '2026-01-04T01:00:00Z';
+  expect(renderRun('failed', undefined, [item])).not.toContain('база была старше 72 часов');
+  const blocked = {...item, attempt: null, attempts: [], diagnostic_code: 'database_expired'};
+  expect(renderRun('failed', undefined, [blocked])).toContain('Задание не выдано исполнителю');
+});
+
+it('shows Semgrep parser errors even if all supported files were listed', () => {
+  const item = failedJob('semgrep', '', 0);
+  item.status = item.attempt!.status = 'succeeded';
+  item.coverage = 'partial';
+  item.attempt!.semgrep_coverage = {expected_files: 4, scanned_files: 4, error_count: 2, parse_error_count: 1};
+  const html = renderRun('partial', 9, [item]);
+  expect(html).toContain('Файлов в отчёте Semgrep — 4 из 4 подходящих');
+  expect(html).toContain('Ошибок — 2, из них при разборе файлов — 1');
 });
 
 it.each([

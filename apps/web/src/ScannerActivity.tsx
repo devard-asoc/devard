@@ -3,7 +3,7 @@ import type {Attempt, JobProgress, ProgressLanguage} from '../../../packages/con
 import {statuses} from './api';
 
 const languages: Record<ProgressLanguage, string> = {
-  cpp: 'C/C++', csharp: 'C#', go: 'Go', java: 'Java/Kotlin',
+  actions: 'GitHub Actions', cpp: 'C/C++', csharp: 'C#', go: 'Go', java: 'Java/Kotlin',
   javascript: 'JavaScript/TypeScript', python: 'Python', ruby: 'Ruby', rust: 'Rust',
 };
 

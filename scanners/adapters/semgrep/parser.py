@@ -27,7 +27,21 @@ class ParseError(ValueError):
     pass
 
 
+def _parse_error(error):
+    kind = error.get("type") if isinstance(error, dict) else None
+    # PartialParsing carries private locations in the second array element.
+    if isinstance(kind, list):
+        kind = kind[0] if kind else None
+    return kind in ("Syntax error", "PartialParsing", "ParseError", "LexicalError")
+
+
 def parse(report, sources, scanner_version):
+    rows, coverage, _ = parse_with_coverage(report, sources, scanner_version)
+    return rows, coverage
+
+
+def parse_with_coverage(report, sources, scanner_version):
+    """Return source-free counters from the same validated paths used for coverage."""
     if len(report) > MAX_REPORT:
         raise ParseError("report_size")
     try:
@@ -54,9 +68,15 @@ def parse(report, sources, scanner_version):
 
         scanned = {relative(path) for path in scanned}
         expected = {path for path in sources if supported(path)}
+        counters = {
+            "expected_files": len(expected),
+            "scanned_files": len(expected & scanned),
+            "error_count": len(errors),
+            "parse_error_count": sum(_parse_error(error) for error in errors),
+        }
         coverage = "partial" if errors or not expected <= scanned else "complete"
         if not expected:
-            return [], "unsupported"
+            return [], "unsupported", counters
         parsed = []
         for index, item in enumerate(results):
             if item["extra"].get("engine_kind") != "OSS":
@@ -99,7 +119,7 @@ def parse(report, sources, scanner_version):
                     "cwe": cwe,
                 }
             )
-        return parsed, coverage
+        return parsed, coverage, counters
     except (KeyError, TypeError, UnicodeError, ValueError, AttributeError) as exc:
         if isinstance(exc, ParseError):
             raise

@@ -1,12 +1,46 @@
 import {terminal, type JobList, type Run} from './api';
+import type {Attempt, SemgrepCoverage} from '../../../packages/contracts/client';
 import {progressLabel} from './ScannerActivity';
 
-type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code' | 'attempt'>;
+type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code' | 'attempt'>
+  & Partial<Pick<JobList['results'][number], 'scanner_profile'>>;
 
 const names: Record<string, string> = {
   semgrep: 'Semgrep', syft: 'Syft', grype: 'Grype', trivy: 'Trivy',
   gitleaks: 'Gitleaks', checkov: 'Checkov', osv: 'OSV-Scanner', codeql: 'CodeQL',
 };
+
+export function semgrepSummary(data: SemgrepCoverage) {
+  return `Файлов в отчёте Semgrep — ${data.scanned_files} из ${data.expected_files} подходящих. ` +
+    `Ошибок — ${data.error_count}, из них при разборе файлов — ${data.parse_error_count}.`;
+}
+
+export function databaseMessage(code: string) {
+  if (code === 'database_expired') return 'Срок действия базы истёк в очереди. Задание не выдано исполнителю.';
+  if (code === 'database_timestamp_invalid') return 'Дата базы недоступна или некорректна. Задание не выдано исполнителю.';
+  return null;
+}
+
+// Interpret legacy runner_error only for the matching scanner and failed attempt.
+export function diagnosticMessage(job: CoverageJob, attempt: Attempt) {
+  if (attempt.status !== 'failed') return null;
+  if (job.scanner === 'codeql' && (attempt.diagnostic_code === 'runner_error' ||
+      attempt.diagnostic_code.startsWith('codeql_'))) {
+    switch (attempt.exit_code) {
+      case 99: return 'CodeQL не хватило памяти. Проверьте лимиты процесса и контейнера.';
+      case 32: return 'CodeQL не извлёк код для анализа. Проверьте язык исходников и профиль сборки.';
+      case 33: return 'CodeQL не успел выполнить запросы за отведённое время.';
+    }
+  }
+  if (['grype', 'trivy'].includes(job.scanner) && attempt.diagnostic_code === 'runner_error') {
+    const built = Date.parse(job.scanner_profile?.database_built_at ?? '');
+    const started = Date.parse(attempt.started_at ?? '');
+    if (started - built > 72 * 3600 * 1000) {
+      return 'На момент выдачи задания база была старше 72 часов. Текст ошибки сканера не сохранён.';
+    }
+  }
+  return null;
+}
 
 export function RunApplicability({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
   const represented = new Set([
@@ -37,6 +71,8 @@ function failure(job: CoverageJob) {
 
 function failureReason(job: CoverageJob) {
   const attempt = job.attempt;
+  const database = databaseMessage(job.diagnostic_code);
+  if (database) return database;
   if (job.status === 'timed_out') {
     if (attempt?.status === 'timed_out' && attempt.diagnostic_code === 'lease_expired') {
       return 'Истёк срок закрепления задания за исполнителем.';
@@ -48,6 +84,8 @@ function failureReason(job: CoverageJob) {
   if (job.diagnostic_code === 'dependency_invalid') return 'Связь между заданиями некорректна.';
   if (attempt?.status === 'failed') {
     const exit = attempt.exit_code == null ? '' : ` Код завершения процесса — ${attempt.exit_code}.`;
+    const known = diagnosticMessage(job, attempt);
+    if (known) return known + exit;
     switch (attempt.diagnostic_code) {
       case 'report_validation_failed': return 'Devard не принял отчёт на этапе проверки.' + exit + ' Точная причина не записана.';
       case 'runner_error': return 'Исполнитель сообщил об ошибке выполнения.' + exit + ' Точная причина не записана.';
@@ -94,7 +132,12 @@ function explanation(job: CoverageJob, fileCount?: number) {
     if (job.scanner === 'syft') return 'В перечне программных компонентов (SBOM) — 0 записей.';
     return 'В этом снимке нет подходящих данных для проверки.';
   }
-  if (job.coverage === 'partial') return 'Задание выполнено, покрытие подтверждено лишь частично.';
+  if (job.coverage === 'partial') {
+    if (job.scanner === 'semgrep' && job.attempt?.status === 'succeeded' && job.attempt.semgrep_coverage) {
+      return semgrepSummary(job.attempt.semgrep_coverage);
+    }
+    return 'Задание выполнено, покрытие подтверждено лишь частично.';
+  }
   return 'Полнота проверки не подтверждена.';
 }
 

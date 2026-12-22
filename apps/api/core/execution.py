@@ -16,7 +16,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from scanners.adapters.semgrep.languages import supported
-from scanners.adapters.semgrep.parser import PARSER_VERSION, ParseError, parse
+from scanners.adapters.semgrep.parser import PARSER_VERSION, ParseError, parse_with_coverage
 
 from .job_progress import LEASE_DURATION, record_progress
 from .models import (
@@ -32,11 +32,36 @@ from .models import (
     ScannerJob,
     ScanRun,
 )
+from .profile import database_expiry
 from .services import Conflict, authorize
 from .storage import MAX_REPORT, MAX_SOURCE, read_bytes, seekable, store
 
 ACTIVE_ATTEMPTS = {"leased", "running", "collecting"}
 TERMINAL = {"completed", "partial", "failed", "cancelled", "timed_out"}
+
+
+def database_issue(job, at):
+    """Check the immutable job profile. Never substitute a newer DB after admission."""
+    if job.scanner not in {"grype", "trivy", "osv"}:
+        return ""
+    try:
+        expires = database_expiry(job.profile)
+        if expires is None:
+            # Legacy, database-free fixtures do not claim database provenance.
+            return "database_timestamp_invalid" if job.profile.get("database_sha256") else ""
+        return "database_expired" if at > expires else ""
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        return "database_timestamp_invalid"
+
+
+def runner_failure(scanner, exit_code):
+    if scanner == "codeql":
+        return {
+            32: "codeql_no_extracted_code",
+            33: "codeql_query_timeout",
+            99: "codeql_out_of_memory",
+        }.get(exit_code, "runner_error")
+    return "runner_error"
 
 
 def event(run, status, coverage=None):
@@ -87,10 +112,18 @@ def lease(
         )
         if job is None or job.attempts.count() >= job.max_attempts:
             return None
+        now = timezone.now()
+        if issue := database_issue(job, now):
+            job.status, job.coverage, job.diagnostic_code = "failed", "error", issue
+            job.save(update_fields=["status", "coverage", "diagnostic_code"])
+            aggregate_run(run)
+            from .finding_lifecycle import reconcile_run
+
+            reconcile_run(run)
+            return None
         job.fencing_token += 1
         job.status = "running"
         job.save()
-        now = timezone.now()
         attempt = JobAttempt.objects.create(
             job=job,
             attempt_number=job.attempts.count() + 1,
@@ -296,12 +329,17 @@ def finalize(attempt_id, payload):
                 if hashlib.sha256(report).hexdigest() != artifact.sha256:
                     raise ParseError("report_hash")
                 if attempt.job.scanner == "semgrep":
-                    parsed, coverage = parse(
+                    parsed, coverage, counters = parse_with_coverage(
                         report, sources_for(run.snapshot), attempt.job.profile["scanner_version"]
                     )
                     enabled_rules = attempt.job.profile.get("semgrep_rules")
                     if enabled_rules and any(row["rule_id"] not in enabled_rules for row in parsed):
                         raise ParseError("unselected_rule")
+                    OutboxEvent.objects.create(
+                        run=run,
+                        kind="job.semgrep_coverage",
+                        payload={"attempt_id": str(attempt.id), **counters},
+                    )
                 elif attempt.job.scanner == "gitleaks":
                     from scanners.adapters.gitleaks.parser import parse as parse_secrets
 
@@ -481,7 +519,9 @@ def finalize(attempt_id, payload):
         attempt.status = "succeeded" if outcome == "completed" else outcome
         attempt.finalize_sha256 = digest
         attempt.exit_code = payload["exit_code"]
-        attempt.diagnostic_code = diagnostic or ("runner_error" if outcome == "failed" else "")
+        if not diagnostic and outcome == "failed":
+            diagnostic = runner_failure(attempt.job.scanner, payload["exit_code"])
+        attempt.diagnostic_code = diagnostic
         attempt.finished_at = timezone.now()
         attempt.save(
             update_fields=[

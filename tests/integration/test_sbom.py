@@ -198,6 +198,40 @@ def test_dependency_cycle_is_rejected_without_execution(job):
     assert child.attempts.count() == 0
 
 
+@pytest.mark.parametrize("scanner", ["grype", "trivy", "osv"])
+def test_stale_pinned_job_fails_before_lease_without_substituting_a_profile(job, scanner):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    run, _, _, _ = job
+    stale = (timezone.now() - timedelta(hours=73)).isoformat()
+    pinned = {"database_built_at": stale, "database_sha256": "d" * 64}
+    queued = ScannerJob.objects.create(run=run, scanner=scanner, profile=pinned)
+    assert lease("test", [scanner]) is None
+    queued.refresh_from_db()
+    assert (queued.status, queued.coverage) == ("failed", "error")
+    assert queued.diagnostic_code == "database_expired"
+    assert queued.profile == pinned and not queued.attempts.exists()
+    assert not queued.fencing_token
+    run.refresh_from_db()
+    assert run.status == "running"  # Existing Semgrep attempt is unaffected.
+
+
+def test_osv_lease_uses_the_verification_date_instead_of_bundle_creation(job):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    run, _, _, _ = job
+    pinned = {
+        "database_built_at": (timezone.now() - timedelta(days=30)).isoformat(),
+        "database_verified_at": timezone.now().isoformat(),
+    }
+    queued = ScannerJob.objects.create(run=run, scanner="osv", profile=pinned)
+    assert lease("test", ["osv"])["job_id"] == str(queued.id)
+
+
 def test_stale_database_cannot_create_a_successful_scan_profile(settings, tmp_path):
     import hashlib
     from datetime import datetime, timedelta, timezone

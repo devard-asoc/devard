@@ -135,8 +135,9 @@ def execute(job, api, workspace, owner, command):
         ]
     )
     while True:
-        api.call("heartbeat", progress(work, languages))
         state = json.loads(command(["inspect", name]))[0]["State"]
+        # Read markers after inspecting the state so short final phases are visible.
+        api.call("heartbeat", progress(work, languages))
         if not state["Running"]:
             if state["ExitCode"] != 0:
                 return {"outcome": "failed", "exit_code": state["ExitCode"]}

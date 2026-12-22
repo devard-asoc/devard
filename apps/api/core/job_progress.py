@@ -11,7 +11,7 @@ LEASE_DURATION = timedelta(seconds=60)
 STAGES = {"inputs_ready", "database_ready", "analyzing"}
 CODEQL_STAGES = {"codeql_setup", "codeql_database", "codeql_queries", "codeql_merge"}
 LANGUAGE_STAGES = {"codeql_database", "codeql_queries"}
-LANGUAGES = {"cpp", "csharp", "go", "java", "javascript", "python", "ruby", "rust"}
+LANGUAGES = {"actions", "cpp", "csharp", "go", "java", "javascript", "python", "ruby", "rust"}
 
 
 def validate_progress(data, scanner):
@@ -57,6 +57,22 @@ def run_progress(run):
         if stage in LANGUAGE_STAGES and event.payload.get("language") in LANGUAGES:
             item["language"] = event.payload["language"]
         result[event.payload["attempt_id"]].append(item)
+    return result
+
+
+def semgrep_coverage(run):
+    """Expose counts only. Private reports and parser messages stay in storage."""
+    fields = ("expected_files", "scanned_files", "error_count", "parse_error_count")
+    rows = OutboxEvent.objects.filter(run=run, kind="job.semgrep_coverage")
+    result = {}
+    for row in rows.values_list("payload", flat=True):
+        if not isinstance(row, dict) or not isinstance(row.get("attempt_id"), str):
+            continue
+        if not all(type(row.get(key)) is int and row[key] >= 0 for key in fields):
+            continue
+        if row["scanned_files"] > row["expected_files"] or row["parse_error_count"] > row["error_count"]:
+            continue
+        result[row["attempt_id"]] = {key: row[key] for key in fields}
     return result
 
 

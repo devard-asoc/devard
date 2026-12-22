@@ -10799,6 +10799,17 @@
           "project_id"
         ]
       },
+      "SemgrepCoverage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_files": {"type": "integer", "minimum": 0},
+          "scanned_files": {"type": "integer", "minimum": 0},
+          "error_count": {"type": "integer", "minimum": 0},
+          "parse_error_count": {"type": "integer", "minimum": 0}
+        },
+        "required": ["expected_files", "scanned_files", "error_count", "parse_error_count"]
+      },
       "Attempt": {
         "type": "object",
         "additionalProperties": false,
@@ -10867,6 +10878,9 @@
             "items": {
               "$ref": "#/components/schemas/JobProgress"
             }
+          },
+          "semgrep_coverage": {
+            "$ref": "#/components/schemas/SemgrepCoverage"
           }
         },
         "required": [
@@ -19718,6 +19732,7 @@
       "ProgressLanguage": {
         "type": "string",
         "enum": [
+          "actions",
           "cpp",
           "csharp",
           "go",

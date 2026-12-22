@@ -462,7 +462,7 @@ class ArtifactDownload(APIView):
 
 class RunJobs(APIView):
     def get(self, request, id):
-        from .job_progress import last_heartbeat, run_progress
+        from .job_progress import last_heartbeat, run_progress, semgrep_coverage
         from .models import Artifact, ScannerJob
 
         run = ScanRun.objects.filter(id=id, project__in=accessible_projects(request.user)).first()
@@ -470,6 +470,7 @@ class RunJobs(APIView):
             raise Http404
         can_download = has_permission(request.user, run.project, "source:read")
         progress = run_progress(run)
+        counters = semgrep_coverage(run)
         reports = {}
         for attempt_id, report_id, created in Artifact.objects.filter(
             attempt__job__run=run
@@ -492,6 +493,12 @@ class RunJobs(APIView):
                     "started_at": attempt.created_at,
                     "last_heartbeat_at": last_heartbeat(attempt),
                     "progress": progress[str(attempt.id)],
+                    **(
+                        {"semgrep_coverage": counters[str(attempt.id)]}
+                        if job.scanner == "semgrep" and attempt.status == "succeeded"
+                        and str(attempt.id) in counters
+                        else {}
+                    ),
                     "status": attempt.status,
                     "exit_code": attempt.exit_code,
                     "diagnostic_code": attempt.diagnostic_code,
