@@ -8,8 +8,34 @@ type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' 
 const names: Record<string, string> = {
   semgrep: 'Semgrep', syft: 'Syft', grype: 'Grype', trivy: 'Trivy',
   gitleaks: 'Gitleaks', checkov: 'Checkov', osv: 'OSV-Scanner', codeql: 'CodeQL',
-  'sbom-import': 'Импорт SBOM',
+  'sbom-import': 'Импорт SBOM', sonar: 'SonarQube',
 };
+
+type PlanStatus = NonNullable<Run['static_plan']>[number]['status'];
+const planLabels: Record<PlanStatus, string> = {
+  scheduled: 'Запланировано',
+  not_configured: 'Нет настройки',
+  not_applicable: 'Нет подходящих файлов',
+  gitlab_required: 'Требуется импорт из GitLab',
+  ref_mismatch: 'Ветка не соответствует привязке',
+  busy: 'Уже идёт другая проверка',
+  private_only: 'Только для приватных репозиториев',
+};
+
+export function StaticPlan({plan}: {plan: Run['static_plan']}) {
+  if (!plan?.length) return null;
+  const groups = new Map<PlanStatus, string[]>();
+  for (const {scanner, status} of plan) {
+    const group = groups.get(status) ?? [];
+    group.push(names[scanner] ?? scanner);
+    groups.set(status, group);
+  }
+  return <div className="run-applicability">
+    <h3>План статического анализа · {groups.get('scheduled')?.length ?? 0} из {plan.length}</h3>
+    {Array.from(groups, ([status, scanners]) =>
+      <p key={status}><strong>{scanners.join(', ')}</strong> · {planLabels[status] ?? status}</p>)}
+  </div>;
+}
 
 export function isInventory(job: Pick<CoverageJob, 'scanner'>) {
   return job.scanner === 'syft' || job.scanner === 'sbom-import';
@@ -102,6 +128,7 @@ export function RunExplanation({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
 export function RunApplicability({run, jobs}: {run: Run; jobs: CoverageJob[]}) {
   const represented = new Set([
     ...jobs.map(job => job.scanner),
+    ...(run.static_plan?.map(stage => stage.scanner) ?? []),
     ...(run.ci?.stages.map(stage => stage.scanner) ?? []),
   ]);
   const inapplicable = (run.not_applicable_scanners ?? []).filter(name => !represented.has(name));

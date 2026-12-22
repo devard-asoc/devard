@@ -3,6 +3,19 @@ import {api,startRun,terminal,statuses,ApiError} from './api';
 import {duration} from './RunPage';
 import type {Run} from './api';
 afterEach(()=>vi.unstubAllGlobals());
+it('posts only the verified snapshot and explicit all-static flag, preserving the ordinary request', async () => {
+  const send = vi.fn().mockImplementation(async () => Response.json({id: 'run'}));
+  vi.stubGlobal('fetch', send);
+  await startRun('project', 'verified', 'full-key', true);
+  await startRun('project', 'verified', 'regular-key');
+  const [[url, full], [, regular]] = send.mock.calls;
+  expect(url).toBe('/api/v1/projects/project/scan-runs');
+  expect(full.method).toBe('POST');
+  expect(full.headers['Idempotency-Key']).toBe('full-key');
+  expect(regular.headers['Idempotency-Key']).toBe('regular-key');
+  expect(JSON.parse(full.body)).toEqual({snapshot_id: 'verified', all_static: true});
+  expect(JSON.parse(regular.body)).toEqual({snapshot_id: 'verified'});
+});
 describe('polling lifecycle',()=>{
  it('keeps polling every nonterminal contract state',()=>{
   for(const state of ['pending','preparing','queued','running','processing','cancelling'])expect(terminal(state)).toBe(false);

@@ -62,6 +62,33 @@ function renderRun(status: string, fileCount?: number, jobs = savedJobs, metadat
   return html;
 }
 
+it('groups the static plan by scheduling decision without implying success or repeating absent jobs', () => {
+  const page = renderRun('partial', 7, savedJobs, {
+    not_applicable_scanners: ['osv'],
+    static_plan: [
+      {scanner: 'semgrep', status: 'scheduled'}, {scanner: 'gitleaks', status: 'scheduled'},
+      {scanner: 'osv', status: 'not_applicable'}, {scanner: 'codeql', status: 'private_only'},
+      {scanner: 'sonar', status: 'gitlab_required'}, {scanner: 'checkov', status: 'not_configured'},
+    ],
+  });
+  expect(page).toContain('План статического анализа · 2 из 6');
+  expect(page).toContain('Semgrep, Gitleaks</strong> · Запланировано');
+  expect(page).toContain('OSV-Scanner</strong> · Нет подходящих файлов');
+  expect(page).toContain('CodeQL</strong> · Только для приватных репозиториев');
+  expect(page).toContain('SonarQube</strong> · Требуется импорт из GitLab');
+  expect(page).toContain('Checkov</strong> · Нет настройки');
+  expect(page).not.toContain('не входил в этот запуск');
+  expect(page).not.toContain('В снимке нет подходящих файлов');
+  expect(renderRun('completed')).not.toContain('План статического анализа');
+});
+
+it.each([['busy', 'Уже идёт другая проверка'], ['ref_mismatch', 'Ветка не соответствует привязке']] as const)(
+  'shows why the SonarQube stage was skipped (%s)', (status, reason) => {
+    const page = renderRun('running', 7, savedJobs, {static_plan: [{scanner: 'sonar', status}]});
+    expect(page).toContain('SonarQube</strong> · ' + reason);
+  }
+);
+
 it('keeps inapplicable scanners out of the job denominator even in manual runs', () => {
   const page = renderRun('partial', 7, savedJobs, {not_applicable_scanners: ['codeql', 'osv', 'checkov']});
   expect(page).toContain('CodeQL, OSV-Scanner, Checkov');

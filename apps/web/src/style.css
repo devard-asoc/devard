@@ -100,6 +100,10 @@ tbody tr:hover{background:#192337}
 .static-contact a{text-decoration:none}
 .zip-profile{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,1.6fr);gap:20px;align-items:center;margin-bottom:16px}
 .zip-profile .muted{font-size:13px}
+.all-static-action{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:16px;margin-top:18px;background:#171f39;border:1px solid #394d7d;border-radius:10px}
+.card .all-static-action button{white-space:normal;max-width:100%;margin:0;line-height:1.5}
+.all-static-action svg{flex:none}
+.all-static-action .muted{margin:0;flex:1 1 310px;color:#c5c9f4;font-size:12px}
 @media(max-width:720px){
   .static-paths{gap:8px}
   .static-paths button{padding:12px;align-items:flex-start;gap:8px}
