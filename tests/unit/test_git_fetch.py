@@ -3,13 +3,32 @@ import zipfile
 import pytest
 from core.gitlab import FetchError, allowed_ref
 
-from services.fetcher.git import export, git_env
+from services.fetcher.git import export, git_env, workspace_size
 from tests.gitlab_fixture import git
 from tests.gitlab_fixture import gitlab_server as gitlab_server
 
 
 def b(server):
     return {"url": server.url, "token": server.token}
+
+
+def test_workspace_counts_live_files_and_ignores_rotated_locks(tmp_path, monkeypatch):
+    live = tmp_path / "live"
+    live.write_bytes(b"blob")
+    link = tmp_path / "link"
+    link.symlink_to(live)
+    monkeypatch.setattr(type(tmp_path), "rglob", lambda *args: [tmp_path / "gone", link, live])
+    assert workspace_size(tmp_path) == 4
+
+
+def test_workspace_does_not_swallow_io_errors(tmp_path, monkeypatch):
+    def fail(*args):
+        raise PermissionError()
+
+    (tmp_path / "live").write_bytes(b"blob")
+    monkeypatch.setattr(type(tmp_path), "lstat", fail)
+    with pytest.raises(PermissionError):
+        workspace_size(tmp_path)
 
 
 def test_real_git_fetch_exports_exact_sha_without_export_ignore(tmp_path, gitlab_server):

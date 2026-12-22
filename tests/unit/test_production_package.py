@@ -18,6 +18,25 @@ def test_shared_control_image_has_one_build_exporter(tmp_path):
         assert "build" not in services[name]
 
 
+def test_snapshot_tmpfs_covers_spool_and_quarantine_inside_existing_memory_limit(tmp_path):
+    from core.archive import Limits
+
+    from services.fetcher.git import MAX_DISK
+
+    services = manifest(tmp_path)["services"]
+    for name, needed in (
+        ("api", 2 * Limits().compressed),
+        ("fetcher", MAX_DISK + 3 * Limits().compressed),
+    ):
+        service = services[name]
+        (mount,) = service["tmpfs"]
+        assert mount.startswith("/tmp:rw,noexec,nosuid,size=")
+        size = int(mount.split("size=")[1].removesuffix("m")) * 1024 * 1024
+        assert needed < size < 2 * 1024**3 and service["mem_limit"] == "2g"
+        assert service["read_only"] is True
+    assert services["orchestrator"]["tmpfs"] == ["/tmp:rw,noexec,nosuid,size=256m"]
+
+
 def configuration():
     return {
         "domain": "devard.company.test",

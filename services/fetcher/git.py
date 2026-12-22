@@ -4,6 +4,7 @@ import base64
 import os
 import re
 import signal
+import stat
 import subprocess
 import time
 import zipfile
@@ -35,6 +36,19 @@ def git_env(root, b):
     if ca:
         env["GIT_SSL_CAINFO"] = ca
     return env
+
+
+def workspace_size(root):
+    """Git rotates temporary files during fetch. Measure each regular file once."""
+    size = 0
+    for path in root.rglob("*"):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(info.st_mode):
+            size += info.st_size
+    return size
 
 
 def command(root, args, env, check=lambda: None, output=False):
@@ -73,10 +87,11 @@ def command(root, args, env, check=lambda: None, output=False):
         try:
             while proc.poll() is None:
                 check()
-                size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
-                if size > MAX_DISK or time.monotonic() > deadline:
+                if workspace_size(root) > MAX_DISK or time.monotonic() > deadline:
                     raise FetchError("fetch_resource_limit")
                 time.sleep(0.2)
+            if workspace_size(root) > MAX_DISK:
+                raise FetchError("fetch_resource_limit")
             if proc.returncode:
                 raise FetchError("git_fetch_failed")
             if output:

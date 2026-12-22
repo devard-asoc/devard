@@ -232,6 +232,8 @@ def manifest(state, release="candidate"):
         },
         "api": {
             **app,
+            # Multipart spool and validation copy can coexist for a 250 MiB upload.
+            "tmpfs": ["/tmp:rw,noexec,nosuid,size=640m"],
             # Build the shared image exactly once. Parallel exporters targeting
             # the same tag race on Docker's containerd image store.
             "build": build,
@@ -257,6 +259,9 @@ def manifest(state, release="candidate"):
         },
         "fetcher": {
             **app,
+            # One import per worker. Allow Git (512 MiB), a 250 MiB archive and
+            # temporary blob / quarantine copies within the existing 2 GiB cgroup.
+            "tmpfs": ["/tmp:rw,noexec,nosuid,size=1280m"],
             "command": ["fetcher"],
             "depends_on": {"api": {"condition": "service_healthy"}},
         },
