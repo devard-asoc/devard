@@ -1,17 +1,14 @@
 """Read SonarQube quality for a specific recorded revision of a bound GitLab project."""
 
-import os
 import re
 from datetime import datetime
-from pathlib import Path
 
-from django.conf import settings
 from django.http import Http404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .authorization import accessible_projects, authorize
-from .integration_http import RemoteMissing, Unavailable, project_binding, read_json
+from .integration_http import RemoteMissing, Unavailable, read_json
 from .models import ScanRun
 
 
@@ -97,8 +94,9 @@ class SonarSummary(APIView):
 
         evidence = capture(run)
         if evidence is None:
-            path = Path(os.environ.get("APPSEC_SONAR_CONFIG", settings.BASE_DIR / ".local/sonar.json"))
-            evidence = summary(project_binding(path, run.project), run.snapshot.origin or {})
+            from .sonar_execution import summary_binding
+
+            evidence = summary(summary_binding(run), run.snapshot.origin or {})
         response = Response(evidence)
         response["Cache-Control"] = "private, no-store"
         return response

@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import uuid
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
@@ -23,7 +24,14 @@ from rest_framework.views import APIView
 from services.sonar.languages import PROFILE, dotnet_project, supported
 
 from . import runner_pools
-from .authorization import accessible_projects, authorize, has_permission, require_all_static
+from .authorization import (
+    accessible_projects,
+    authorize,
+    can_run_all_static,
+    has_permission,
+    require_all_static,
+)
+from .gitlab import allowed_ref
 from .integration_http import Unavailable, project_binding
 from .models import AuditEvent, Project, ScanRun
 from .runner_identities import authenticate
@@ -33,6 +41,7 @@ from .tracker_models import SonarSubmission
 
 IMAGE = re.compile(r"sonarsource/sonar-scanner-cli@sha256:[a-f0-9]{64}")
 NAME = re.compile(r"[A-Za-z0-9_-]{1,100}")
+PROJECT_KEY = re.compile(r"[A-Za-z0-9_.:-]{1,400}")
 ACTIVE = ("queued", "running")
 
 
@@ -51,6 +60,10 @@ def effective_binding(run, ci_ref=None):
         # Preserve ref isolation and exact SHA/analysis binding.
         cfg = {**cfg, "gitlab_project_id": source.get("remote_project_id"),
             "gitlab_instance_url": source.get("instance_url")}
+    return _for_ref(run, cfg, ci_ref)
+
+
+def _for_ref(run, cfg, ci_ref):
     if not cfg or ci_ref is None or ci_ref == "refs/heads/" + str(cfg.get("gitlab_ref")):
         return cfg
     destinations = cfg.get("ci_ref_projects", {})
@@ -81,7 +94,7 @@ def _options_for_binding(run, cfg):
         or not isinstance(submit.get("server_ref"), str)
         or not NAME.fullmatch(submit["server_ref"])
         or not isinstance(cfg.get("project_key"), str)
-        or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,400}", cfg["project_key"])
+        or not PROJECT_KEY.fullmatch(cfg["project_key"])
         or source.get("kind") != "gitlab"
         or type(source.get("remote_project_id")) is not int
         or type(cfg.get("gitlab_project_id")) is not int
@@ -119,7 +132,74 @@ def fingerprint(value):
     ).hexdigest()
 
 
+def _owner_key(run_id):
+    return uuid.uuid5(run_id, "devard/owner-static/sonar")
+
+
+@dataclass(frozen=True, repr=False)
+class _OwnerTarget:
+    config: dict
+    options: dict
+    digest: str
+
+
+def _owner_target(run, cfg):
+    """Only a GitLab branch with its own operator-approved destination is eligible."""
+    source = run.snapshot.origin
+    ref = source.get("ref")
+    if (
+        not cfg
+        or source.get("kind") != "gitlab"
+        or source.get("ref_type", "branch") != "branch"
+        or source.get("merge_request")
+        or not allowed_ref(ref, ["*"])
+        or not allowed_ref(cfg.get("gitlab_ref"), ["*"])
+        or not isinstance(cfg.get("project_key"), str)
+        or not PROJECT_KEY.fullmatch(cfg["project_key"])
+    ):
+        return None
+    target = _for_ref(run, cfg, "refs/heads/" + ref)
+    opts = _options_for_binding(run, target)
+    if not opts:
+        return None
+    # Keep the original primary-branch digest. For alternate projects also bind
+    # the full ref so changes to the mapping cannot retarget a queued submission.
+    digest = fingerprint(opts if ref == cfg["gitlab_ref"] else {"ref": ref, "options": opts})
+    return _OwnerTarget(target, opts, digest)
+
+
+def _is_owner_submission(job):
+    return (
+        job.ci_evidence is None
+        and job.requested_by_id == job.run.created_by_id
+        and job.request_key == _owner_key(job.run_id)
+    )
+
+
+def summary_binding(run):
+    """Only a recorded owner submission can select a branch-specific summary."""
+    digest = (
+        SonarSubmission.objects.filter(
+            run=run,
+            request_key=_owner_key(run.id),
+            requested_by_id=run.created_by_id,
+            ci_evidence__isnull=True,
+        )
+        .values_list("binding_hash", flat=True)
+        .first()
+    )
+    if not digest:
+        return binding(run.project)
+    target = _owner_target(run, effective_binding(run))
+    return target.config if target and target.digest == digest else None
+
+
 def bound_options(job):
+    if _is_owner_submission(job):
+        if not can_run_all_static(job.requested_by, job.run.project):
+            return None
+        target = _owner_target(job.run, effective_binding(job.run))
+        return target.options if target and target.digest == job.binding_hash else None
     opts = options(job.run, (job.ci_evidence or {}).get("ci_ref"))
     if opts:
         for candidate in (opts, {**opts, "profile": "python-static-v1"}):
@@ -164,13 +244,34 @@ def _previous_submission(run, actor, key):
     return previous
 
 
-def _queue_submission(run, actor, key, opts):
+def _busy(run, *, owner):
+    active = SonarSubmission.objects.filter(run__project=run.project, status__in=ACTIVE)
+    if not owner:
+        return active.exists()
+    # A different approved branch has a distinct Sonar project. Queue it now.
+    # Lease still serializes execution per Devard project. Never load manifests
+    # for every other queued branch just to check admission.
+    for job in active.select_related("run__snapshot").only(
+        "request_key",
+        "requested_by_id",
+        "ci_evidence",
+        "run__created_by_id",
+        "run__snapshot__origin",
+    ):
+        if not _is_owner_submission(job) or (
+            job.run.snapshot.origin.get("ref") == run.snapshot.origin["ref"]
+        ):
+            return True
+    return False
+
+
+def _queue_submission(run, actor, key, digest, *, owner=False):
     """The caller holds the project row lock through admission and audit."""
     reap(run.project)
-    if SonarSubmission.objects.filter(run__project=run.project, status__in=ACTIVE).exists():
+    if _busy(run, owner=owner):
         return None
     job = SonarSubmission.objects.create(
-        run=run, requested_by=actor, request_key=key, binding_hash=fingerprint(opts)
+        run=run, requested_by=actor, request_key=key, binding_hash=digest
     )
     AuditEvent.objects.create(
         project=run.project, actor=actor, action="sonar.requested", resource_id=job.id
@@ -182,7 +283,7 @@ def schedule_for_owner(run) -> str:
     """Request the manual Sonar stage inside the locked owner-run transaction."""
     actor = get_user_model().objects.get(pk=run.created_by_id)
     require_all_static(actor, run.project)
-    key = uuid.uuid5(run.id, "devard/owner-static/sonar")
+    key = _owner_key(run.id)
     if _previous_submission(run, actor, key):
         return "scheduled"
     if run.snapshot.origin.get("kind") != "gitlab":
@@ -195,10 +296,11 @@ def schedule_for_owner(run) -> str:
         return "not_configured"
     if not any(supported(row["path"]) for row in run.snapshot.manifest):
         return "not_applicable"
-    opts = _options_for_binding(run, cfg)
-    if not opts:
+    target = _owner_target(run, cfg)
+    if not target:
         return "ref_mismatch"
-    return "scheduled" if _queue_submission(run, actor, key, opts) else "busy"
+    job = _queue_submission(run, actor, key, target.digest, owner=True)
+    return "scheduled" if job else "busy"
 
 
 class Submissions(APIView):
@@ -248,7 +350,7 @@ class Submissions(APIView):
             raise Conflict("Source or operator binding does not allow SonarScanner")
         if not any(supported(row["path"]) for row in run.snapshot.manifest):
             raise serializers.ValidationError("No supported SonarScanner source in snapshot")
-        job = _queue_submission(run, request.user, key, opts)
+        job = _queue_submission(run, request.user, key, fingerprint(opts))
         if job is None:
             raise Conflict("Another SonarScanner submission is active")
         return Response(data(job), status=201)
