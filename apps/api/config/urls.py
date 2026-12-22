@@ -40,6 +40,8 @@ from core import (
     runner_pools,
     runner_views,
     sbom_views,
+    scan_journal,
+    secondary_journals,
     sonar,
     sonar_execution,
     system_admin,
@@ -241,6 +243,27 @@ urlpatterns += [
         "api/v1/organizations/<uuid:id>/triage-policy", triage_policies.OrganizationPolicy.as_view()
     ),
     path("api/v1/notifications", triage_policies.Notifications.as_view()),
+    path("api/v1/scan-runs/<uuid:id>/journal", scan_journal.RunJournal.as_view()),
+    path(
+        "api/v1/projects/<uuid:id>/dast/runs/<uuid:run_id>/journal",
+        secondary_journals.DastJournal.as_view(),
+    ),
+    path(
+        "api/v1/projects/<uuid:id>/codeql/<uuid:job_id>/journal",
+        secondary_journals.PersonalJournal.as_view(),
+    ),
+    path(
+        "api/v1/projects/<uuid:id>/source-imports/<uuid:import_id>/journal",
+        secondary_journals.ImportJournal.as_view(),
+    ),
+    path(
+        "api/v1/scan-runs/<uuid:id>/sonar/submissions/<uuid:job_id>/journal",
+        secondary_journals.SonarJournal.as_view(),
+    ),
+    path(
+        "api/v1/projects/<uuid:id>/registry-imports/<uuid:import_id>/journal",
+        secondary_journals.RegistryJournal.as_view(),
+    ),
     path("api/v1/scan-runs/<uuid:id>/jobs", views.RunJobs.as_view()),
     path("api/v1/projects/<uuid:project_id>/findings", views.FindingList.as_view()),
     path("api/v1/projects/<uuid:project_id>/runs", views.RunList.as_view()),
