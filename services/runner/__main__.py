@@ -11,6 +11,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+from .databases import database_path
 from .runtime import Runtime, preflight
 
 
@@ -159,14 +160,13 @@ def main():
                     attempt_api.call("finalize", {"outcome": "failed", "exit_code": None})
                     raise RuntimeError("Job profile differs from runner allowlist")
                 if job.get("scanner") in {"grype", "trivy", "osv"}:
-                    allowed = profiles[job["scanner"]]
-                    if any(
-                        job["profile"].get(k) != allowed.get(k)
-                        for k in ("database_sha256", "database_built_at", "database_schema")
-                    ):
+                    try:
+                        job["database_path"] = database_path(
+                            args.profile, job["scanner"], profiles[job["scanner"]], job["profile"]
+                        )
+                    except (OSError, KeyError, AttributeError, TypeError, ValueError, RuntimeError):
                         attempt_api.call("finalize", {"outcome": "failed", "exit_code": None})
-                        raise RuntimeError("Database differs from runner allowlist")
-                    job["database_path"] = allowed["database_path"]
+                        raise RuntimeError("Database differs from runner allowlist") from None
                 if job.get("scanner") == "codeql":
                     job["bundle_path"] = profiles["codeql"]["bundle_path"]
                 try:

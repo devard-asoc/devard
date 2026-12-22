@@ -39,6 +39,22 @@ elif a[:2]==['volume','inspect']:
     }
 
 
+def test_refresh_reuses_installed_image_without_exposing_proxy_or_launching_a_scan(tmp_path):
+    proxy = "http://proxy.example.invalid:8080"
+    env = {**fake_docker(tmp_path), "DEVARD_PROXY": proxy}
+    result = subprocess.run(
+        ["sh", str(ROOT / "deploy/containers/start"), "refresh-databases"],
+        env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    log = (tmp_path / "calls").read_text()
+    calls = [json.loads(x) for x in log.splitlines()]
+    assert proxy not in log + result.stdout + result.stderr
+    assert not any(c[0] in {"build", "pull", "stop", "restart"} for c in calls)
+    assert calls[-1][-3:-1] == ["refresh-databases", "--state"]
+    assert "HTTPS_PROXY" in calls[-1] and "NO_PROXY" in calls[-1]
+
+
 def test_portable_launcher_uses_daemon_paths_not_client_paths(tmp_path):
     env = fake_docker(tmp_path)
     result = subprocess.run(

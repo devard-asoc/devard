@@ -20,6 +20,12 @@ if [ -n "${DEVARD_PROXY_CA:-}" ]; then
   export DEVARD_PROXY_CA
 fi
 
+# Maintenance uses the installed executor. Keep Docker image tags unchanged.
+if [ "$1" = refresh-databases ]; then
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo 'No installed Devard executor image.' >&2; exit 2; }
+  return 0
+fi
+
 ensure_image() {
   docker image inspect "$1" >/dev/null 2>&1 && return 0
   echo "Devard: downloading $1"

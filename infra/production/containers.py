@@ -238,7 +238,7 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=["up", "status", "logs", "stop", "credentials", "ca", "check"]
+        "action", choices=["up", "status", "logs", "stop", "credentials", "ca", "check", "refresh-databases"]
     )
     parser.add_argument("--state", type=Path, default=Path("/var/lib/devard"))
     address = parser.add_mutually_exclusive_group()
@@ -258,6 +258,20 @@ def main():
     if args.action != "up":
         if not marker.exists():
             parser.error("No Docker executor installation exists in this state directory")
+        if args.action == "refresh-databases":
+            from infra.production.refresh_databases import refresh
+
+            if not (state / "compose.json").is_file():
+                parser.error("A running full Docker installation is required")
+            try:
+                refresh(state, compose)
+            except Exception as exc:
+                # Exceptions from private profiles, requests and Compose may include credentials.
+                raise SystemExit(
+                    f"Database refresh failed ({type(exc).__name__}). Check vendor freshness, "
+                    "proxy access, installed release, and matching profiles."
+                ) from None
+            return
         if not (state / "compose.json").exists():
             compose[-1] = str(state / "watchdog-compose.json")
         if args.action == "ca":

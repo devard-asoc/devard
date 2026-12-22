@@ -137,7 +137,7 @@ new commit is clean; rerun the relevant checks.
 | Symptom | Check |
 |---|---|
 | Scanner profile missing | Project integration, server profile, pinned images/rules, dependencies |
-| Database older than 72 hours | Refresh verified Grype/Trivy/OSV snapshots; never falsify timestamps |
+| Database older than 72 hours | On Full Docker use `./devard docker refresh-databases` during an idle window. [Review checks and rollback](../../docs/deployment/containers.md#refresh-the-vulnerability-databases). Keep original timestamps. |
 | Job stays queued | Admission, heartbeat, capabilities, project ID, free slots, runner owner auth permissions |
 | `target_approval_changed` | Revision and authorization; old results cannot apply to a changed target |
 | Authentication fails | Login/verification endpoint, expected identity, secret and session expiry |

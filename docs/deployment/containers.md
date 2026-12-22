@@ -225,6 +225,39 @@ logs and retry after correcting the cause; do not delete keys/volumes to reset i
 Back up before upgrading. This first version does not implement zero-downtime
 upgrades or automatic multi-node scheduling.
 
+### Refresh the vulnerability databases
+
+The standard profile requires current database snapshots. Devard checks Grype
+and Trivy against their build dates and OSV against the oldest verified
+ecosystem. A snapshot expires after 72 hours. The Scanning page warns during the
+last 24 hours. An expired required profile can block a run before source import.
+
+On a running Full Docker installation, use the installed release and the same
+state directory or volume. Choose a quiet period with no pending imports or
+static runs. Run the following maintenance command at least once every two days.
+It also accepts the installation proxy and CA settings described above.
+
+```sh
+./devard docker refresh-databases
+```
+
+This command requires the API and static worker from a release that supports
+profile rotation. It checks for active work before downloading and before
+publication. It retains the previous snapshots, saves private profile backups in
+the state directory, and verifies the new profiles through the API container.
+The worker checks the local database against the job's immutable version and
+digest. No service restart, repository access or scan request is required.
+Operators should monitor disk usage and keep backups private.
+
+The installer accepts only newly verified feeds less than 24 hours old. If a
+vendor has not published a fresh build, retry after its next publication.
+Interrupted downloads leave the current profiles in place. If post-update
+verification fails, the command restores the previous profiles. A host failure
+during publication can require manual restoration from the printed backup
+directory. Restore the worker and all three API profiles as one set, preserving
+their original owners and mode 0600. Never edit a snapshot date or digest.
+Previously failed imports and completed runs keep their recorded status.
+
 ## Project runner status and approval
 
 Project creation and GitLab import reserve a Static Runner and a DAST Runner

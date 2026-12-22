@@ -7,7 +7,7 @@ case "${1:-}" in -h|--help)
   echo './devard docker up [--domain YOUR_DOMAIN] [--admin-username NAME]'
   echo 'Without a domain: loopback-only https://devard.localhost (one-time browser CA trust required).'
   echo 'Optional installation environment: DEVARD_PROXY, DEVARD_PROXY_CA (absolute PEM path), NO_PROXY'
-  echo './devard docker doctor|status|logs|check|credentials|ca|stop'
+  echo './devard docker doctor|status|logs|check|refresh-databases|credentials|ca|stop'
   exit 0;;
 esac
 command -v docker >/dev/null 2>&1 || { echo 'Install Docker Engine or Docker Desktop first.' >&2; exit 2; }
@@ -24,7 +24,7 @@ PORTABLE=${DEVARD_PORTABLE:-0}
 case "$(uname -s):$(docker info --format '{{.OperatingSystem}}')" in Linux:*Docker\ Desktop*|Darwin:*) PORTABLE=1;; Linux:*) ;; *) echo 'Use macOS, Linux or a WSL2 shell with Docker Linux containers.' >&2; exit 2;; esac
 IMAGE=devard-executor:local
 case "$1" in
-  up|doctor) . "$ROOT/deploy/containers/network";;
+  up|doctor|refresh-databases) . "$ROOT/deploy/containers/network";;
 esac
 MOUNT_SOCKET=$SOCKET
 if [ "$PORTABLE" = 1 ]; then
@@ -58,7 +58,7 @@ fi
 case "$STATE" in /*) ;; *) echo 'State path must be absolute.' >&2; exit 2;; esac
 case "$STATE" in *[!a-zA-Z0-9/_.-]*|/|/etc|/usr|/var|/home|/root) echo 'Use a dedicated state directory.' >&2; exit 2;; esac
 set -- "$IMAGE" "$@" --state "$STATE"
-if [ "$2" = up ]; then
+if [ "$2" = up ] || [ "$2" = refresh-databases ]; then
   set -- -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY -e http_proxy -e https_proxy -e no_proxy "$@"
   if [ -n "${DEVARD_PROXY_CA:-}" ]; then
     set -- --mount "type=bind,src=$DEVARD_PROXY_CA,dst=/run/devard-ca.pem,readonly" -e DEVARD_PROXY_CA "$@"
