@@ -43,6 +43,7 @@ def test_ui_save_verified_private_credential_never_returns_token(source, setting
     result = c.post(endpoint, payload(source), format="json")
     assert result.status_code == 200
     assert result.data["connection"]["ready"]
+    assert RepositoryConnection.objects.get().language_percentages == {"Python": 100.0}
     assert server.token.encode() not in result.content
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     data = json.loads(path.read_text())
@@ -55,6 +56,35 @@ def test_ui_save_verified_private_credential_never_returns_token(source, setting
         server.token.encode()
         not in api(viewer).get(f"/api/v1/projects/{first.project_id}/repository").content
     )
+
+
+def test_language_refresh_preserves_binding_and_clears_stale_shares(source, monkeypatch):
+    from core import gitlab
+
+    run, _, _, client, _, _ = source
+    link = RepositoryConnection.objects.get()
+    assert link.language_percentages == {"Python": 100.0}
+    endpoint = f"/api/v1/projects/{run.project_id}/repository"
+    get = gitlab.get
+    ratios = {"Python": 65.3, "TypeScript": 34.7}
+    monkeypatch.setattr(
+        gitlab, "get", lambda b, path: ratios if path == "/languages" else get(b, path)
+    )
+    reverified = client.post(endpoint, {"secret_ref": "scoped"}, format="json")
+    assert reverified.status_code == 200
+    assert reverified.data["connection"]["revision"] == link.revision
+    link.refresh_from_db()
+    assert link.languages == ["Python", "TypeScript"]
+    assert link.language_percentages == ratios
+    saved = client.post(endpoint + "/credentials", payload(source), format="json")
+    assert saved.status_code == 200
+    ratios.clear()
+    refreshed = client.post(endpoint + "/credentials", payload(source), format="json")
+    assert refreshed.status_code == 200
+    link.refresh_from_db()
+    assert link.revision == saved.data["connection"]["revision"]
+    assert link.languages == []
+    assert link.language_percentages == {}
 
 
 def test_new_origin_requires_explicit_org_owner_approval(source):

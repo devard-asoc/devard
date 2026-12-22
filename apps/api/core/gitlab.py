@@ -152,6 +152,30 @@ def get(b, path, *, not_found_code="remote_access_denied"):
         raise FetchError("remote_unavailable") from None
 
 
+def language_metadata(b):
+    """GitLab's project-wide percentages, independent of the selected branch or SHA."""
+    languages = get(b, "/languages")
+    if (
+        not isinstance(languages, dict)
+        or len(languages) > 50
+        or any(
+            not isinstance(name, str)
+            or not 1 <= len(name) <= 100
+            or not name.isprintable()
+            or name != name.strip()
+            or type(percent) not in (int, float)
+            or not 0 <= percent <= 100
+            for name, percent in languages.items()
+        )
+    ):
+        raise FetchError("remote_metadata_invalid")
+    # Allow rounding drift. Never invent a distribution from names or partial percentages.
+    return {
+        "languages": sorted(languages),
+        "language_percentages": languages if 99.5 <= sum(languages.values()) <= 100.5 else {},
+    }
+
+
 def project(b, *, verify_visibility=False):
     data = get(b, "")
     try:
@@ -172,25 +196,13 @@ def project(b, *, verify_visibility=False):
             or not 1 <= len(branch) <= 200
         ):
             raise ValueError()
-        languages = get(b, "/languages")
-        if (
-            not isinstance(languages, dict)
-            or len(languages) > 50
-            or any(
-                not isinstance(name, str)
-                or not 1 <= len(name) <= 100
-                or type(percent) not in (int, float)
-                or not 0 <= percent <= 100
-                for name, percent in languages.items()
-            )
-        ):
-            raise ValueError()
         return {
             **({"visibility": data["visibility"]} if verify_visibility else {}),
             "repository_path": path,
             "web_url": b["url"] + "/" + path,
             "default_branch": branch,
-            "languages": sorted(languages),
+            "repository_empty": data["empty_repo"] if type(data.get("empty_repo")) is bool else None,
+            **language_metadata(b),
         }
     except (KeyError, TypeError, ValueError):
         raise FetchError("remote_metadata_invalid") from None

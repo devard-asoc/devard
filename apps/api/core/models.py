@@ -132,6 +132,7 @@ class GroupAccessEvent(Entity):
 
 class SourceSnapshot(Entity):
     origin = models.JSONField(default=dict)
+    language_percentages = models.JSONField(default=dict, db_default={}, blank=True)
     project = models.ForeignKey(Project, on_delete=models.PROTECT)
     archive_sha256 = models.CharField(max_length=64)
     object_key = models.CharField(max_length=200)
@@ -390,6 +391,8 @@ class RepositoryConnection(Entity):
     web_url = models.URLField(max_length=1000)
     default_branch = models.CharField(max_length=200)
     languages = models.JSONField(default=list)
+    repository_empty = models.BooleanField(null=True)
+    language_percentages = models.JSONField(default=dict, db_default={}, blank=True)
     allowed_refs = models.JSONField()
     verified_at = models.DateTimeField()
     revision = models.PositiveIntegerField(default=1)

@@ -65,6 +65,7 @@ def test_visible_including_archives_default_branch_replay(monkeypatch, target, c
     assert project.name == "team/app"
     assert project.organization == target[1]
     assert RepositoryConnection.objects.get().allowed_refs == ["main"]
+    assert RepositoryConnection.objects.get().language_percentages == {"Python": 100.0}
     assert AuditEvent.objects.filter(action="repository.credential_saved").count() == 1
     output = capsys.readouterr().out
     assert "no_default_branch" in output and "existing" in output and TOKEN not in output

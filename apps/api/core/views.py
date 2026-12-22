@@ -13,6 +13,7 @@ from .authorization import effective_access, has_permission
 from .models import Project, ScanRun
 from .profile import semgrep_language_counts
 from .project_folders import with_folder
+from .project_languages import language_metadata, with_languages
 from .services import accessible_projects, authorize, create_run, upload_snapshot
 
 
@@ -82,8 +83,8 @@ class LogoutView(APIView):
 def project_metadata(user, project):
     access = effective_access(user, project)
     # List queries already include the placement. Creation and detail use a plain model.
-    if not hasattr(project, "folder_path"):
-        project = with_folder(Project.objects).get(pk=project.pk)
+    if not hasattr(project, "provider_percentages"):
+        project = with_languages(with_folder(Project.objects)).get(pk=project.pk)
     return {
         "id": project.id,
         "name": project.name,
@@ -91,6 +92,7 @@ def project_metadata(user, project):
         "folder_override": project.folder_override,
         "gitlab_path": project.repository_name,
         "technology_stack": project.technology_stack,
+        **language_metadata(project),
         "team_name": project.team_name,
         "organization_id": project.organization_id,
         "group_id": project.group_id,
@@ -104,7 +106,7 @@ class ProjectList(APIView):
             {
                 "results": [
                     project_metadata(request.user, project)
-                    for project in with_folder(accessible_projects(request.user))
+                    for project in with_languages(with_folder(accessible_projects(request.user)))
                     .select_related("group")
                     .order_by("id")
                 ]

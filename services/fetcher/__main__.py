@@ -22,6 +22,7 @@ from core.gitlab import FetchError, allowed_ref, historical_commit, project, res
 from core.integration_http import Unavailable as IntegrationUnavailable  # noqa: E402
 from core.models import AuditEvent, Project, SourceImport  # noqa: E402
 from core.profile import ProfileUnavailable  # noqa: E402
+from core.project_languages import save_languages  # noqa: E402
 from core.repositories import verified_binding  # noqa: E402
 from core.services import check_import_profiles, create_run, upload_snapshot  # noqa: E402
 from core.storage import store  # noqa: E402
@@ -139,6 +140,7 @@ def process_one():
                 if row.historical:
                     snapshot.origin["historical"] = True
                 snapshot.save(update_fields=["origin"])
+                save_languages(row.connection, remote)
                 check(row.id)
                 failure_stage = "run_creation_failed"
                 run, _ = create_run(

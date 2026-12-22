@@ -10240,6 +10240,33 @@
               "string",
               "null"
             ]
+          },
+          "language_percentages": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "description": "Language shares from GitLab or the latest matching source manifest. Empty when no measurement is available."
+          },
+          "repository_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language_source": {
+            "type": "string",
+            "enum": [
+              "gitlab",
+              "snapshot",
+              "none"
+            ]
+          },
+          "repository_empty": {
+            "type": "boolean",
+            "description": "True only when GitLab explicitly reports an empty repository and no language names."
           }
         },
         "required": [

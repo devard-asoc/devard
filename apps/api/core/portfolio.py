@@ -24,6 +24,7 @@ from .authorization import accessible_projects
 from .dashboard import JOB_TERMINAL
 from .models import Finding, GateEvaluation, Membership, Observation, ScanRun, SecurityHold
 from .project_folders import in_folder, with_folder
+from .project_languages import with_languages
 from .views import project_metadata, run_metadata
 
 TERMINAL = ["completed", "partial", "failed", "cancelled", "timed_out"]
@@ -90,11 +91,14 @@ class Portfolio(APIView):
             )
         )
         query = in_folder(with_folder(query), request.query_params, recursive=bool(search or gate))
+        query = with_languages(query)
         if search:
             query = query.filter(
                 Q(name__icontains=search)
                 | Q(project_id_text__icontains=search)
                 | Q(technology_stack__icontains=search)
+                | Q(provider_languages__icontains=search)
+                | Q(snapshot_percentages__icontains='"' + search)
                 | Q(team_name__icontains=search)
                 | Q(group__name__icontains=search)
                 | Q(folder_path__icontains=search)

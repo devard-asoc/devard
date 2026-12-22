@@ -22,6 +22,7 @@ from .models import (
     SourceSnapshot,
 )
 from .profile import ProfileUnavailable, active_profile, gitleaks_profile, inventory_profile
+from .repository_languages import snapshot_percentages
 from .scan_options import exclusions, selected_rules, selection
 from .storage import store
 
@@ -65,6 +66,7 @@ def upload_snapshot(user, project_id, upload):
                 archive_sha256=digest.hexdigest(),
                 object_key=key,
                 manifest=manifest,
+                language_percentages=snapshot_percentages(manifest),
             )
             AuditEvent.objects.create(
                 project=project, actor=user, action="snapshot.created", resource_id=snapshot.id

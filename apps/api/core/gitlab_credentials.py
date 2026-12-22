@@ -197,8 +197,14 @@ def _persist(actor, p, candidate, remote, allowed_refs, approve_instance, *, cre
                     **remote,
                     "allowed_refs": allowed_refs,
                 }
+                # A language refresh must not invalidate a credential-bound CI token.
                 changed = previous is not None and (
-                    credential_changed or any(getattr(previous, k) != v for k, v in values.items())
+                    credential_changed
+                    or any(
+                        getattr(previous, k) != v
+                        for k, v in values.items()
+                        if k not in {"languages", "language_percentages", "repository_empty"}
+                    )
                 )
                 c, _ = RepositoryConnection.objects.update_or_create(
                     project=p,
