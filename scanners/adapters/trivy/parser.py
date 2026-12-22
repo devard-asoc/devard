@@ -6,6 +6,8 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
+from ..inventory_checks import canonical_advisory, component_index, coverage
+
 PARSER_VERSION = "trivy-sbom-json-v2"
 MAX_REPORT = 20 * 1024 * 1024
 SEVERITIES = {
@@ -69,17 +71,11 @@ def parse(report, components, profile, input_sha256):
         ):
             raise ValueError()
         results = doc.get("Results", [])
-        if (
-            not isinstance(results, list)
-            or len(results) > 10000
-            or not isinstance(components, list)
-            or len(components) > 100000
-        ):
+        if not isinstance(results, list) or len(results) > 10000:
             raise ValueError()
-        by_ref = {c["ref"]: c for c in components}
-        if len(by_ref) != len(components):
-            raise ValueError()
+        by_ref = component_index(components)
         seen = set()
+        suppressed = False
         parsed = []
 
         normalize = profile.get("parser_version", PARSER_VERSION) == PARSER_VERSION
@@ -103,6 +99,11 @@ def parse(report, components, profile, input_sha256):
             return component
 
         for section in results:
+            section_refs = set()
+            modified = section.get("ModifiedFindings")
+            if modified is not None and not isinstance(modified, list):
+                raise ValueError()
+            suppressed |= bool(modified)
             packages = section.get("Packages", [])
             vulns = section.get("Vulnerabilities", [])
             if (
@@ -116,11 +117,12 @@ def parse(report, components, profile, input_sha256):
                 component = bound(
                     package["Identifier"], package["Name"], package.get("Version", missing)
                 )
-                seen.add(component["ref"])
+                section_refs.add(component["ref"])
+            seen.update(section_refs)
             for vuln in vulns:
                 component = bound(vuln["PkgIdentifier"], vuln["PkgName"], vuln["InstalledVersion"])
                 if (
-                    component["ref"] not in seen
+                    component["ref"] not in section_refs
                     or component["ref"] in unresolved
                     or vuln["Severity"] not in SEVERITIES
                 ):
@@ -128,11 +130,7 @@ def parse(report, components, profile, input_sha256):
                 vendor_ids = vuln.get("VendorIDs") or []
                 if not isinstance(vendor_ids, list):
                     raise ValueError()
-                aliases = {vuln["VulnerabilityID"], *vendor_ids}
-                if any(not isinstance(a, str) or not 1 <= len(a) <= 200 for a in aliases):
-                    raise ValueError()
-                cves = sorted(a for a in aliases if re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,}", a))
-                canonical = cves[0] if cves else vuln["VulnerabilityID"]
+                canonical, aliases = canonical_advisory(vuln["VulnerabilityID"], vendor_ids)
                 fixed = vuln.get("FixedVersion", "")
                 if not isinstance(fixed, str) or len(fixed) > 2000:
                     raise ValueError()
@@ -211,7 +209,7 @@ def parse(report, components, profile, input_sha256):
                             "package_version": component["version"],
                             "purl": component["purl"],
                             "vulnerability_id": vuln["VulnerabilityID"],
-                            "aliases": sorted(aliases),
+                            "aliases": aliases,
                             "fixed_versions": fixed_versions,
                             "advisory": advisory,
                             "dependency_type": "unknown",
@@ -224,9 +222,7 @@ def parse(report, components, profile, input_sha256):
                 )
                 if len(parsed) > 100000:
                     raise ValueError()
-        coverage = "complete" if not unresolved and set(by_ref) == seen else "partial"
-        if not by_ref:
-            coverage = "unsupported"
-        return parsed, coverage
+        incomplete = suppressed or bool(unresolved) or by_ref.keys() != seen
+        return parsed, coverage(by_ref, incomplete=incomplete)
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
         raise ValueError("invalid_trivy_report_or_database") from None

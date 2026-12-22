@@ -15,7 +15,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from scanners.adapters.syft.versions import version_status
+from scanners.adapters.inventory_checks import component_warning
 
 from .authorization import authorize
 from .models import (
@@ -78,9 +78,9 @@ def normalize(raw):
         for item in components:
             ref = item.get("bom-ref")
             name, version, purl = item["name"], item.get("version"), item.get("purl")
-            if not isinstance(ref, str) or not 1 <= len(ref) <= 512 or ref in refs:
+            if not isinstance(ref, str) or not ref.strip() or len(ref) > 512 or ref in refs:
                 raise ValueError()
-            if not isinstance(name, str) or not 1 <= len(name) <= 512:
+            if not isinstance(name, str) or not name.strip() or len(name) > 512:
                 raise ValueError()
             if version is not None and (not isinstance(version, str) or len(version) > 512):
                 raise ValueError()
@@ -95,8 +95,8 @@ def normalize(raw):
                 licenses.append(value)
             rows.append({"ref": ref, "name": name, "version": version, "purl": purl, "licenses": sorted(set(licenses))})
             canonical.append({key: item[key] for key in ("type", "bom-ref", "group", "name", "version", "purl", "cpe", "licenses", "hashes", "properties") if key in item})
-            if not purl or version_status(version) != "reported":
-                warnings.add("unresolved_components")
+            if warning := component_warning(version, purl):
+                warnings.add(warning)
         if not isinstance(dependencies, list) or len(dependencies) > 50000:
             raise ValueError()
         # A document root is allowed, but dangling package edges are not silently invented.

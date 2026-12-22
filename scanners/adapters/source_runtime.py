@@ -127,23 +127,25 @@ OSV_PROGRESS = re.compile(
 )
 
 
-def collect(job, raw, exit_code, diagnostics=b""):
+def collect(job, raw, exit_code, diagnostics=b"", *, selected=None, go_resolution=None):
     if len(raw) > 20 * 1024 * 1024:
         raise ValueError("report_too_large")
     scanner, profile = job["scanner"], job["profile"]
     from .source_full import PROFILE_IDS, engine_path
     from .source_full import collect as collect_full
 
-    empty_paths = set()
+    empty_paths, nonempty_paths = set(), set()
     no_packages = b"No package sources found, --help for usage information."
     if scanner == "osv" and profile.get("id") == PROFILE_IDS[scanner]:
         for line in diagnostics.splitlines():
-            match = re.fullmatch(rb"Scanned (/input/.+) file and found 0 packages", line)
+            match = re.fullmatch(rb"Scanned (/input/.+) file and found ([0-9]+) packages?", line)
             if match:
-                empty_paths.add(engine_path(match[1].decode("utf-8"), scanner))
+                paths = empty_paths if match[2] == b"0" else nonempty_paths
+                paths.add(engine_path(match[1].decode("utf-8"), scanner))
     if exit_code == 128:
         if (
             not empty_paths
+            or nonempty_paths
             or raw.strip()
             or no_packages not in diagnostics.splitlines()
             or any(
@@ -160,7 +162,12 @@ def collect(job, raw, exit_code, diagnostics=b""):
 
     if profile.get("id") == PROFILE_IDS[scanner]:
         rows, checked = collect_full(scanner, output, profile["scanner_version"], normalized_exit)
-        checked = sorted(set(checked) | empty_paths)
+        if scanner == "osv":
+            from .osv.coverage import verified_paths
+
+            checked = verified_paths(output, checked, empty_paths, selected, go_resolution or {})
+            if empty_paths & nonempty_paths:
+                checked = []
         if scanner == "osv" and any(
             line and not OSV_PROGRESS.fullmatch(line) and not (exit_code == 128 and line == no_packages)
             for line in diagnostics.splitlines()

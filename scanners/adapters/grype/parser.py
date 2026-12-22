@@ -4,6 +4,8 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 
+from ..inventory_checks import canonical_advisory, component_index, coverage
+
 PARSER_VERSION = "grype-cyclonedx-v1"
 SEVERITIES = {
     "Critical": "critical",
@@ -37,7 +39,10 @@ def parse(report, components, profile):
             or len(doc["matches"]) > 100000
         ):
             raise ValueError()
-        by_ref = {component["ref"]: component for component in components}
+        ignored = doc.get("ignoredMatches")
+        if ignored is not None and not isinstance(ignored, list):
+            raise ValueError()
+        by_ref = component_index(components)
         parsed = []
         for index, match in enumerate(doc["matches"]):
             artifact, vuln = match["artifact"], match["vulnerability"]
@@ -50,11 +55,9 @@ def parse(report, components, profile):
                 or vuln["severity"] not in SEVERITIES
             ):
                 raise ValueError()
-            aliases = {vuln["id"], *[v["id"] for v in match.get("relatedVulnerabilities", [])]}
-            if any(not isinstance(a, str) or len(a) > 200 for a in aliases):
-                raise ValueError()
-            cves = sorted(a for a in aliases if a.startswith("CVE-"))
-            canonical = cves[0] if cves else vuln["id"]
+            canonical, aliases = canonical_advisory(
+                vuln["id"], (v["id"] for v in match.get("relatedVulnerabilities", []))
+            )
             fixed = vuln.get("fix", {}).get("versions", [])
             if not isinstance(fixed, list) or any(
                 not isinstance(v, str) or len(v) > 512 for v in fixed
@@ -77,7 +80,7 @@ def parse(report, components, profile):
                 "package_version": component["version"],
                 "purl": component["purl"],
                 "vulnerability_id": vuln["id"],
-                "aliases": sorted(aliases),
+                "aliases": aliases,
                 "fixed_versions": fixed,
                 "advisory": vuln.get("dataSource", ""),
                 "dependency_type": "unknown",
@@ -132,6 +135,8 @@ def parse(report, components, profile):
                     "metadata": metadata,
                 }
             )
-        return parsed, "complete"
-    except (ValueError, KeyError, TypeError, AttributeError):
+        # Suppressed matches are not presented as verified findings. They also
+        # cannot be used to establish a fully checked, clean inventory.
+        return parsed, coverage(by_ref, incomplete=bool(ignored))
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
         raise ValueError("invalid_grype_report_or_database") from None

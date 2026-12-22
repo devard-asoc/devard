@@ -11,7 +11,10 @@ def version_status(value: str | None) -> str:
         return "placeholder"
     if "${" in version:
         return "variable"
-    if re.search(r"[<>=~^*|]", version) or (
+    # A tilde inside a Debian version can be part of an exact prerelease.
+    if version.startswith("~") or re.fullmatch(r"(?:[0-9]+\.)+[xX]", version):
+        return "range"
+    if re.search(r"[<>=^*|]", version) or (
         version.startswith(("[", "(")) and "," in version and version.endswith(("]", ")"))
     ):
         return "range"

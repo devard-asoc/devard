@@ -226,18 +226,23 @@ def collect(scanner, output, version, exit_code):
     return rows, sorted(checked)
 
 
-def npm_versions(content):
+def npm_versions(content, *, dependencies_only=False):
     lock = json.loads(content)
     versions = set()
     for path, item in lock.get("packages", {}).items():
+        # The npm v2/v3 root and linked local workspaces are not registry dependencies.
+        if dependencies_only and ("node_modules/" not in path or item.get("link") is True):
+            continue
         name = item.get("name") or path.rsplit("node_modules/", 1)[-1]
-        if name and item.get("version"):
-            versions.add((name, item["version"]))
+        if name and (item.get("version") or dependencies_only):
+            versions.add((name, item.get("version")))
+    if dependencies_only and lock.get("packages"):
+        return versions  # v2 also contains a legacy view, sometimes using alias versions.
     pending = [lock.get("dependencies", {})]
     while pending:
         for name, item in pending.pop().items():
-            if item.get("version"):
-                versions.add((name, item["version"]))
+            if item.get("version") or dependencies_only:
+                versions.add((name, item.get("version")))
             if item.get("dependencies"):
                 pending.append(item["dependencies"])
     return versions

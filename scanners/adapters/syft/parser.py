@@ -5,8 +5,8 @@ from pathlib import PurePosixPath
 
 from jsonschema import ValidationError
 
+from ..inventory_checks import component_warning
 from .schema import validate
-from .versions import version_status
 
 PARSER_VERSION = "syft-cyclonedx-v1"
 LOCKS = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"}
@@ -37,10 +37,12 @@ def parse(report, manifest, scanner_version):
             version, purl = raw.get("version"), raw.get("purl")
             if (
                 not isinstance(ref, str)
-                or not 1 <= len(ref) <= 512
+                or not ref.strip()
+                or len(ref) > 512
                 or ref in seen
                 or not isinstance(name, str)
-                or not 1 <= len(name) <= 512
+                or not name.strip()
+                or len(name) > 512
                 or version is not None
                 and (not isinstance(version, str) or len(version) > 512)
                 or purl is not None
@@ -68,7 +70,7 @@ def parse(report, manifest, scanner_version):
                     "licenses": sorted(set(licenses)),
                 }
             )
-        names = {PurePosixPath(item["path"]).name for item in manifest}
+        paths = [PurePosixPath(item["path"]) for item in manifest]
         warnings = []
         diagnostics = [
             p.get("value")
@@ -81,16 +83,20 @@ def parse(report, manifest, scanner_version):
                 if diagnostics == ["true"]
                 else "execution_diagnostics_unknown"
             )
-        if "package.json" in names and not names & LOCKS:
+        # A workspace lock can cover a child package, but not a sibling project.
+        lock_dirs = {path.parent for path in paths if path.name in LOCKS}
+        if any(
+            path.name == "package.json" and lock_dirs.isdisjoint(path.parents) for path in paths
+        ):
             warnings.append("npm_lockfile_missing")
-        dotnet_names = {name.lower() for name in names}
+        dotnet_names = {path.name.lower() for path in paths}
         if any(name.endswith((".csproj", ".vbproj")) for name in dotnet_names) and not any(
             name == "packages.lock.json" or name.endswith((".deps.json", ".dll", ".exe", ".bpl"))
             for name in dotnet_names
         ):
             warnings.append("dotnet_inventory_evidence_missing")
-        if any(not c["purl"] or version_status(c["version"]) != "reported" for c in components):
-            warnings.append("unresolved_components")
+        issues = {component_warning(c["version"], c["purl"]) for c in components}
+        warnings.extend(sorted(issues - {None}))
         if not components:
             warnings.append("no_components")
         coverage = "unsupported" if not components else ("partial" if warnings else "complete")
@@ -100,5 +106,13 @@ def parse(report, manifest, scanner_version):
             "warnings": warnings,
             "coverage": coverage,
         }
-    except (ValueError, KeyError, TypeError, AttributeError, ValidationError):
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        ValidationError,
+        RecursionError,
+        OverflowError,
+    ):
         raise ValueError("invalid_syft_sbom") from None

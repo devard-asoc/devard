@@ -458,7 +458,10 @@ class Runtime:
                     if job["profile"].get("id") == "osv-offline-lockfiles-v2"
                     else b""
                 )
-                safe = source_runtime.collect(job, raw, scanner_exit, diagnostics)
+                safe = source_runtime.collect(
+                    job, raw, scanner_exit, diagnostics,
+                    selected=workspace / "selected", go_resolution=go_resolution,
+                )
                 if job["scanner"] == "osv" and (go_resolution or go_failures):
                     data = json.loads(safe)
                     data["go_resolution"] = go_resolution

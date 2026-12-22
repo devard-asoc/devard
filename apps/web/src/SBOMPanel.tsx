@@ -8,6 +8,7 @@ const warnings: Record<string, string> = {
   execution_diagnostics_unknown: 'Нет подтверждения полноты диагностики Syft.',
   npm_lockfile_missing: 'Отсутствует файл блокировки npm, поэтому точные версии зависимостей не подтверждены.',
   unresolved_components: 'У части компонентов нет точной версии или идентификатора пакета (PURL).',
+  inconsistent_package_version: 'Версия в идентификаторе пакета (PURL) отсутствует или расходится с версией в отчёте. Сверьте состав зависимостей с результатом сборки.',
   no_components: 'Компоненты не распознаны. У проекта всё ещё могут быть зависимости.',
   dotnet_inventory_evidence_missing: 'Для .NET найдены файлы проекта, но нет packages.lock.json, .deps.json или собранных DLL/EXE. TargetFramework в csproj не фиксирует версию установленной среды выполнения.',
 };

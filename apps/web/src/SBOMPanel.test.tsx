@@ -40,3 +40,11 @@ it.each([
   expect(output).toContain(label);
   expect(output).toContain(version);
 });
+
+it('explains why conflicting package versions prevent complete coverage', () => {
+  const output = renderToStaticMarkup(<InventorySummary data={{
+    ...data, warnings: ['inconsistent_package_version'], unresolved_component_count: 0,
+  }}/>);
+  expect(output).toContain('расходится с версией в отчёте');
+  expect(output).not.toContain('inconsistent_package_version');
+});

@@ -79,3 +79,13 @@ def test_job_counts_show_historical_observation_severity_and_distinguish_missing
         assert "severity_counts" not in rows["syft"]
         assert "severity_counts" not in rows["codeql"]
         assert b"demo.py" not in response.content
+
+
+@pytest.mark.parametrize("purl", ["pkg:npm/lodash@3.0.0", "pkg:npm/lodash"])
+def test_external_inventory_flags_missing_or_inconsistent_purl_versions(purl):
+    doc = document()
+    doc["components"][0]["purl"] = purl
+    _, rows, warnings, _ = external_sbom.normalize(json.dumps(doc).encode())
+    assert rows[0]["version"] == "4.17.20"
+    assert rows[0]["purl"] == purl
+    assert warnings == ["inconsistent_package_version"]
