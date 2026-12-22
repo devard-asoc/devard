@@ -38,6 +38,9 @@ from .storage import MAX_REPORT, MAX_SOURCE, read_bytes, seekable, store
 
 ACTIVE_ATTEMPTS = {"leased", "running", "collecting"}
 TERMINAL = {"completed", "partial", "failed", "cancelled", "timed_out"}
+REPORT_ISSUES = frozenset({
+    "report_invalid_json", "report_preparation_failed", "report_upload_failed", "report_rejected",
+})
 
 
 def database_issue(job, at):
@@ -160,6 +163,7 @@ def lease(
             "profile": job.profile,
             "scanner": job.scanner,
             "attempt_number": attempt.attempt_number,
+            "report_diagnostics": True,
             "input_kind": "sbom" if job.input_artifact_id else "zip",
             "input_sha256": job.input_artifact.sha256
             if job.input_artifact_id
@@ -290,7 +294,7 @@ def store_report(attempt_id, content):
 def finalize(attempt_id, payload):
     if (
         not isinstance(payload, dict)
-        or set(payload) != {"exit_code", "outcome"}
+        or set(payload) - {"report_issue"} != {"exit_code", "outcome"}
         or type(payload["exit_code"])
         not in (
             int,
@@ -298,8 +302,14 @@ def finalize(attempt_id, payload):
         )
     ):
         raise ValidationError("Expected exit_code and outcome")
-    if payload["outcome"] not in {"completed", "failed", "timed_out"}:
+    if payload["outcome"] not in ("completed", "failed", "timed_out"):
         raise ValidationError("Invalid outcome")
+    if "report_issue" in payload and (
+        payload["outcome"] != "failed"
+        or not isinstance(payload["report_issue"], str)
+        or payload["report_issue"] not in REPORT_ISSUES
+    ):
+        raise ValidationError("Invalid report issue")
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     with transaction.atomic():
         attempt, run = locked_attempt(attempt_id)
@@ -311,7 +321,7 @@ def finalize(attempt_id, payload):
         artifact = Artifact.objects.filter(attempt=attempt).first()
         outcome = payload["outcome"]
         parsed, coverage = [], "error"
-        diagnostic = ""
+        diagnostic = payload.get("report_issue", "")
         if outcome == "completed":
             event(run, "processing")
             try:

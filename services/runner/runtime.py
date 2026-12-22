@@ -6,6 +6,7 @@ import os
 import platform
 import shutil
 import time
+import urllib.error
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,39 @@ from apps.api.core.scan_options import exclusions, selected_rules
 from scanners.adapters.semgrep.languages import supported as semgrep_source
 from scanners.adapters.semgrep.parser import MAX_REPORT, RULES
 from services.containers import process as subprocess
+
+
+class ReportDelivery:
+    """Keep a verified process exit separate from later handling of the report."""
+
+    def __init__(self, job, api):
+        self.api = api
+        self.supported = job.get("report_diagnostics") is True
+        self.exit_code = None
+        self.uploading = False
+
+    def exited(self, code):
+        if type(code) is not int or not -255 <= code <= 255:
+            raise RuntimeError("Invalid scanner exit code")
+        self.exit_code = code
+
+    def upload(self, data):
+        self.uploading = True
+        self.api.report(data)
+
+    def failure(self, error):
+        # Old APIs require exactly two fields. Never transmit exceptions or raw output.
+        outcome = {"outcome": "failed", "exit_code": self.exit_code}
+        if self.supported:
+            if self.uploading:
+                rejected = isinstance(error, urllib.error.HTTPError) and error.code in {400, 413, 422}
+                reason = "report_rejected" if rejected else "report_upload_failed"
+            elif isinstance(error, json.JSONDecodeError):
+                reason = "report_invalid_json"
+            else:
+                reason = "report_preparation_failed"
+            outcome["report_issue"] = reason
+        return outcome
 
 
 def command(args, **kwargs):
@@ -306,11 +340,12 @@ class Runtime:
         workspace.chmod(0o755)
         # Parent root must permit UID-mapped scanner to traverse the input bind mount.
         name = "appsec-" + job["attempt_id"]
+        delivery = ReportDelivery(job, api)
         try:
             if job.get("scanner") == "codeql":
                 from services.codeql.api_runtime import execute
 
-                return execute(job, api, workspace, self.owner, command)
+                return execute(job, api, workspace, self.owner, command, delivery)
             inventory = job.get("scanner") in {"syft", "grype", "trivy"}
             is_grype = job.get("scanner") in {"grype", "trivy"}
             is_trivy = job.get("scanner") == "trivy"
@@ -347,7 +382,7 @@ class Runtime:
                         if expanded or job["profile"].get("parser_version") == "checkov-ci-v1"
                         else None
                     )
-                    api.report(report(job["scanner"], job["profile"], [], checked_files=checked))
+                    delivery.upload(report(job["scanner"], job["profile"], [], checked_files=checked))
                     return {"outcome": "completed", "exit_code": 0}
                 go_resolution, go_failures = {}, {}
                 if job["scanner"] == "osv":
@@ -372,7 +407,6 @@ class Runtime:
                 api.call("heartbeat", {"stage": "database_ready"})
             command(build_argv(job, workspace.resolve(), self.owner))
             deadline = datetime.fromisoformat(job["hard_deadline"]).timestamp()
-            scanner_exit = None
             while True:
                 api.call("heartbeat", {"stage": "analyzing"})
                 state = json.loads(command(["inspect", name]))[0]["State"]
@@ -400,9 +434,8 @@ class Runtime:
                             ]
                         )
                     )
-                    scanner_exit = marker["exit_code"]
-                    if type(scanner_exit) is not int:
-                        raise RuntimeError("Invalid scanner exit code")
+                    delivery.exited(marker["exit_code"])
+                    scanner_exit = delivery.exit_code
                     break
                 except subprocess.CalledProcessError:
                     pass  # report is not ready yet
@@ -433,7 +466,7 @@ class Runtime:
                     safe = json.dumps(data).encode()
                 if job["scanner"] == "osv":
                     source_runtime.database(job)
-                api.report(safe)
+                delivery.upload(safe)
                 return {"outcome": "completed", "exit_code": scanner_exit}
             if inventory:
                 if scanner_exit != 0:
@@ -463,7 +496,7 @@ class Runtime:
 
                     trivy_database(job["profile"], job["database_path"])
                     report = envelope(report, archive.read_bytes(), job["profile"])
-                api.report(report)
+                delivery.upload(report)
                 return {"outcome": "completed", "exit_code": 0}
             if is_secrets:
                 if scanner_exit not in (0, 10):
@@ -482,18 +515,18 @@ class Runtime:
                 if bool(json.loads(safe)["findings"]) != (scanner_exit == 10):
                     raise RuntimeError("Scanner exit/report mismatch")
                 del raw, key
-                api.report(safe)
+                delivery.upload(safe)
                 return {"outcome": "completed", "exit_code": scanner_exit}
-            try:
-                # Read from the running container's mount namespace. Docker cp
-                # cannot reliably export files held only in its output tmpfs.
-                report = command(
-                    ["exec", name, "python3", "-c", READ_REPORT, "/output/report.json", str(MAX_REPORT)]
-                )
-                api.report(report)
-            except subprocess.CalledProcessError:
-                return {"outcome": "failed", "exit_code": scanner_exit}
+            # Docker cp cannot reliably export files held only in the output tmpfs.
+            report = command(
+                ["exec", name, "python3", "-c", READ_REPORT, "/output/report.json", str(MAX_REPORT)]
+            )
+            delivery.upload(report)
             return {"outcome": "completed", "exit_code": scanner_exit}
+        except Exception as error:
+            if delivery.exit_code is None and not delivery.uploading:
+                raise
+            return delivery.failure(error)
         finally:
             subprocess.run(
                 ["podman", "rm", "--force", name],

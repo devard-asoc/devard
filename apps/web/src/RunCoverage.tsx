@@ -24,6 +24,12 @@ export function databaseMessage(code: string) {
 // Interpret legacy runner_error only for the matching scanner and failed attempt.
 export function diagnosticMessage(job: CoverageJob, attempt: Attempt) {
   if (attempt.status !== 'failed') return null;
+  switch (attempt.diagnostic_code) {
+    case 'report_invalid_json': return 'При подготовке отчёта не удалось прочитать JSON.';
+    case 'report_preparation_failed': return 'Исполнитель не смог подготовить отчёт для передачи в Devard.';
+    case 'report_rejected': return 'Devard отклонил отчёт при загрузке. Проверьте формат и размер отчёта.';
+    case 'report_upload_failed': return 'Исполнитель не получил подтверждение загрузки отчёта от Devard.';
+  }
   if (job.scanner === 'codeql' && (attempt.diagnostic_code === 'runner_error' ||
       attempt.diagnostic_code.startsWith('codeql_'))) {
     switch (attempt.exit_code) {

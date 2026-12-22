@@ -6,6 +6,10 @@
       "type": "string",
       "format": "uuid"
     },
+    "report_diagnostics": {
+      "type": "boolean",
+      "description": "This server accepts a bounded report_issue code when finalizing failed attempts."
+    },
     "job_id": {
       "type": "string",
       "format": "uuid"

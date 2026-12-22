@@ -8,6 +8,15 @@
         "null"
       ]
     },
+    "report_issue": {
+      "description": "Optional, only when the server advertised report_diagnostics for this lease. Never send scanner output.",
+      "enum": [
+        "report_invalid_json",
+        "report_preparation_failed",
+        "report_upload_failed",
+        "report_rejected"
+      ]
+    },
     "outcome": {
       "enum": [
         "completed",
@@ -16,6 +25,8 @@
       ]
     }
   },
+  "if": {"required": ["report_issue"]},
+  "then": {"properties": {"outcome": {"const": "failed"}}},
   "required": [
     "exit_code",
     "outcome"

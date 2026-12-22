@@ -30,10 +30,13 @@ def main():
         "finalize.schema",
         "gitleaks-report.schema",
     }
-    for schema in schemas.values():
+    # A rolling upgrade may pair a runner with a server using the older lease.
+    optional = {"job.schema": {"report_diagnostics"}, "finalize.schema": {"report_issue"}}
+    for name, schema in schemas.items():
         Draft202012Validator.check_schema(schema)
         assert schema["additionalProperties"] is False
-        assert set(schema["required"]) == set(schema["properties"])
+        assert set(schema["required"]) == set(schema["properties"]) - optional.get(name, set())
+        assert optional.get(name, set()) <= set(schema["properties"])
         for prop in schema["properties"].values():
             if "pattern" in prop:
                 re.compile(prop["pattern"])
@@ -50,6 +53,8 @@ def main():
             return "local/semgrep@sha256:" + "a" * 64
         if prop.get("type") == "array":
             return ["semgrep"] if prop.get("minItems") else []
+        if prop.get("type") == "boolean":
+            return True
         if prop.get("format") == "uuid":
             return "00000000-0000-4000-8000-000000000001"
         if prop.get("format") == "date-time":
@@ -69,7 +74,10 @@ def main():
             value["path"] = "src/demo.py"
         if name == "finalize.schema":
             value["exit_code"] = 0
+            value["outcome"] = "failed"
         validate(schema, value)
+        if name in optional:
+            validate(schema, {k: v for k, v in value.items() if k not in optional[name]})
         for key in schema["required"]:
             bad = {k: v for k, v in value.items() if k != key}
             try:

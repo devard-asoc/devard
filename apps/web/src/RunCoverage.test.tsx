@@ -241,6 +241,17 @@ it.each([
     .not.toContain(explanation);
 });
 
+it.each([
+  ['report_rejected', 'Devard отклонил отчёт при загрузке'],
+  ['report_upload_failed', 'не получил подтверждение загрузки отчёта'],
+  ['report_preparation_failed', 'не смог подготовить отчёт'],
+  ['report_invalid_json', 'не удалось прочитать JSON'],
+])('explains %s without treating process exit 0 as a successful job', (diagnostic, message) => {
+  const html = renderRun('failed', undefined, [failedJob('checkov', diagnostic, 0)]);
+  expect(html).toContain(message);
+  expect(html).toContain('Код завершения процесса — 0.');
+});
+
 it('shows a stale queue diagnosis with and without an old Grype attempt', () => {
   const item = failedJob('grype', 'runner_error', 1);
   item.scanner_profile = {...profile, database_built_at: '2026-01-01T01:00:00Z'};

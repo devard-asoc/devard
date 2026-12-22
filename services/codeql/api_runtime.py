@@ -31,7 +31,7 @@ def progress(work, languages):
     return {"stage": "codeql_setup"}
 
 
-def execute(job, api, workspace, owner, command):
+def execute(job, api, workspace, owner, command, delivery):
     from services.runner.runtime import prepare
 
     from .build_options import validate
@@ -141,6 +141,7 @@ def execute(job, api, workspace, owner, command):
         if not state["Running"]:
             if state["ExitCode"] != 0:
                 return {"outcome": "failed", "exit_code": state["ExitCode"]}
+            delivery.exited(0)
             result = work / "result.sarif"
             with os.fdopen(
                 os.open(result, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
@@ -151,7 +152,7 @@ def execute(job, api, workspace, owner, command):
                 content = report.read(20 * 1024 * 1024 + 1)
                 if len(content) > 20 * 1024 * 1024:
                     raise ValueError("CodeQL report limit")
-            api.report(content)
+            delivery.upload(content)
             return {"outcome": "completed", "exit_code": 0}
         if time.time() >= deadline:
             command(["kill", name])

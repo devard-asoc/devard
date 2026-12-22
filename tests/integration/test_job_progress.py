@@ -32,6 +32,42 @@ def jobs(run, user):
     return client.get(f"/api/v1/scan-runs/{run.id}/jobs")
 
 
+def report_failure(lease, payload):
+    return APIClient().post(
+        f"/api/v1/internal/runner/attempts/{lease['attempt_id']}/finalize",
+        payload,
+        format="json",
+        HTTP_AUTHORIZATION="Bearer " + lease["capability"],
+    )
+
+
+@pytest.mark.parametrize("issue", sorted(execution.REPORT_ISSUES))
+def test_report_failures_remain_failed_even_with_exit_zero(job, issue):
+    run, lease, _, viewer = job
+    assert lease["report_diagnostics"] is True
+    payload = {"outcome": "failed", "exit_code": 0, "report_issue": issue}
+    schema = json.loads(Path("packages/contracts/finalize.schema.json").read_bytes())
+    Draft202012Validator(schema).validate(payload)
+    assert report_failure(lease, payload).status_code == 200
+    item = jobs(run, viewer).json()["results"][0]
+    assert item["coverage"] == "error" and item["status"] == "failed"
+    assert item["attempt"]["exit_code"] == 0 and item["attempt"]["diagnostic_code"] == issue
+    assert "semgrep_coverage" not in item["attempt"]
+
+
+def test_report_issue_never_accepts_untrusted_text_or_simulates_success(job):
+    _, lease, _, _ = job
+    schema = json.loads(Path("packages/contracts/finalize.schema.json").read_bytes())
+    for issue, outcome in [
+        (["secret"], "failed"), ("secret", "failed"), (None, "failed"),
+        ("report_rejected", "completed"), ("report_invalid_json", "timed_out"),
+    ]:
+        payload = {"outcome": outcome, "exit_code": 0, "report_issue": issue}
+        assert not Draft202012Validator(schema).is_valid(payload)
+        assert report_failure(lease, payload).status_code == 400
+    assert JobAttempt.objects.get(pk=lease["attempt_id"]).status == "leased"
+
+
 @pytest.mark.django_db(transaction=True)
 def test_progress_replays_once_per_milestone_and_preserves_report_permissions(job):
     run, lease, user, viewer = job
