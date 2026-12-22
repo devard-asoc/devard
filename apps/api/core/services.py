@@ -21,7 +21,7 @@ from .models import (
     ScanRun,
     SourceSnapshot,
 )
-from .profile import active_profile, gitleaks_profile, inventory_profile
+from .profile import ProfileUnavailable, active_profile, gitleaks_profile, inventory_profile
 from .scan_options import exclusions, selected_rules, selection
 from .storage import store
 
@@ -79,9 +79,43 @@ def upload_snapshot(user, project_id, upload):
             temporary.unlink(missing_ok=True)
 
 
+def standard_profiles(project_id):
+    """Resolve unconditional profiles. OSV and Checkov need the actual manifest."""
+    trivy_enabled = (
+        "*" in settings.TRIVY_PROJECT_IDS or str(project_id) in settings.TRIVY_PROJECT_IDS
+    )
+    profile = active_profile()
+    secrets = gitleaks_profile() if profile else None
+    sbom = inventory_profile("syft") if profile else None
+    grype = inventory_profile("grype") if sbom else None
+    trivy = inventory_profile("trivy") if trivy_enabled else None
+    if trivy_enabled and (not profile or not sbom or not trivy):
+        raise ValidationError("Enabled Trivy requires verified Semgrep, Syft and Trivy profiles")
+    return profile, secrets, sbom, grype, trivy
+
+
+def check_import_profiles(project_id):
+    """Fail before downloading a repository. create_run still revalidates at admission."""
+    try:
+        profile, *_ = standard_profiles(project_id)
+    except ValidationError:
+        raise ProfileUnavailable(
+            "Для Trivy требуются проверенные профили Semgrep, Syft и Trivy."
+        ) from None
+    if not profile:
+        raise ProfileUnavailable("Не настроен проверенный профиль Semgrep.")
+
+
 def create_run(
-    user, project_id, snapshot_id, key, selected_scanners=None, excluded_paths=None,
-    semgrep_rules=None, *, ci=False,
+    user,
+    project_id,
+    snapshot_id,
+    key,
+    selected_scanners=None,
+    excluded_paths=None,
+    semgrep_rules=None,
+    *,
+    ci=False,
 ):
     if not key or len(key) > 128:
         raise ValidationError("Idempotency-Key required, maximum 128 characters")
@@ -181,15 +215,9 @@ def create_run(
             vulnerability_profile = profiles.get("grype")
             trivy_profile = profiles.get("trivy")
         else:
-            profile = active_profile()
-            secrets_profile = gitleaks_profile() if profile else None
-            sbom_profile = inventory_profile("syft") if profile else None
-            vulnerability_profile = inventory_profile("grype") if sbom_profile else None
-            trivy_profile = inventory_profile("trivy") if trivy_enabled else None
-            if trivy_enabled and (not profile or not sbom_profile or not trivy_profile):
-                raise ValidationError(
-                    "Enabled Trivy requires verified Semgrep, Syft and Trivy profiles"
-                )
+            profile, secrets_profile, sbom_profile, vulnerability_profile, trivy_profile = (
+                standard_profiles(project_id)
+            )
         run_profile = dict(profile or {"id": PROFILE_ID, "runtime_ready": False})
         if ci or ci_required or ci_not_applicable:
             run_profile.update(ci_required_scanners=ci_required, ci_not_applicable=ci_not_applicable)

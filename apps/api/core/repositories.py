@@ -17,7 +17,7 @@ from .authorization import authorize, has_permission
 from .gitlab import FetchError, SourceUnavailable, allowed_ref, binding, project, public_bindings
 from .models import AuditEvent, Project, RepositoryConnection, SourceImport
 from .project_views import StrictInput
-from .services import Conflict
+from .services import Conflict, check_import_profiles
 
 
 class ConnectionInput(StrictInput):
@@ -418,6 +418,8 @@ class Imports(APIView):
                 }:
                     raise serializers.ValidationError(exc.code) from None
                 raise SourceUnavailable() from None
+            # Preserve idempotent replay and branch errors even when a profile has expired.
+            check_import_profiles(id)
             row = SourceImport.objects.create(
                 project=p,
                 connection=c,

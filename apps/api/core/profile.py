@@ -12,11 +12,33 @@ from scanners.adapters.semgrep.parser import PARSER_VERSION, RULES
 from scanners.adapters.trivy.parser import PARSER_VERSION as TRIVY_PARSER_VERSION
 
 RULES_PATH = settings.BASE_DIR / "scanners/adapters/semgrep/rules.yaml"
+DATABASE_MAX_AGE = timedelta(hours=72)
 
 
 class ProfileUnavailable(APIException):
     status_code = 503
     default_detail = "Verified scanner profile is not configured"
+    diagnostic_code = "scanner_profile_unavailable"
+
+
+class DatabaseExpired(ProfileUnavailable):
+    """Only pass the internal scanner name, never file paths or profile contents."""
+
+    def __init__(self, scanner, expires_at):
+        self.diagnostic_code = f"{scanner}_database_expired"
+        self.expires_at = expires_at
+        super().__init__(
+            f"База уязвимостей {scanner} старше 72 часов. Обновите подготовленный снимок базы.",
+            code=self.diagnostic_code,
+        )
+
+
+def database_expiry(profile):
+    # For OSV the oldest ecosystem verification controls freshness.
+    timestamp = profile.get("database_verified_at") or profile.get("database_built_at")
+    if timestamp:
+        return datetime.fromisoformat(timestamp.replace("Z", "+00:00")) + DATABASE_MAX_AGE
+    return None
 
 
 def active_profile():
@@ -166,10 +188,9 @@ def inventory_profile(scanner):
                 r"[a-f0-9]{64}", profile["database_sha256"]
             ) or built > datetime.now(timezone.utc) + timedelta(minutes=5):
                 raise ValueError()
-            if datetime.now(timezone.utc) - fresh_at > timedelta(hours=72):
-                raise ProfileUnavailable(
-                    f"База уязвимостей {scanner} старше 72 часов. Обновите подготовленный снимок базы."
-                )
+            expires_at = database_expiry(selected)
+            if datetime.now(timezone.utc) > expires_at:
+                raise DatabaseExpired(scanner, expires_at)
         if scanner == "osv" and (
             profile["database_schema"] != "osv-ecosystems-zip-v2"
             or profile["database_source"] != "https://osv-vulnerabilities.storage.googleapis.com/"
@@ -206,7 +227,7 @@ def inventory_profile(scanner):
             if scanner == "trivy"
             else scanner + "-cyclonedx-v1",
         }
-    except (ValueError, KeyError, TypeError, OSError):
+    except (ValueError, KeyError, TypeError, OSError, OverflowError, AttributeError):
         raise ProfileUnavailable() from None
 
 

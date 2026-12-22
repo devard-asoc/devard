@@ -12,7 +12,14 @@ from rest_framework.views import APIView
 from .authorization import accessible_projects, authorize
 from .gates import metadata as gate_metadata
 from .models import Finding, GateEvaluation, Observation, ScannerJob, ScanRun, TriageDecision
-from .profile import ProfileUnavailable, active_profile, gitleaks_profile, inventory_profile
+from .profile import (
+    DatabaseExpired,
+    ProfileUnavailable,
+    active_profile,
+    database_expiry,
+    gitleaks_profile,
+    inventory_profile,
+)
 from .views import run_metadata, scanner_profile_metadata
 
 JOB_TERMINAL = {"succeeded", "failed", "cancelled", "timed_out", "skipped", "unsupported"}
@@ -218,31 +225,42 @@ class Capabilities(APIView):
         authorize(request.user, id)
         items = []
         ready = {}
+        trivy_enabled = "*" in settings.TRIVY_PROJECT_IDS or str(id) in settings.TRIVY_PROJECT_IDS
+        source_checks = (
+            "*" in settings.SOURCE_CHECK_PROJECT_IDS or str(id) in settings.SOURCE_CHECK_PROJECT_IDS
+        )
+        conditional = {"osv", "checkov"}
         for scanner, load in [
             ("semgrep", active_profile),
             ("gitleaks", gitleaks_profile),
             ("syft", lambda: inventory_profile("syft")),
-            ("osv", lambda: inventory_profile("osv") if ("*" in settings.SOURCE_CHECK_PROJECT_IDS or str(id) in settings.SOURCE_CHECK_PROJECT_IDS) else None),
-            ("checkov", lambda: inventory_profile("checkov") if ("*" in settings.SOURCE_CHECK_PROJECT_IDS or str(id) in settings.SOURCE_CHECK_PROJECT_IDS) else None),
+            ("osv", lambda: inventory_profile("osv") if source_checks else None),
+            ("checkov", lambda: inventory_profile("checkov") if source_checks else None),
             ("grype", lambda: inventory_profile("grype")),
-            (
-                "trivy",
-                lambda: (
-                    inventory_profile("trivy") if ("*" in settings.TRIVY_PROJECT_IDS or str(id) in settings.TRIVY_PROJECT_IDS) else None
-                ),
-            ),
+            ("trivy", lambda: inventory_profile("trivy") if trivy_enabled else None),
         ]:
             unavailable_reason = None
-            if scanner in {"osv", "checkov"} and not ("*" in settings.SOURCE_CHECK_PROJECT_IDS or str(id) in settings.SOURCE_CHECK_PROJECT_IDS):
+            expires_at = None
+            code = None
+            if scanner in conditional and not source_checks:
                 unavailable_reason = "Сканер не включён для этого проекта. Администратор должен подключить его и исполнителя."
-            elif scanner == "trivy" and not ("*" in settings.TRIVY_PROJECT_IDS or str(id) in settings.TRIVY_PROJECT_IDS):
+            elif scanner == "trivy" and not trivy_enabled:
                 unavailable_reason = "Trivy не включён для этого проекта. Администратор должен подключить его и исполнителя."
             try:
-                dependency = "syft" if scanner == "grype" else "semgrep"
-                profile = load() if scanner in {"semgrep", "osv", "checkov"} or ready.get(dependency) else None
+                dependency = "syft" if scanner in {"grype", "trivy"} else "semgrep"
+                profile = (
+                    load()
+                    if scanner in {"semgrep", "osv", "checkov"} or ready.get(dependency)
+                    else None
+                )
+                if profile:
+                    expires_at = database_expiry(profile)
             except ProfileUnavailable as error:
                 profile = None
                 unavailable_reason = str(error.detail)
+                code = error.diagnostic_code
+                if isinstance(error, DatabaseExpired):
+                    expires_at = error.expires_at
             if scanner == "semgrep" and profile:
                 from scanners.adapters.semgrep.parser import RULES
 
@@ -252,7 +270,22 @@ class Capabilities(APIView):
                 {
                     "scanner": scanner,
                     "ready": bool(profile),
-                    "unavailable_reason": None if profile else (unavailable_reason or "Не настроен проверенный профиль сканера или его зависимость."),
+                    "database_expires_at": expires_at,
+                    "unavailable_code": code,
+                    # Conditional source checks cannot be required until the manifest exists.
+                    "blocks_standard_run": not profile
+                    and scanner not in conditional
+                    and (
+                        code is not None
+                        or scanner == "semgrep"
+                        or (trivy_enabled and scanner in {"syft", "trivy"})
+                    ),
+                    "unavailable_reason": None
+                    if profile
+                    else (
+                        unavailable_reason
+                        or "Не настроен проверенный профиль сканера или его зависимость."
+                    ),
                     "profile": scanner_profile_metadata(profile) if profile else None,
                 }
             )
@@ -265,9 +298,18 @@ class Capabilities(APIView):
             git_ready = bool(connection and verified_binding(connection))
         except FetchError:
             git_ready = False
+        scope = settings.CODEQL_CI_PROJECTS
+        codeql_scope = "disabled"
+        if scope == {"*"}:
+            codeql_scope = "automatic"
+        elif scope == {"all-private"}:
+            codeql_scope = "private_ci"
+        elif "*" in scope or str(id) in scope:
+            codeql_scope = "ci"
         return Response(
             {
                 "static_scanners": items,
+                "codeql_scope": codeql_scope,
                 "git_available": git_ready,
                 "dast_available": any(
                     str(b.get("project_id")) == str(id)

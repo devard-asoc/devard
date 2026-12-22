@@ -5,9 +5,10 @@ import {api, ApiError} from './api';
 import {BranchMenu, BranchNotice, branchOptions, selectedBranch} from './GitLabBranches';
 import {Icon} from './Icons';
 
-export function GitLabImportForm({projectId, connection}: {
+export function GitLabImportForm({projectId, connection, blocked = false}: {
   projectId: string;
   connection: RepositoryConnection;
+  blocked?: boolean;
 }) {
   const cache = useQueryClient();
   const [template, setTemplate] = useState('branch');
@@ -64,7 +65,7 @@ export function GitLabImportForm({projectId, connection}: {
     ? history.data?.pages.flatMap(page => page.commits) ?? [] : [];
   const commit = commits.find(row => row.sha === expected);
   const historyReady = !!commit && !history.isFetching && !history.isError;
-  const ready = !branchMode || (branchReady && (!historical || historyReady));
+  const ready = !blocked && (!branchMode || (branchReady && (!historical || historyReady)));
   const start = useMutation({
     mutationFn: () => api<SourceImport>(`/projects/${projectId}/source-imports`, {
       connection_revision: connection.revision,
@@ -177,6 +178,7 @@ export function GitLabImportForm({projectId, connection}: {
       : branchMode
         ? 'В списке только разрешённые ветки GitLab. Devard получит последний коммит выбранной ветки и применит утверждённый профиль.'
         : 'Для форка используется ref в целевом проекте. Выбранный ref должен быть разрешён в настройках подключения. Результат предназначен для триажа.'}</p>
+    {blocked && <p className="notice">Для импорта нужно восстановить обязательные профили сканеров.</p>}
     <button type="button" disabled={start.isPending || !ready}
       onClick={e => {if (ready && e.currentTarget.form?.reportValidity()) start.mutate();}}>
       {start.isPending ? 'Сохраняем импорт…' : 'Получить код из GitLab и запустить анализ'}

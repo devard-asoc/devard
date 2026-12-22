@@ -2,7 +2,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MemoryRouter} from 'react-router-dom';
 import {expect, it} from 'vitest';
-import type {PersonalCodeQLHistory, PersonalCodeQLJob, Project} from '../../../packages/contracts/client';
+import type {PersonalCodeQLHistory, PersonalCodeQLJob, Project, ScannerCapability} from '../../../packages/contracts/client';
 import {PersonalCodeQL} from './PersonalCodeQL';
 import {Scanning} from './Scanning';
 
@@ -17,7 +17,7 @@ const job: PersonalCodeQLJob = {
 const unavailable = 'Личный CodeQL недоступен';
 const snapshotKey = ['personal-codeql', project.id, job.snapshot_id];
 
-function scanning(search: string, history: PersonalCodeQLHistory) {
+function scanning(search: string, history: PersonalCodeQLHistory, extra: ScannerCapability[] = []) {
   const query = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
   const verifiedAt = '2026-01-01T10:00:00Z';
   query.setQueryData(['repository', project.id], {
@@ -31,7 +31,8 @@ function scanning(search: string, history: PersonalCodeQLHistory) {
     pageParams: [1],
   });
   query.setQueryData(['capabilities', project.id], {
-    static_scanners: [{scanner: 'syft', ready: true, profile: {id: 'example-syft-v1'}}],
+    static_scanners: [{scanner: 'syft', ready: true, profile: {id: 'example-syft-v1'}}, ...extra],
+    codeql_scope: 'automatic',
     git_available: true, dast_available: false,
   });
   query.setQueryData(['personal-codeql', project.id, 'all'], history);
@@ -43,6 +44,29 @@ function scanning(search: string, history: PersonalCodeQLHistory) {
   query.clear();
   return html;
 }
+
+it('explains a blocking profile without disabling branch selection', () => {
+  const html = scanning('source=gitlab', {enabled: false, jobs: []}, [{
+    scanner: 'grype', ready: false, profile: null, unavailable_code: 'grype_database_expired',
+    database_expires_at: '2026-01-02T06:00:00Z', blocks_standard_run: true,
+  }]);
+  expect(html).toContain('Стандартный запуск заблокирован');
+  expect(html).toContain('срок действия базы истёк');
+  expect(html).toContain('Проверить профили');
+  expect(html).toContain('Входит в стандартный профиль GitLab и ZIP');
+  expect(html).toContain('main');
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Получить код из GitLab/);
+});
+
+it('explains a conditional check without blocking all imports', () => {
+  const html = scanning('source=gitlab', {enabled: false, jobs: []}, [{
+    scanner: 'osv', ready: false, profile: null, unavailable_code: 'osv_database_expired',
+    database_expires_at: '2026-01-02T06:00:00Z', blocks_standard_run: false,
+  }]);
+  expect(html).toContain('применяется при наличии подходящих файлов');
+  expect(html).not.toContain('Стандартный запуск заблокирован');
+  expect(html).toMatch(/<button type="button">Получить код из GitLab/);
+});
 
 function personal(query: QueryClient) {
   const html = renderToStaticMarkup(

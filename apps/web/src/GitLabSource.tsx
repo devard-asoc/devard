@@ -8,9 +8,44 @@ import {GitLabImportForm} from './GitLabImportForm';
 import {GitLabConnectionForm} from './GitLabConnectionForm';
 import type {RepositorySettings,SourceImport} from '../../../packages/contracts/client';
 const labels:Record<string,string>={queued:'В очереди на импорт',resolving:'Проверяем ветку и SHA',fetching:'Получаем точный commit',processing:'Сохраняем snapshot',completed:'Запуск создан',failed:'Импорт не выполнен',cancelled:'Импорт отменён'};
-const diagnostics:Record<string,string>={integration_configuration_unavailable:'Конфигурация внешнего сканера недоступна. Администратору нужно проверить интеграцию, её организацию и credential.',scanner_profile_unavailable:'Исходники получены, но обязательный профиль сканера недоступен или база устарела. Администратору необходимо обновить профили; затем повторите импорт.',ref_not_found:'На момент импорта GitLab не нашёл эту ветку. В пустом репозитории ветка появится после первого коммита.',gitlab_visibility_unverified:'GitLab не вернул допустимое значение visibility для проекта. Проверьте ответ API проекта и повторите задание CI.',historical_commit_not_reachable:'Выбранного коммита больше нет в истории этой ветки. Обновите список коммитов и выберите версию заново.',ref_moved:'Ветка уже указывает на другой SHA. Проверьте ожидаемый commit и создайте новый импорт.',ref_not_allowed:'Ветка не разрешена для этого подключения.',connection_changed:'Подключение или его scope изменились. Проверьте настройки и повторите импорт.',binding_unavailable:'Доступ к репозиторию отозван или credential не настроен.',remote_access_denied:'GitLab отказал в доступе. Проверьте project ID и права credential.',remote_unavailable:'GitLab не ответил. Повторите импорт после восстановления связи.',git_fetch_failed:'Не удалось получить указанный commit. Проверьте read_repository и доступность SHA.',links_or_submodules_disabled:'Репозиторий содержит ссылки или submodules, не поддерживаемые текущим профилем импорта.',submodules_disabled:'Submodules в текущем профиле отключены.',lfs_disabled:'Git LFS в текущем профиле отключён. Snapshot с указателями вместо содержимого не создаётся.',snapshot_size_limit:'Исходники превысили лимит Git snapshot (250 MiB).',fetch_resource_limit:'Достигнут лимит времени или размера загрузки.',import_interrupted:'Импорт прерван или истёк его срок. Создайте новую попытку.',source_import_failed:'Не удалось сохранить импорт. Проверьте подключение и повторите попытку.',cancelled_by_user:'Импорт отменён пользователем.'};
+const diagnostics: Record<string, string> = {
+  integration_configuration_unavailable: 'Конфигурация внешнего сканера недоступна. Администратору нужно проверить интеграцию, её организацию и credential.',
+  scanner_profile_unavailable: 'При создании запуска обязательный профиль был недоступен. Проверьте состояние профилей и свежесть баз на сервере.',
+  ref_not_found: 'На момент импорта GitLab не нашёл эту ветку. В пустом репозитории ветка появится после первого коммита.',
+  gitlab_visibility_unverified: 'GitLab не вернул допустимое значение visibility для проекта. Проверьте ответ API проекта и повторите задание CI.',
+  historical_commit_not_reachable: 'Выбранного коммита больше нет в истории этой ветки. Обновите список коммитов и выберите версию заново.',
+  ref_moved: 'Ветка уже указывает на другой SHA. Проверьте ожидаемый commit и создайте новый импорт.',
+  ref_not_allowed: 'Ветка не разрешена для этого подключения.',
+  connection_changed: 'Подключение или его scope изменились. Проверьте настройки и повторите импорт.',
+  binding_unavailable: 'Доступ к репозиторию отозван или credential не настроен.',
+  remote_access_denied: 'GitLab отказал в доступе. Проверьте project ID и права credential.',
+  remote_unavailable: 'GitLab не ответил. Повторите импорт после восстановления связи.',
+  git_fetch_failed: 'Не удалось получить указанный commit. Проверьте read_repository и доступность SHA.',
+  links_or_submodules_disabled: 'Репозиторий содержит ссылки или submodules, не поддерживаемые текущим профилем импорта.',
+  submodules_disabled: 'Submodules в текущем профиле отключены.',
+  lfs_disabled: 'Git LFS в текущем профиле отключён. Snapshot с указателями вместо содержимого не создаётся.',
+  snapshot_size_limit: 'Исходники превысили лимит Git snapshot (250 MiB).',
+  fetch_resource_limit: 'Достигнут лимит времени или размера загрузки.',
+  import_interrupted: 'Импорт прерван или истёк его срок. Создайте новую попытку.',
+  source_import_failed: 'Импорт завершился ошибкой. Этап сбоя для этой попытки не сохранился.',
+  cancelled_by_user: 'Импорт отменён пользователем.',
+  grype_database_expired: 'Истёк срок действия базы Grype. Анализ не запускался.',
+  trivy_database_expired: 'Истёк срок действия базы Trivy. Анализ не запускался.',
+  osv_database_expired: 'Истёк срок проверки базы OSV. Анализ не запускался.',
+  source_resolution_failed: 'Не удалось проверить источник или определить ревизию GitLab.',
+  source_export_failed: 'Сбой при подготовке архива из Git. Снимок не создан.',
+  source_revalidation_failed: 'Не удалось повторно проверить подключение и права перед сохранением снимка.',
+  snapshot_storage_failed: 'Ошибка при сохранении снимка. Проверьте доступность хранилища и свободное место.',
+  snapshot_invalid: 'Архив не прошёл проверку структуры и ограничений снимка.',
+  run_creation_failed: 'Не удалось создать запуск из подготовленного снимка.',
+  import_storage_full: 'При импорте закончилось свободное место или исчерпана квота. Проверьте временный каталог и хранилище.',
+  git_tree_limit: 'Превышен лимит количества файлов в дереве Git.',
+  git_tree_invalid: 'В дереве Git есть неподдерживаемые пути или записи.',
+  git_blob_invalid: 'Git не смог передать файл целиком.',
+  import_expired_or_cancelled: 'Истёк срок импорта или операция отменена.',
+};
 
-export function GitLabSource({project, ci = false}: {project: Project; ci?: boolean}) {
+export function GitLabSource({project, ci = false, blocked = false}: {project: Project; ci?: boolean; blocked?: boolean}) {
   const cache = useQueryClient();
   const [binding, setBinding] = useState('');
   const settings = useQuery({
@@ -77,7 +112,7 @@ export function GitLabSource({project, ci = false}: {project: Project; ci?: bool
             <button disabled={connect.isPending}>{connect.isPending ? 'Проверяем доступ…' : 'Проверить и подключить'}</button>
           </form>
         </details>}
-      {!ci && canRun && c?.ready && <GitLabImportForm key={version} projectId={project.id} connection={c}/>}
+      {!ci && canRun && c?.ready && <GitLabImportForm key={version} projectId={project.id} connection={c} blocked={blocked}/>}
       {ci && c?.ready && <p className="muted">Репозиторий подключён. Для запуска из pipeline нужна отдельная настройка GitLab CI.</p>}
       {error && <p role="alert" className="error">{error.message}</p>}
       <p className="muted footnote">Submodules, Git LFS и выполнение кода проекта отключены. Devard использует токен GitLab для чтения метаданных, проверки CI-контекста и получения исходников.</p>

@@ -1,3 +1,5 @@
+import errno
+import hashlib
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -63,6 +65,90 @@ def submit(source, key="import-1", **changes):
         format="json",
         HTTP_IDEMPOTENCY_KEY=key,
     )
+
+
+def set_inventory_profile(settings, tmp_path, scanner, age=0):
+    built = timezone.now() - timedelta(hours=age)
+    config = Path(f"scanners/adapters/{scanner}/config.yaml")
+    profile = {
+        "image": f"test/{scanner}@sha256:" + "a" * 64,
+        "platform": "linux/arm64",
+        "rules_sha256": hashlib.sha256(config.read_bytes()).hexdigest(),
+        "scanner_version": "1.0.0",
+        "license_reviewed": True,
+        "database_sha256": "b" * 64,
+        "database_built_at": built.isoformat(),
+        "database_schema": "2",
+        "database_source": "ghcr.io/aquasecurity/trivy-db@sha256:" + "c" * 64,
+    }
+    path = tmp_path / f"{scanner}.json"
+    path.write_text(json.dumps(profile))
+    setattr(settings, scanner.upper() + "_PROFILE", str(path))
+    return built
+
+
+@pytest.mark.parametrize("scanner", ["grype", "trivy"])
+def test_stale_profile_blocks_new_import_and_queued_fetch_but_not_replay(
+    source, settings, tmp_path, monkeypatch, scanner
+):
+    run, _, _, client, _, _ = source
+    queued = submit(source)
+    assert queued.status_code == 202
+    set_inventory_profile(settings, tmp_path, "syft")
+    settings.TRIVY_PROJECT_IDS = {"*"} if scanner == "trivy" else set()
+    settings.CODEQL_CI_PROJECTS = {"*"}
+    built = set_inventory_profile(settings, tmp_path, scanner, 73)
+    rejected = submit(source, key="second")
+    assert rejected.status_code == 503 and scanner in str(rejected.data["detail"])
+    assert submit(source).data["id"] == queued.data["id"]
+    assert SourceImport.objects.count() == 1
+    url = f"/api/v1/projects/{run.project_id}/scan-capabilities"
+    result = client.get(url).data
+    assert result["codeql_scope"] == "automatic"
+    (item,) = [s for s in result["static_scanners"] if s["blocks_standard_run"]]
+    assert item["scanner"] == scanner and item["ready"] is False
+    assert item["unavailable_code"] == f"{scanner}_database_expired"
+    assert item["database_expires_at"] == built + timedelta(hours=72)
+    monkeypatch.setattr("services.fetcher.__main__.export", lambda *a, **kw: pytest.fail("export"))
+    assert process_one()
+    row = SourceImport.objects.get()
+    assert row.diagnostic_code == item["unavailable_code"]
+    assert not row.run_id and not row.commit_sha
+    set_inventory_profile(settings, tmp_path, scanner, 50)
+    info = client.get(url).data["static_scanners"]
+    assert not any(s["blocks_standard_run"] for s in info)
+    assert next(s for s in info if s["scanner"] == scanner)["database_expires_at"] > timezone.now()
+    assert submit(source, key="after-refresh").status_code == 202
+
+
+def test_conditional_profile_is_checked_only_for_applicable_manifests(source, settings, tmp_path):
+    run, _, _, client, _, _ = source
+    settings.SOURCE_CHECK_PROJECT_IDS = {"*"}
+    settings.CODEQL_CI_PROJECTS = {"*"}
+    set_inventory_profile(settings, tmp_path, "osv", 73)
+    result = client.get(f"/api/v1/projects/{run.project_id}/scan-capabilities").data
+    item = next(s for s in result["static_scanners"] if s["scanner"] == "osv")
+    assert item["unavailable_code"] == "osv_database_expired"
+    assert not item["blocks_standard_run"]
+    assert submit(source).status_code == 202
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (OSError(errno.ENOSPC, "secret"), "import_storage_full"),
+        (ValueError("secret"), "source_export_failed"),
+    ],
+)
+def test_import_failure_records_safe_stage_only(source, monkeypatch, error, expected):
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr("services.fetcher.__main__.export", fail)
+    assert submit(source).status_code == 202
+    assert process_one()
+    row = SourceImport.objects.get()
+    assert row.status == "failed" and row.diagnostic_code == expected
 
 
 def test_real_git_import_creates_snapshot_run_and_exact_sha_gate(source):

@@ -12,6 +12,7 @@ import {DastScanning} from './DastScanning';
 import {StaticScannerAvailability} from './StaticScannerAvailability';
 import {GitLabSource} from './GitLabSource';
 import {StaticContact, StaticPaths, ZipProfile} from './StaticAnalysisPaths';
+import {codeqlPolicy, ScannerReadiness} from './ScannerReadiness';
 
 const engines:Record<string,{name:string;type:string;desc:string;icon:string}>={osv:{name:'OSV-Scanner',type:'SCA',desc:'Вложенные манифесты и lock-файлы · 9 офлайн-баз экосистем',icon:'box'},checkov:{name:'Checkov',type:'IaC',desc:'Конфигурации инфраструктуры и CI · 1 313 политик',icon:'code'},trivy:{name:'Trivy',type:'SCA',desc:'Компоненты ОС и библиотеки в CycloneDX · расширенное сопоставление',icon:'shield'},semgrep:{name:'Semgrep OSS',type:'SAST',desc:'Мультиязычный анализ исходников и IaC · локальные правила',icon:'code'},gitleaks:{name:'Gitleaks',type:'Secrets',desc:'Секреты в файлах, вложенных архивах и закодированных строках снимка',icon:'key'},syft:{name:'Syft',type:'SBOM',desc:'Манифесты, бинарные пакеты и вложенные архивы · CycloneDX',icon:'box'},grype:{name:'Grype',type:'SCA',desc:'Уязвимости из SBOM Syft · сопоставление по пакетам и CPE',icon:'shield'}};
 
@@ -48,6 +49,7 @@ function ProjectScanning({project}: {project: Project}) {
     queryKey: ['capabilities', project.id],
     queryFn: () => api<ScanCapabilities>(`/projects/${project.id}/scan-capabilities`),
     enabled: !dynamic && (ci || source !== 'sbom'),
+    refetchInterval: 60_000,
   });
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -58,6 +60,7 @@ function ProjectScanning({project}: {project: Project}) {
   const [rules, setRules] = useState<string[] | null>(null);
   const [ruleSearch, setRuleSearch] = useState('');
   const profiles = capabilities.data?.static_scanners ?? [];
+  const blocked = profiles.some(s => s.blocks_standard_run);
   const ready = profiles.filter(s => s.ready).map(s => s.scanner);
   const available = ready.filter(s => ready.includes('syft') || !['trivy', 'grype'].includes(s));
   const chosen = selected ?? available;
@@ -153,13 +156,15 @@ function ProjectScanning({project}: {project: Project}) {
           </button>)}
       </div>}
       {!ci && source !== 'sbom' && writable && <StaticContact projectId={project.id}/>}
+      {(ci || zip || source === 'gitlab') && <ScannerReadiness profiles={profiles}
+        checking={capabilities.isFetching} refresh={() => void capabilities.refetch()}/>}
       {ci ? <GitLabSource key="ci" project={project} ci/>
         : !source ? repo.isError
           ? <p role="alert" className="notice">Не удалось проверить подключение. Выберите источник вручную или{' '}
               <button type="button" className="ghost" onClick={() => void repo.refetch()}>Повторить</button></p>
           : <p role="status">Проверяем подключение проекта…</p>
         : source === 'sbom' ? <><ExternalInventory project={project}/><RegistryInventory project={project}/></>
-        : source === 'gitlab' ? <GitLabSource key="manual" project={project}/>
+        : source === 'gitlab' ? <GitLabSource key="manual" project={project} blocked={blocked}/>
         : <section className="card upload">
           <div className="step-heading"><span>01</span><h2>Источник кода</h2><span className="badge">ZIP snapshot</span></div>
           <p className="muted">ZIP до 250 MiB, после распаковки до 1 GiB, сжатие каждого файла до 100:1.</p>
@@ -178,7 +183,7 @@ function ProjectScanning({project}: {project: Project}) {
             </form>
             {snapshot && <div className="ready">
               <span>Архив проверен · {upload.data?.file_count} файлов</span>
-              <button disabled={busy || (preliminary && (invalidTools || invalidRules))}
+              <button disabled={busy || (preliminary ? invalidTools || invalidRules : blocked)}
                 onClick={() => start.mutate(undefined, {onSuccess: clearUpload})}>
                 {start.isPending ? 'Создание…' : 'Запустить анализ'}
               </button>
@@ -237,7 +242,7 @@ function ProjectScanning({project}: {project: Project}) {
             })}
             {!profiles.some(s => s.scanner === 'codeql') && <article className="engine-card">
               <div className="engine-title"><Icon name="code"/><h3>CodeQL</h3><span className="badge">SAST</span></div>
-              <p>Участие CodeQL зависит от политики проекта и файлов в снимке. Статус указан в карточке запуска.</p>
+              <p>{codeqlPolicy(capabilities.data?.codeql_scope)} Статус указан в карточке запуска.</p>
               <div className="engine-profile">
                 <small>{ci ? 'Этап GitLab CI' : 'Выбор вручную в этом списке не предусмотрен'}</small>
               </div>

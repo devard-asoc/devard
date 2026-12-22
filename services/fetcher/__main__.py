@@ -1,7 +1,9 @@
 """Source import worker. Credentials never enter scanner profiles or Temporal history."""
 
+import errno
 import os
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -21,7 +23,7 @@ from core.integration_http import Unavailable as IntegrationUnavailable  # noqa:
 from core.models import AuditEvent, Project, SourceImport  # noqa: E402
 from core.profile import ProfileUnavailable  # noqa: E402
 from core.repositories import verified_binding  # noqa: E402
-from core.services import create_run, upload_snapshot  # noqa: E402
+from core.services import check_import_profiles, create_run, upload_snapshot  # noqa: E402
 from core.storage import store  # noqa: E402
 from django.core.files import File  # noqa: E402
 from django.db import close_old_connections, transaction  # noqa: E402
@@ -57,6 +59,7 @@ def process_one():
         row.deadline = row.started_at + timedelta(seconds=180)
         row.save(update_fields=["status", "started_at", "deadline"])
     snapshot = None
+    failure_stage = "source_resolution_failed"
     try:
         row = SourceImport.objects.select_related("connection", "created_by").get(id=row.id)
         authorize(row.created_by, row.project_id, "scan:run:static")
@@ -64,6 +67,7 @@ def process_one():
             raise FetchError("connection_changed")
         b = verified_binding(row.connection)
         ci_sha = validate_import(row)
+        check_import_profiles(row.project_id)
         if (ci_sha or row.historical) and codeql_ci.all_private():
             remote = project(b, verify_visibility=True)
         else:
@@ -84,6 +88,7 @@ def process_one():
         SourceImport.objects.filter(id=row.id, status="resolving").update(
             commit_sha=sha, status="fetching"
         )
+        failure_stage = "source_export_failed"
         with tempfile.TemporaryDirectory(prefix="appsec-source-") as temp:
             path, tree = export(
                 Path(temp),
@@ -93,6 +98,7 @@ def process_one():
                 lambda: check(row.id),
                 review_ref=row.ref if review else None,
             )
+            failure_stage = "source_revalidation_failed"
             SourceImport.objects.filter(id=row.id, status="fetching").update(status="processing")
             with transaction.atomic():
                 locked = SourceImport.objects.select_for_update().get(id=row.id)
@@ -112,6 +118,7 @@ def process_one():
                     historical_commit(fresh, row.ref, sha)
                 row.created_by.refresh_from_db()
                 authorize(row.created_by, row.project_id, "scan:run:static")
+                failure_stage = "snapshot_storage_failed"
                 with path.open("rb") as source:
                     snapshot = upload_snapshot(
                         row.created_by, row.project_id, File(source, name="source.zip")
@@ -133,6 +140,7 @@ def process_one():
                     snapshot.origin["historical"] = True
                 snapshot.save(update_fields=["origin"])
                 check(row.id)
+                failure_stage = "run_creation_failed"
                 run, _ = create_run(
                     row.created_by, row.project_id, snapshot.id, "source-import-" + str(row.id),
                     ci=bool(ci_sha or row.historical),
@@ -152,11 +160,15 @@ def process_one():
     except BaseException as exc:
         if snapshot and not SourceImport.objects.filter(id=row.id, status="completed").exists():
             store().delete(snapshot.object_key)
-        code = exc.code if isinstance(exc, FetchError) else "source_import_failed"
+        code = exc.code if isinstance(exc, FetchError) else failure_stage
         if isinstance(exc, ProfileUnavailable):
-            code = "scanner_profile_unavailable"
+            code = exc.diagnostic_code
         elif isinstance(exc, IntegrationUnavailable):
             code = "integration_configuration_unavailable"
+        elif isinstance(exc, OSError) and exc.errno in {errno.ENOSPC, errno.EDQUOT}:
+            code = "import_storage_full"
+        elif isinstance(exc, subprocess.TimeoutExpired):
+            code = "fetch_resource_limit"
         SourceImport.objects.filter(id=row.id, status__in=ACTIVE).update(
             status="failed", diagnostic_code=code, finished_at=timezone.now()
         )

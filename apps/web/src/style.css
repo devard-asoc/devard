@@ -92,6 +92,10 @@ tbody tr:hover{background:#192337}
 .static-paths button[aria-pressed=true] svg{color:#b9baff}
 .static-paths button[aria-pressed=true] small{color:#c5c9f4}
 .static-paths+.source-tabs{margin-top:0;flex-wrap:wrap}
+.scanner-readiness{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 20px;margin:16px 0;border:1px solid #735626;border-radius:12px;color:#ffe1a3;background:#2a231a}
+.scanner-readiness ul{padding-left:20px;margin:8px 0;line-height:1.6}
+.scanner-readiness small{color:#e6d4b3}
+.scanner-readiness time{font-variant-numeric:tabular-nums;white-space:nowrap}
 .static-contact{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 20px}
 .static-contact a{text-decoration:none}
 .zip-profile{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,1.6fr);gap:20px;align-items:center;margin-bottom:16px}

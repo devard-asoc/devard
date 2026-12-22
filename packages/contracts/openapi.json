@@ -11699,6 +11699,16 @@
               "string",
               "null"
             ]
+          },
+          "unavailable_code": {
+            "type": ["string", "null"]
+          },
+          "database_expires_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "blocks_standard_run": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11716,6 +11726,10 @@
             "items": {
               "$ref": "#/components/schemas/ScannerCapability"
             }
+          },
+          "codeql_scope": {
+            "type": "string",
+            "enum": ["automatic", "ci", "private_ci", "disabled"]
           },
           "git_available": {
             "type": "boolean"
