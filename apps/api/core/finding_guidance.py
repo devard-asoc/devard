@@ -1,233 +1,260 @@
-"""Reviewed examples selected by rule/CWE; never applied to repository sources."""
+"""Source-bound explanations from local reference publications, never from rule substrings."""
 
-GUIDES = {
-    "eval": {
-        "title": "Выполнение входных данных как кода",
-        "description": "Динамическое выполнение строки может дать входным данным доступ к операциям приложения. Проверьте происхождение строки и доступные права процесса.",
-        "conditions": [
-            "До вызова достигают данные из недоверенного источника",
-            "Ограничения входных данных допускают исполняемые выражения",
-        ],
-        "remediation": "Выберите ограниченный формат данных и разберите его штатным парсером. Проверьте структуру и допустимые значения после разбора.",
-        "before": "value = eval(payload)",
-        "after": "import json\nvalue = json.loads(payload)\n# Validate the expected schema before use.",
-        "language": "python",
-        "validation": "Добавьте проверки допустимых данных и отказа для выражений, не соответствующих ожидаемой схеме.",
-    },
-    "sql": {
-        "title": "Пользовательские данные в SQL-запросе",
-        "description": "При построении SQL из внешних строк данные могут изменить структуру запроса. Проверьте значения параметров, сортировку и динамические имена полей.",
-        "conditions": [
-            "Внешний ввод достигает построения SQL",
-            "Для этого ввода отсутствуют bind-параметры или строгий список допустимых идентификаторов",
-        ],
-        "remediation": "Передавайте значения через параметры драйвера. Имена таблиц, полей и направления сортировки выбирайте из заданного списка.",
-        "before": "db.query(`SELECT * FROM users WHERE id = ${id}`)",
-        "after": "db.query('SELECT * FROM users WHERE id = ?', [id])",
-        "language": "javascript",
-        "validation": "Проверьте типизацию параметров, права запроса и используемый вашим драйвером синтаксис placeholders.",
-    },
-    "debug": {
-        "title": "Отладочный режим приложения",
-        "description": "Отладочный режим может раскрывать внутренние данные и предоставлять отладочные функции. Установите, как приложение запускается в целевом окружении и кто может к нему подключиться.",
-        "conditions": [
-            "Отладочный режим активен в развёрнутом приложении",
-            "Отладочные ответы или интерфейсы доступны пользователям окружения",
-        ],
-        "remediation": "Отключите debug в конфигурации развёртывания и используйте сервер приложения, предназначенный для выбранного окружения.",
-        "before": "app.run(debug=True)",
-        "after": "app.run(debug=False)",
-        "language": "python",
-        "validation": "Перезапустите окружение и проверьте фактическую конфигурацию, ответы на ошибки и отсутствие отладочного интерфейса.",
-    },
-    "tls": {
-        "title": "Проверка сертификата TLS отключена",
-        "description": "Без проверки сертификата клиент теряет подтверждение личности сервера. Проверьте, применяется ли настройка к рабочим сетевым соединениям.",
-        "conditions": [
-            "Настройка используется при сетевом соединении",
-            "Злоумышленник способен повлиять на маршрут или целевой сервер",
-        ],
-        "remediation": "Включите проверку цепочки и имени сервера. Для внутреннего PKI настройте доверенный CA.",
-        "before": "tls.Config{InsecureSkipVerify: true}",
-        "after": "tls.Config{MinVersion: tls.VersionTLS12}",
-        "language": "go",
-        "validation": "Убедитесь, что соединение отклоняет недоверенный сертификат и неверное имя сервера.",
-    },
-    "secret": {
-        "title": "Потенциальный секрет в исходниках",
-        "description": "Сканер распознал строку, похожую на credential. Состояние credential и доступные ему права требуют проверки владельцем сервиса.",
-        "conditions": [
-            "Credential действителен",
-            "Доступ к репозиторию или его копиям позволяет получить credential",
-        ],
-        "remediation": "Проверьте credential в системе-источнике, отзовите и замените действующее значение, перенесите хранение в менеджер секретов. Проверьте историю использования и копии репозитория.",
-        "before": "API_TOKEN = '[REDACTED]'",
-        "after": "import os\nAPI_TOKEN = os.environ['API_TOKEN']",
-        "language": "python",
-        "validation": "Подтвердите отзыв старого значения, доставку нового секрета в окружение и повторите проверку исходников.",
-    },
-    "shell": {
-        "title": "Внешние данные в системной команде",
-        "description": "Передача строк через командную оболочку может позволить входным данным изменить выполняемую команду.",
-        "conditions": [
-            "Недоверенные данные достигают команды",
-            "Используется интерпретация оболочкой или выбор произвольного исполняемого файла",
-        ],
-        "remediation": "Передавайте аргументы массивом и задавайте исполняемый файл явно. Проверяйте допустимые операции и аргументы.",
-        "before": "subprocess.run('tool ' + value, shell=True)",
-        "after": "subprocess.run(['tool', value], check=True)",
-        "language": "python",
-        "validation": "Проверьте граничные значения аргументов и разрешения вызываемой утилиты.",
-    },
-    "xss": {
-        "title": "Внешние данные в HTML или JavaScript",
-        "description": "Ввод может интерпретироваться браузером как разметка или скрипт. Проверьте контекст вывода и встроенное экранирование используемого шаблонизатора.",
-        "conditions": [
-            "Внешний ввод попадает в ответ браузеру",
-            "Контекст вывода допускает выполнение активного содержимого",
-        ],
-        "remediation": "Используйте контекстное экранирование и безопасные DOM API. Для разрешённого HTML применяйте специализированный sanitizer.",
-        "before": "element.innerHTML = value",
-        "after": "element.textContent = value",
-        "language": "javascript",
-        "validation": "Проверьте каждый контекст вывода и правила обработки разрешённой разметки.",
-    },
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from integrations.advisories import nvd
+from integrations.advisories.catalog import CVE
+
+from .knowledge_labels import IMPACT, STRATEGY, cvss_labels
+
+GHSA = re.compile(r"GHSA-[23456789cfghjmpqrvwx]{4}(?:-[23456789cfghjmpqrvwx]{4}){2}")
+OSV = re.compile(r"(?:PYSEC|RUSTSEC|GO|GSD|OSV|BIT-[A-Za-z0-9.-]{1,40})-[0-9]{4}-[0-9]{1,16}")
+OWASP = "https://cheatsheetseries.owasp.org/cheatsheets/"
+CHEATSHEETS = {
+    "CWE-78": "OS_Command_Injection_Defense",
+    "CWE-79": "Cross_Site_Scripting_Prevention",
+    "CWE-89": "SQL_Injection_Prevention",
+    "CWE-90": "LDAP_Injection_Prevention",
+    "CWE-117": "Logging",
+    "CWE-209": "Error_Handling",
+    "CWE-259": "Secrets_Management",
+    "CWE-284": "Authorization",
+    "CWE-287": "Authentication",
+    "CWE-295": "Transport_Layer_Security",
+    "CWE-306": "Authentication",
+    "CWE-319": "Transport_Layer_Security",
+    "CWE-326": "Cryptographic_Storage",
+    "CWE-327": "Cryptographic_Storage",
+    "CWE-352": "Cross-Site_Request_Forgery_Prevention",
+    "CWE-502": "Deserialization",
+    "CWE-521": "Authentication",
+    "CWE-601": "Unvalidated_Redirects_and_Forwards",
+    "CWE-611": "XML_External_Entity_Prevention",
+    "CWE-614": "Session_Management",
+    "CWE-798": "Secrets_Management",
+    "CWE-918": "Server_Side_Request_Forgery_Prevention",
+    "CWE-1004": "Session_Management",
 }
-IAC = {
+
+# Summaries of the cited vendor/operator documentation. These are recommendations,
+# not attestations about a live secret, container, or deployed environment.
+PRACTICES = {
+    "secrets": (
+        "OWASP",
+        OWASP + "Secrets_Management_Cheat_Sheet.html",
+        "Если секрет попал в код",
+        "Копии значения могут остаться в истории изменений и журналах.",
+        "При подтверждённой утечке сразу отзовите секрет, замените его и проверьте историю использования.",
+    ),
     "CKV_DOCKER_2": (
-        "Проверка готовности контейнера отсутствует",
-        "Добавьте HEALTHCHECK, проверяющий доступность процесса или служебного endpoint.",
-        "# HEALTHCHECK is absent",
-        'HEALTHCHECK CMD ["curl", "--fail", "http://127.0.0.1:8080/health"]',
+        "Docker",
+        "https://docs.docker.com/reference/dockerfile/#healthcheck",
+        "Проверка работоспособности контейнера",
+        "Процесс может продолжать работать, даже когда сервис уже не отвечает.",
+        "Задайте HEALTHCHECK и проверьте, что он обнаруживает потерю работоспособности сервиса.",
     ),
     "CKV_DOCKER_3": (
-        "Пользователь контейнера не ограничен",
-        "Создайте непривилегированного пользователя и задайте USER в конечном образе.",
-        "USER root",
-        "USER 65534",
+        "Docker",
+        "https://docs.docker.com/reference/dockerfile/#user",
+        "Пользователь контейнера",
+        "Инструкция USER определяет пользователя для последующих команд и запуска контейнера.",
+        "Укажите пользователя и при необходимости группу для запуска процесса.",
     ),
     "CKV_DOCKER_7": (
-        "Непривязанный образ контейнера",
-        "Закрепите выбранную версию образа или digest и настройте его обновление.",
-        "FROM alpine:latest",
-        "FROM alpine@sha256:<verified-digest>",
+        "Docker",
+        "https://docs.docker.com/build/building/best-practices/#pin-base-image-versions",
+        "Версия базового образа",
+        "Со временем один и тот же тег может указывать на разные версии образа.",
+        "Для воспроизводимой сборки закрепите digest образа и планируйте его обновление.",
     ),
     "CKV_AWS_16": (
-        "Шифрование хранилища RDS",
-        "Включите шифрование. Для существующих данных спланируйте перенос и проверьте доступность ключа.",
-        "storage_encrypted = false",
-        "storage_encrypted = true",
+        "AWS",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+        "Шифрование данных Amazon RDS",
+        "Шифрование защищает данные при доступе к базовому хранилищу.",
+        "Проверьте состояние шифрования экземпляра и порядок переноса существующих данных в документации AWS.",
     ),
     "CKV_AWS_17": (
-        "Публичная доступность RDS",
-        "Ограничьте сетевую доступность базы и проверьте маршруты приложения.",
-        "publicly_accessible = true",
-        "publicly_accessible = false",
+        "AWS",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html",
+        "Сетевой доступ к Amazon RDS",
+        "Внешняя доступность экземпляра зависит от настройки публичного доступа, сети и групп безопасности.",
+        "Сверьте параметр публичного доступа и разрешённые подключения в группах безопасности.",
     ),
 }
 
 
-def guidance(finding, cwes, scanners):
-    rule = finding.rule_id.lower()
-    if finding.rule_id in IAC:
-        title, remediation, before, after = IAC[finding.rule_id]
-        return {
-            "title": title,
-            "description": title + ". Проверьте действующую конфигурацию развёртывания.",
-            "conditions": ["Проверяемая конфигурация применяется в целевом окружении"],
-            "remediation": remediation,
-            "before": before,
-            "after": after,
-            "language": "hcl" if "AWS" in finding.rule_id else "dockerfile",
-            "validation": "Проверьте итоговую конфигурацию и повторите анализ после изменения.",
-        }
-    key = None
-    if "gitleaks" in scanners:
-        key = "secret"
-    elif "debug" in rule or set(cwes) & {"CWE-215", "CWE-489"}:
-        key = "debug"
-    elif "sql" in rule or "CWE-89" in cwes:
-        key = "sql"
-    elif "insecure-tls" in rule or "CWE-295" in cwes:
-        key = "tls"
-    elif "shell" in rule or "CWE-78" in cwes:
-        key = "shell"
-    elif "eval" in rule or "CWE-95" in cwes:
-        key = "eval"
-    elif "CWE-79" in cwes:
-        key = "xss"
-    if key:
-        guide = {**GUIDES[key]}
-        suffix = finding.path.rsplit(".", 1)[-1].lower()
-        if key == "eval" and suffix in {"js", "jsx", "ts", "tsx"}:
-            guide.update(
-                before="const value = eval(payload)",
-                after="const value = JSON.parse(payload)\n// Validate the expected schema before use.",
-                language="javascript",
+@lru_cache(maxsize=2)
+def catalog(name):
+    try:
+        doc = json.loads(Path(__file__).with_name(name).read_bytes())
+        version, rows = doc["version"], doc["entries"]
+        if not isinstance(version, str) or not version or not isinstance(rows, dict):
+            return None, {}
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return None, {}
+    entries = {}
+    for key, row in rows.items():
+        if not re.fullmatch(r"CWE-[1-9][0-9]*", key) or not isinstance(row, dict):
+            continue
+        if not all(isinstance(row.get(k), str) for k in ("name", "description")):
+            continue
+        if name == "cwe_catalog.json":
+            if not all(
+                isinstance(row.get(k), list) and all(isinstance(s, str) for s in row[k])
+                for k in ("impacts", "mitigations")
+            ):
+                continue
+        elif row.get("mitigation") is not None and not isinstance(row["mitigation"], str):
+            continue
+        entries[key] = row
+    return version, entries
+
+
+def reference(identifier, publisher, url):
+    return dict(identifier=identifier, publisher=publisher, url=url)
+
+
+def entry(
+    ref,
+    scope,
+    title,
+    description,
+    *,
+    version=None,
+    language="ru",
+    conditions=(),
+    impacts=(),
+    mitigations=(),
+):
+    return dict(
+        **ref,
+        scope=scope,
+        title=title,
+        description=description,
+        language=language,
+        version=version,
+        conditions=list(conditions),
+        impacts=list(impacts),
+        mitigations=list(mitigations),
+    )
+
+
+def weakness(key):
+    release, original = catalog("cwe_catalog.json")
+    major, local = catalog("cwe_ru.json")
+    row = original.get(key)
+    if not row:
+        return []
+    translated = local.get(key) if release == major else None
+    source = reference(key, "MITRE CWE", f"https://cwe.mitre.org/data/definitions/{key[4:]}.html")
+    english = entry(
+        source, "weakness", row["name"], row["description"], version=release, language="en"
+    )
+    result = [english]
+    if translated:
+        result.insert(
+            0,
+            entry(
+                source, "weakness", translated["name"], translated["description"], version=release
+            ),
+        )
+    result[0]["impacts"] = [IMPACT.get(label, label) for label in row["impacts"]]
+    for label in row["mitigations"]:
+        if translated and label not in STRATEGY and translated.get("mitigation"):
+            result[0]["mitigations"].append(translated["mitigation"])
+            english["mitigations"].append(label)
+        else:
+            result[0]["mitigations"].append(STRATEGY.get(label, label))
+    return result
+
+
+def advisory_ids(dependencies, rule):
+    if not dependencies:
+        return []
+    ids = [rule]
+    for dep in dependencies:
+        ids.append(dep.get("vulnerability_id"))
+        aliases = dep.get("aliases")
+        if isinstance(aliases, list):
+            ids.extend(aliases[:64])
+    return list(dict.fromkeys(key for key in ids if isinstance(key, str) and len(key) <= 80))
+
+
+def knowledge(rule, cwes, scanners, dependencies):
+    entries, refs = [], {}
+
+    def cite(identifier, publisher, url):
+        refs[url] = reference(identifier, publisher, url)
+        return refs[url]
+
+    ids = advisory_ids(dependencies, rule)
+    cves = [key for key in ids if CVE.fullmatch(key)][:8]
+    indexed = nvd.lookup(cves) if cves else {}
+    classes = set(cwes)
+    for key in cves:
+        ref = cite(key, "NIST NVD", "https://nvd.nist.gov/vuln/detail/" + key)
+        cite(key, "CVE Program", "https://www.cve.org/CVERecord?id=" + key)
+        advisory = indexed.get(key)
+        if not advisory:
+            continue
+        classes.update(advisory["cwes"])
+        version, conditions, impacts = cvss_labels(advisory["vector"])
+        if version:
+            cite(
+                "CVSS " + version,
+                "FIRST",
+                f"https://www.first.org/cvss/v{version}/specification-document",
             )
-        if key == "sql" and suffix == "py":
-            guide.update(
-                before="cursor.execute('SELECT * FROM users WHERE id = ' + user_id)",
-                after="cursor.execute('SELECT * FROM users WHERE id = %s', (user_id,))",
-                language="python",
+        if advisory["description"] or conditions:
+            title = key + (f" · CVSS {version}" if version else "")
+            entries.append(
+                entry(
+                    ref,
+                    "advisory",
+                    title,
+                    advisory["description"],
+                    language="en",
+                    version=advisory["modified"][:10],
+                    conditions=conditions,
+                    impacts=impacts,
+                )
             )
-        if key == "sql" and suffix == "java":
-            guide.update(
-                before='statement.executeQuery("SELECT * FROM users WHERE id = " + id)',
-                after='var query = connection.prepareStatement("SELECT * FROM users WHERE id = ?");\nquery.setString(1, id);\nquery.executeQuery();',
-                language="java",
-            )
-        if key == "secret" and suffix in {"js", "ts", "jsx", "tsx"}:
-            guide.update(
-                before="const token = '[REDACTED]'",
-                after="const token = process.env.API_TOKEN",
-                language="javascript",
-            )
-        if key == "secret" and suffix == "java":
-            guide.update(
-                before='String token = "[REDACTED]";',
-                after='String token = System.getenv("API_TOKEN");',
-                language="java",
-            )
-        if key == "secret" and suffix == "go":
-            guide.update(
-                before='token := "[REDACTED]"',
-                after='token := os.Getenv("API_TOKEN")',
-                language="go",
-            )
-        if key == "secret" and suffix == "cs":
-            guide.update(
-                before='var token = "[REDACTED]";',
-                after='var token = Environment.GetEnvironmentVariable("API_TOKEN");',
-                language="csharp",
-            )
-        if key == "tls" and suffix == "py":
-            guide.update(
-                before="requests.get(url, verify=False)",
-                after="requests.get(url, verify=True)",
-                language="python",
-            )
-        supported_examples = {
-            "eval": {"py", "js", "jsx", "ts", "tsx"},
-            "sql": {"py", "java", "js", "jsx", "ts", "tsx"},
-            "debug": {"py"},
-            "shell": {"py"},
-            "tls": {"go", "py"},
-            "xss": {"js", "jsx", "ts", "tsx"},
-            "secret": {"py", "js", "jsx", "ts", "tsx", "java", "go", "cs"},
-        }
-        if suffix not in supported_examples[key]:
-            guide.update(before=None, after=None, language=None)
-        return guide
+    for key in ids[:32]:
+        if GHSA.fullmatch(key):
+            cite(key, "GitHub Advisory Database", "https://github.com/advisories/" + key)
+        elif OSV.fullmatch(key):
+            cite(key, "OSV", "https://osv.dev/vulnerability/" + key)
+    known = catalog("cwe_catalog.json")[1] if classes else {}
+    for key in sorted(k for k in classes if k in known)[:8]:
+        entries.extend(weakness(key))
+        if sheet := CHEATSHEETS.get(key):
+            cite(key, "OWASP", OWASP + sheet + "_Cheat_Sheet.html")
+    practice = "secrets" if "gitleaks" in scanners else rule if "checkov" in scanners else None
+    if practice in PRACTICES and (practice != "secrets" or "gitleaks" in scanners):
+        publisher, url, title, description, advice = PRACTICES[practice]
+        source = reference(
+            "Secrets Management" if practice == "secrets" else practice, publisher, url
+        )
+        entries.append(entry(source, "practice", title, description, mitigations=[advice]))
+    return {"entries": entries, "references": list(refs.values())}
+
+
+def guidance(data):
+    """A source-backed, example-free summary for clients predating knowledge."""
+    primary = next(iter(data["entries"]), None)
     return {
-        "title": finding.title,
-        "description": "Сканер зарегистрировал нарушение правила «"
-        + finding.rule_id
-        + "». Сопоставьте доказательства с конфигурацией и назначением компонента.",
-        "conditions": ["Условия применимости правила подтверждены в целевом окружении"],
-        "remediation": "Изучите описание правила и доказательства. Подготовьте изменение, устраняющее причину срабатывания, и повторите сравнимый анализ.",
+        "title": primary["title"] if primary else "Справка недоступна",
+        "description": (primary or {}).get("description")
+        or "Нет описания из проверенного источника.",
+        "conditions": (primary or {}).get("conditions", []),
+        "remediation": " ".join((primary or {}).get("mitigations", []))
+        or "Нет рекомендации из проверенного источника.",
         "before": None,
         "after": None,
         "language": None,
-        "validation": "Проверьте поведение приложения и результат повторного запуска сканеров.",
+        "validation": "Применимость к проекту требует проверки.",
     }

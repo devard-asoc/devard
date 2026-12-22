@@ -43,7 +43,12 @@ def test_historical_finding_gets_guidance_and_scanner_evidence(job):
     response = client.get(f"/api/v1/findings/{finding.id}/enrichment")
     assert response.status_code == 200, response.data
     data = response.data
-    assert data["guidance"]["after"].startswith("import json")
+    assert data["guidance"]["after"] is None
+    primary, original = data["knowledge"]["entries"]
+    assert primary["identifier"] == "CWE-95" and primary["language"] == "ru"
+    assert original["language"] == "en"
+    assert primary["url"] == original["url"] == "https://cwe.mitre.org/data/definitions/95.html"
+    assert primary["impacts"] and primary["mitigations"]
     assert data["evidence"][0]["scanner"] == "semgrep"
     assert data["coverage"][0]["run_id"] == str(run.id)
     assert data["priority"]["unknown"]
@@ -53,6 +58,8 @@ def test_historical_finding_gets_guidance_and_scanner_evidence(job):
     assert response.status_code == 200
     assert not response.data["source_access"] and not response.data["dataflows"]
     assert response.data["assessment"]["candidates"] == []
+    assert response.data["knowledge"] == data["knowledge"]
+    assert "demo.py" not in str(data["knowledge"]) and "eval(value)" not in str(data["knowledge"])
     assert (
         client.get(
             f"/api/v1/findings/{finding.id}/source",

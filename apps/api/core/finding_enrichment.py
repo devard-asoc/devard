@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from .authorization import accessible_projects, has_permission
 from .finding_assessment import metadata as assessment_metadata
 from .finding_evidence import artifact_json, codeflows, dependency, sbom_chain, semgrep_flows
-from .finding_guidance import guidance
+from .finding_guidance import guidance, knowledge
 from .models import Finding
 
 
@@ -334,23 +334,7 @@ def enrich(finding, user):
                 ],
             }
         )
-    guide = guidance(finding, sorted(cwes), scanners)
-    if dependencies:
-        guide.update(
-            description="Обнаруженная версия зависимости сопоставлена с advisory сканера. Проверьте установленную версию, цепочку подключения и условия использования затронутых функций.",
-            remediation="Выберите исправленную версию из advisory, проверьте совместимость и обновите манифест и lock-файл. Повторите SCA и функциональные проверки.",
-            before=None,
-            after=None,
-            conditions=[
-                "Затронутая версия действительно установлена",
-                "Условия уязвимости применимы к используемому компоненту",
-            ],
-        )
-    if dynamic:
-        guide.update(
-            description=dynamic[0].description or guide["description"],
-            remediation=dynamic[0].remediation or guide["remediation"],
-        )
+    public = knowledge(finding.rule_id, cwes, scanners, dependencies)
     from django.db.models import Q
 
     from .finding_lifecycle_models import CorrelationLink
@@ -411,7 +395,8 @@ def enrich(finding, user):
                 )
     dates = [finding.created_at, *[item["observed_at"] for item in evidence]]
     return {
-        "guidance": guide,
+        "guidance": guidance(public),
+        "knowledge": public,
         "cwes": sorted(cwes),
         "scanners": sorted(scanners),
         "priority": priority(finding, assessment, active_policy["data"]),

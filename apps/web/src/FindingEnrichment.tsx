@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, coverageLabels, statuses } from "./api";
 import { SourceCode } from "./SourceCode";
+import { FindingKnowledge } from "./FindingKnowledge";
 import { FindingPolicyEditor } from "./FindingPolicyEditor";
 import type { Occurrence } from "../../../packages/contracts/client";
 
@@ -401,23 +402,12 @@ function Dataflows({
 export function FindingEnrichment({
   id,
   view,
+  data,
 }: {
   id: string;
   view: "overview" | "risk" | "coverage";
+  data: Enrichment;
 }) {
-  const query = useQuery({
-    queryKey: ["finding-enrichment", id],
-    queryFn: () => api<Enrichment>("/findings/" + id + "/enrichment"),
-  });
-  const data = query.data;
-  if (query.error)
-    return (
-      <p role="alert" className="error">
-        {query.error.message}
-      </p>
-    );
-  if (!data) return <p>Загрузка сведений о находке…</p>;
-  const guide = data.guidance;
   if (view === "risk")
     return (
       <>
@@ -581,43 +571,7 @@ export function FindingEnrichment({
     );
   return (
     <>
-      <section className="card enrichment-card">
-        <h2>{guide.title}</h2>
-        <p>{guide.description}</p>
-        {data.cwes.length > 0 && <p>{data.cwes.join(" · ")}</p>}
-        <h3>Условия риска, которые нужно проверить</h3>
-        <ul>
-          {guide.conditions.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <h3>Рекомендация</h3>
-        <p>{guide.remediation}</p>
-        {guide.before && guide.after && (
-          <>
-            <p className="muted">
-              Подготовленный пример · {guide.language}. Адаптируйте его к API
-              библиотек и поведению проекта.
-            </p>
-            <div className="remediation-comparison">
-              <div>
-                <h4>Исходный шаблон</h4>
-                <pre>
-                  <code>{guide.before}</code>
-                </pre>
-              </div>
-              <div>
-                <h4>Предлагаемый шаблон</h4>
-                <pre>
-                  <code>{guide.after}</code>
-                </pre>
-              </div>
-            </div>
-          </>
-        )}
-        <h3>Проверка исправления</h3>
-        <p>{guide.validation}</p>
-      </section>
+      <FindingKnowledge knowledge={data.knowledge ?? { entries: [], references: [] }} />
       <Dataflows
         id={id}
         flows={data.dataflows}
@@ -628,8 +582,8 @@ export function FindingEnrichment({
           <h2>
             {dep.package_name} · {dep.package_version}
           </h2>
-          <p>
-            {dep.scanner} · {dep.ecosystem} · {dep.vulnerability_id}
+          <p className="muted">
+            Из отчёта {dep.scanner} · {dep.ecosystem} · {dep.vulnerability_id}
           </p>
           {dep.summary && <p>{dep.summary}</p>}
           <dl>
@@ -683,7 +637,7 @@ export function FindingEnrichment({
           ))}
           {dep.description && (
             <details>
-              <summary>Описание advisory</summary>
+              <summary>Описание из отчёта сканера</summary>
               <p className="advisory-description">{dep.description}</p>
             </details>
           )}

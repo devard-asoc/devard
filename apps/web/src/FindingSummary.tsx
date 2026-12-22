@@ -1,13 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { api } from "./api";
 import type { FindingEnrichment as Enrichment } from "../../../packages/contracts/client";
 
-export function FindingSummary({ id }: { id: string }) {
-  const { data } = useQuery({
-    queryKey: ["finding-enrichment", id],
-    queryFn: () => api<Enrichment>("/findings/" + id + "/enrichment"),
-  });
-  if (!data) return null;
+export function FindingSummary({ data }: { data: Enrichment }) {
   return (
     <div className="finding-summary">
       <span>

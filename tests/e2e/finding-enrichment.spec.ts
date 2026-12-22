@@ -13,21 +13,40 @@ test("enriched CodeQL finding presents guidance, ownership, SLA and coverage", a
   await login(page, "owner", config.APPSEC_DEMO_PASSWORD);
   const base = "/api/v1/findings/" + finding;
   const before = await (await page.request.get(base + "/assessment")).json();
+  const enriched = await (await page.request.get(base + "/enrichment")).json();
   const team = "UI enrichment check " + Date.now();
   try {
     await page.goto("/findings/" + finding);
-    await page
-      .getByRole("tab", { name: "Описание и исправление", exact: true })
-      .click();
-    await expect(
-      page.getByRole("heading", {
-        name: "Отладочный режим приложения",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(page.locator(".remediation-comparison")).toContainText(
-      "app.run(debug=False)",
-    );
+    const overview = page.getByRole("tab", { name: "Описание и исправление", exact: true });
+    const source = enriched.knowledge?.entries[0] ?? enriched.knowledge?.references[0];
+    if (source) {
+      await page.getByRole("button", { name: /Открыть справку по находке/ }).click();
+      await expect(overview).toBeFocused();
+      await expect(overview).toHaveAttribute("aria-selected", "true");
+    } else {
+      await overview.click();
+    }
+    if ("knowledge" in enriched) {
+      const card = page.getByRole("region", { name: "Справка по находке" });
+      await expect(card).toBeVisible();
+      await expect(page.locator(".remediation-comparison")).toHaveCount(0);
+      if (source) {
+        await expect(card.getByRole("link").first()).toHaveAttribute("href", source.url);
+        await expect(card.getByRole("link").first()).toHaveAttribute("rel", "noreferrer");
+      } else {
+        await expect(card).toContainText("пока нет описания");
+      }
+    } else {
+      await expect(
+        page.getByRole("heading", {
+          name: "Отладочный режим приложения",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.locator(".remediation-comparison")).toContainText(
+        "app.run(debug=False)",
+      );
+    }
     await expect(
       page.getByText("Сканер не предоставил трассу", { exact: false }),
     ).toBeVisible();

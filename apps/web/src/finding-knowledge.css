@@ -1,0 +1,68 @@
+.knowledge-shortcut.ghost {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.knowledge-shortcut svg { color: var(--accent); }
+.knowledge-origin { color: #b0bdd3; font-size: 12px; font-weight: 450; }
+.finding-knowledge {
+  margin: 18px 0;
+  border-color: #39496b;
+  overflow-wrap: anywhere;
+}
+.finding-knowledge h2 { margin-bottom: 6px; }
+.finding-knowledge p { margin: 0; }
+.finding-knowledge .knowledge-note { margin-top: 12px; font-size: 12px; }
+.finding-knowledge h3 { margin: 10px 0 6px; font-size: 16px; line-height: 1.45; }
+.knowledge-entry, .knowledge-references {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #30405b;
+}
+.knowledge-meta, .knowledge-references ul {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: #b0bdd3;
+}
+.knowledge-meta > span:first-child {
+  background: #212e48;
+  color: #c8d2ff;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.knowledge-description {
+  max-width: 100ch;
+  white-space: pre-line;
+  color: #d0d9e8;
+}
+.knowledge-guidance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px 24px;
+  line-height: 1.55;
+}
+.knowledge-guidance > div { margin-top: 16px; }
+.knowledge-guidance h4 { margin: 0; font-size: 14px; }
+.knowledge-guidance ul { margin: 6px 0 0; padding-left: 18px; color: #d0d9e8; }
+.knowledge-guidance li + li { margin-top: 5px; }
+.knowledge-guidance li::marker { color: var(--accent); }
+.finding-knowledge details { font-size: 14px; color: inherit; margin: 12px 0 0; }
+.finding-knowledge summary { color: var(--accent); padding: 6px 0; font-size: 13px; }
+.finding-knowledge details .knowledge-entry { border: 0; padding: 0 0 0 18px; margin: 8px 0 0; }
+.knowledge-references h3 { margin: 0 0 10px; font-size: 14px; }
+.knowledge-references ul { list-style: none; margin: 0; padding: 0; line-height: 1.65; }
+@media (max-width: 650px) {
+  .knowledge-shortcut.ghost { grid-template-columns: auto 1fr auto; gap: 4px 10px; padding: 12px; }
+  .knowledge-origin { grid-column: 2; }
+  .knowledge-shortcut svg:last-child { grid-column: 3; grid-row: 1 / span 2; }
+  .knowledge-guidance { row-gap: 0; }
+}

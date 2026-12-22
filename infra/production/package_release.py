@@ -24,6 +24,7 @@ TREES = [
     "docs/architecture",
 ]
 FILES = [
+    "docs/cwe-catalog-license.txt",
     "install.sh",
     "devard",
     "DEPLOYMENT.txt",
