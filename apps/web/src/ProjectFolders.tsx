@@ -5,7 +5,7 @@ import type {FolderChange, Project, ProjectFolder} from '../../../packages/contr
 import {api} from './api';
 import {Icon} from './Icons';
 
-export type FolderOrg = {id: string; name: string; can_create_project: boolean};
+export type FolderOrg = {id: string; name: string; can_create_project: boolean; can_run_all_static?: boolean};
 export type FolderAction = 'create' | 'move' | 'delete';
 const automatic = '//gitlab';
 const chooseDestination = '//choose';

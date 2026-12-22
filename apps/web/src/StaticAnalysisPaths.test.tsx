@@ -5,11 +5,11 @@ import {expect, it} from 'vitest';
 import {Scanning} from './Scanning';
 
 function screen(search: string, canRunAllStatic?: boolean, {
-  blocked = false, permissions = ['source:read', 'scan:run:static'], diagnostic = '',
+  diagnostic = '',
 } = {}) {
   const project = {
     id: 'project', name: 'Example', group_id: null, organization_id: 'org',
-    technology_stack: '', team_name: '', sources: [], permissions,
+    technology_stack: '', team_name: '', sources: [], permissions: ['source:read', 'scan:run:static'],
   };
   const query = new QueryClient({defaultOptions: {queries: {staleTime: Infinity}}});
   query.setQueryData(['repository', project.id], {
@@ -24,7 +24,7 @@ function screen(search: string, canRunAllStatic?: boolean, {
   });
   query.setQueryData(['capabilities', project.id], {
     can_run_all_static: canRunAllStatic,
-    static_scanners: [{scanner: 'syft', ready: !blocked, blocks_standard_run: blocked, profile: {id: 'example-syft-v1'}}],
+    static_scanners: [{scanner: 'syft', ready: true, profile: {id: 'example-syft-v1'}}],
     git_available: true, dast_available: false,
   });
   if (diagnostic) query.setQueryData(['source-imports', project.id], {
@@ -41,31 +41,10 @@ function screen(search: string, canRunAllStatic?: boolean, {
 }
 
 const allStatic = 'Запустить все статические сканеры';
-const disabledAction = /class="all-static-action"><button[^>]*disabled/;
 
-it('shows a single full launch only on authorized manual source forms', () => {
-  const gitlab = screen('source=gitlab', true);
-  expect(gitlab.split(allStatic)).toHaveLength(2);
-  expect(gitlab).toContain('class="secondary">Получить код из GitLab');
-  expect(gitlab).toContain('привязка к этой ветке GitLab');
-  expect(gitlab).not.toMatch(disabledAction);
-  const zip = screen('source=zip', true);
-  expect(zip.split(allStatic)).toHaveLength(2);
-  expect(zip).toMatch(/class="secondary"[^>]*>Загрузить ZIP/);
-  expect(zip).toMatch(disabledAction);
-  expect(zip).toContain('Для SonarQube нужен импорт из GitLab');
-  expect(screen('source=gitlab', true, {blocked: true})).toMatch(disabledAction);
-  for (const search of ['mode=ci&source=gitlab', 'source=sbom', 'mode=dynamic']) {
+it('keeps the organization-wide launch off individual project screens', () => {
+  for (const search of ['source=gitlab', 'source=zip', 'mode=ci&source=gitlab', 'source=sbom', 'mode=dynamic']) {
     expect(screen(search, true)).not.toContain(allStatic);
-  }
-});
-
-it('requires the server capability together with both project permissions', () => {
-  for (const search of ['source=gitlab', 'source=zip']) {
-    expect(screen(search)).not.toContain(allStatic);
-    expect(screen(search, false)).not.toContain(allStatic);
-    expect(screen(search, true, {permissions: ['source:read']})).not.toContain(allStatic);
-    expect(screen(search, true, {permissions: ['scan:run:static']})).not.toContain(allStatic);
   }
 });
 

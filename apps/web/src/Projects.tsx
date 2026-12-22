@@ -6,6 +6,7 @@ import {api,statuses,terminal} from './api';
 import {ProjectCreator} from './ProjectAdmin';
 import {ProjectSeverityBadges} from './ProjectSeverities';
 import {RepositoryLanguages} from './RepositoryLanguages';
+import {OrganizationStaticScans} from './OrganizationStaticScans';
 import {
   FolderDialog, FolderGrid, FolderTrail, folderParams, parentPath, projectCount, projectLabel,
   type FolderAction, type FolderOrg,
@@ -18,7 +19,9 @@ const gateLabels:Record<string,string>={pass:'PASSED',fail:'FAILED',not_evaluate
 export function Projects(){
  const [params,setParams]=useSearchParams();const [search,setSearch]=useState(params.get('q')??'');
  const query=params.get('q')??'';useEffect(()=>setSearch(query),[query]);
- const encoded=params.toString();
+ const portfolioParams=new URLSearchParams(params);
+ portfolioParams.delete('scan_org');
+ const encoded=portfolioParams.toString();
  const [action,setAction]=useState<FolderAction|null>(null);
  const [message,setMessage]=useState('');
  useEffect(()=>{
@@ -31,7 +34,7 @@ export function Projects(){
  const org=params.get('organization_id')??'';
  const filtered=!!(query.trim()||params.get('gate'));
  const directory=useQuery({queryKey:['project-folders'],queryFn:()=>api<ProjectFolders>('/project-folders'),refetchInterval:15000});
- const orgs=useQuery({queryKey:['organizations'],queryFn:()=>api<{results:FolderOrg[]}>('/organizations')});
+ const orgs=useQuery({queryKey:['organizations'],queryFn:()=>api<{results:FolderOrg[]}>('/organizations'),refetchInterval:60000});
  const owners=orgs.data?.results.filter(o=>o.can_create_project)??[];
  const folders=directory.data?.results??[];
  const current=folders.find(f=>f.organization_id===org&&f.path===path);
@@ -94,6 +97,7 @@ export function Projects(){
        <ProjectCreator key={org+'/'+path} folder={canManage?current:undefined}/>
      </div>
    </div>
+   {!path&&orgs.isSuccess&&<OrganizationStaticScans organizations={orgs.data.results}/>}
    {action&&canManage&&<FolderDialog action={action} current={current} folders={folders} owners={owners}
      close={()=>setAction(null)} done={(organization,next,notice)=>{
        setAction(null);setParams(folderParams(organization,next));setMessage(notice);

@@ -7,20 +7,18 @@ import {PersonalCodeQL} from './PersonalCodeQL';
 import {useEffect,useRef,useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {api,startRun,type Project,type Run} from './api';
+import {api,startRun,type Project} from './api';
 import type {RepositorySettings, ScanCapabilities} from '../../../packages/contracts/client';
 import {Icon} from './Icons';
 import {DastScanning} from './DastScanning';
 import {StaticScannerAvailability} from './StaticScannerAvailability';
 import {GitLabSource} from './GitLabSource';
-import {AllStaticAction} from './AllStaticAction';
 import {StaticContact, StaticPaths, ZipProfile} from './StaticAnalysisPaths';
 import {codeqlPolicy, ScannerReadiness} from './ScannerReadiness';
 
 const engines:Record<string,{name:string;type:string;desc:string;icon:string}>={osv:{name:'OSV-Scanner',type:'SCA',desc:'Вложенные манифесты и lock-файлы · 9 офлайн-баз экосистем',icon:'box'},checkov:{name:'Checkov',type:'IaC',desc:'Конфигурации инфраструктуры и CI · Terraform и Kubernetes',icon:'code'},trivy:{name:'Trivy',type:'SCA',desc:'Компоненты ОС и библиотеки в CycloneDX · расширенное сопоставление',icon:'shield'},semgrep:{name:'Semgrep OSS',type:'SAST',desc:'Исходники и IaC · признаки бэкдоров и логические ошибки',icon:'code'},gitleaks:{name:'Gitleaks',type:'Secrets',desc:'Секреты в файлах, вложенных архивах и закодированных строках снимка',icon:'key'},syft:{name:'Syft',type:'SBOM',desc:'Манифесты, бинарные пакеты и вложенные архивы · CycloneDX',icon:'box'},grype:{name:'Grype',type:'SCA',desc:'Уязвимости из SBOM Syft · сопоставление по пакетам и CPE',icon:'shield'}};
 
 type Source = 'zip' | 'gitlab' | 'sbom';
-type VerifiedArchive = {id: string; file_count: number; allStaticKey: string};
 
 export function Scanning({project}: {project: Project}) {
   return <ProjectScanning key={project.id} project={project}/>;
@@ -56,7 +54,6 @@ function ProjectScanning({project}: {project: Project}) {
     refetchInterval: 60_000,
   });
   const input = useRef<HTMLInputElement>(null);
-  const submitting = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [preliminary, setPreliminary] = useState(false);
@@ -65,8 +62,6 @@ function ProjectScanning({project}: {project: Project}) {
   const [rules, setRules] = useState<string[] | null>(null);
   const [ruleSearch, setRuleSearch] = useState('');
   const profiles = capabilities.data?.static_scanners ?? [];
-  const canRunAllStatic = writable && project.permissions.includes('source:read') &&
-    capabilities.isSuccess && capabilities.data.can_run_all_static === true;
   const blocked = profiles.some(s => s.blocks_standard_run);
   const ready = profiles.filter(s => s.ready).map(s => s.scanner);
   const available = ready.filter(s => ready.includes('syft') || !['trivy', 'grype'].includes(s));
@@ -77,13 +72,11 @@ function ProjectScanning({project}: {project: Project}) {
   const invalidTools = !chosen.length || chosen.some(s => !available.includes(s));
 
   const upload = useMutation({
-    mutationFn: async (_andStart: boolean): Promise<VerifiedArchive> => {
+    mutationFn: () => {
       if (!file) throw new Error('Выберите ZIP');
       const form = new FormData();
       form.set('archive', file);
-      const result = await api<{id: string; file_count: number}>(`/projects/${project.id}/snapshots`, form);
-      // Keep this key across retries, including changes to preliminary options.
-      return {...result, allStaticKey: crypto.randomUUID()};
+      return api<{id: string; file_count: number}>(`/projects/${project.id}/snapshots`, form);
     },
     onSuccess: () => {
       void cache.invalidateQueries({queryKey: ['project', project.id]});
@@ -93,52 +86,25 @@ function ProjectScanning({project}: {project: Project}) {
   // Only the currently observed upload may supply a snapshot, even after browser Back.
   const snapshot = upload.data?.id ?? null;
   const start = useMutation({
-    mutationFn: ({archive, allStatic}: {archive: VerifiedArchive; allStatic: boolean}) => {
-      if (allStatic) return startRun(project.id, archive.id, archive.allStaticKey, true);
-      if (!preliminary) return startRun(project.id, archive.id, key);
-      return api<Run>(`/projects/${project.id}/scan-runs`, {
-        snapshot_id: archive.id,
-        selected_scanners: chosen,
-        ...(chosen.includes('semgrep') && rules !== null ? {semgrep_rules: rules} : {}),
-        excluded_paths: (chosen.includes('semgrep') ? excluded : '').split('\n').map(p => p.trim()).filter(Boolean),
-      }, 'POST', {'Idempotency-Key': key});
-    },
+    mutationFn: () => preliminary
+      ? api<Awaited<ReturnType<typeof startRun>>>(`/projects/${project.id}/scan-runs`, {
+          snapshot_id: snapshot!,
+          selected_scanners: chosen,
+          ...(chosen.includes('semgrep') && rules !== null ? {semgrep_rules: rules} : {}),
+          excluded_paths: (chosen.includes('semgrep') ? excluded : '').split('\n').map(p => p.trim()).filter(Boolean),
+        }, 'POST', {'Idempotency-Key': key})
+      : startRun(project.id, snapshot!, key),
     onSuccess: () => {
-      void cache.invalidateQueries({queryKey: ['runs', project.id]});
       void cache.invalidateQueries({queryKey: ['overview', project.id]});
       void cache.invalidateQueries({queryKey: ['activity']});
     },
   });
-  function release() {
-    submitting.current = false;
-  }
   function clearUpload() {
-    release();
     upload.reset();
     setFile(null);
     if (input.current) input.current.value = '';
   }
   const busy = upload.isPending || start.isPending;
-  const standardDisabled = preliminary ? invalidTools || invalidRules : blocked;
-  function submitZip(action: 'upload' | 'start' | 'all') {
-    if (submitting.current || busy || !file) return;
-    if (action === 'start' && (!upload.data || standardDisabled)) return;
-    const allStatic = action === 'all';
-    if (allStatic && (!canRunAllStatic || blocked)) return;
-    submitting.current = true;
-    const launch = (archive: VerifiedArchive) =>
-      start.mutate({archive, allStatic}, {onSuccess: clearUpload, onSettled: release});
-    if (action !== 'upload' && upload.data) return launch(upload.data);
-    // Per-call callbacks stop when the upload is reset or the project unmounts.
-    upload.mutate(allStatic, {
-      onSuccess: archive => {
-        changeOptions();
-        if (allStatic) launch(archive);
-        else release();
-      },
-      onError: release,
-    });
-  }
   function changeOptions() {
     setKey(crypto.randomUUID());
     start.reset();
@@ -204,7 +170,7 @@ function ProjectScanning({project}: {project: Project}) {
               <button type="button" className="ghost" onClick={() => void repo.refetch()}>Повторить</button></p>
           : <p role="status">Проверяем подключение проекта…</p>
         : source === 'sbom' ? <><ExternalInventory project={project}/><RegistryInventory project={project}/></>
-        : source === 'gitlab' ? <GitLabSource key="manual" project={project} blocked={blocked} canRunAllStatic={canRunAllStatic}/>
+        : source === 'gitlab' ? <GitLabSource key="manual" project={project} blocked={blocked}/>
         : <section className="card upload">
           <div className="step-heading"><span>01</span><h2>Источник кода</h2><span className="badge">ZIP snapshot</span></div>
           <p className="muted">ZIP до 250 MiB, после распаковки до 1 GiB, сжатие каждого файла до 100:1.</p>
@@ -213,26 +179,21 @@ function ProjectScanning({project}: {project: Project}) {
               disabled={busy} onChange={applyPreset}/>
             <form onSubmit={e => {
               e.preventDefault();
-              submitZip('upload');
+              if (file && !busy) upload.mutate(undefined, {onSuccess: changeOptions});
             }}>
               <label>Архив исходников
                 <input ref={input} aria-label="Архив исходников" type="file" accept=".zip,application/zip" disabled={busy}
                   onChange={e => {setFile(e.target.files?.[0] ?? null); upload.reset(); start.reset();}}/>
               </label>
-              <button className={canRunAllStatic ? 'secondary' : undefined} disabled={!file || busy}>
-                {upload.isPending ? 'Проверяем архив…' : 'Загрузить ZIP'}
-              </button>
+              <button disabled={!file || busy}>{upload.isPending ? 'Проверяем архив…' : 'Загрузить ZIP'}</button>
             </form>
             {snapshot && <div className="ready">
               <span>Архив проверен · {upload.data?.file_count} файлов</span>
-              <button className={canRunAllStatic ? 'secondary' : undefined} disabled={busy || standardDisabled}
-                onClick={() => submitZip('start')}>
-                {start.isPending && !start.variables.allStatic ? 'Создание…' : 'Запустить анализ'}
+              <button disabled={busy || (preliminary ? invalidTools || invalidRules : blocked)}
+                onClick={() => start.mutate(undefined, {onSuccess: clearUpload})}>
+                {start.isPending ? 'Создание…' : 'Запустить анализ'}
               </button>
             </div>}
-            {canRunAllStatic && <AllStaticAction source="zip" disabled={!file || busy || blocked}
-              pending={(upload.isPending && upload.variables) || (start.isPending && start.variables.allStatic)}
-              onClick={() => submitZip('all')}/>}
             {start.data && <p className="success">Запуск создан. <a href={'/scan-runs/' + start.data.id}>Открыть запуск →</a></p>}
           </> : <p className="notice">У вас доступ на просмотр. Для запуска требуется право scan:run:static.</p>}
           {(upload.error || start.error) && <p role="alert" className="error">{(upload.error || start.error)?.message}</p>}

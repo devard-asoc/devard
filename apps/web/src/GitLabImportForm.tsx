@@ -1,17 +1,14 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useInfiniteQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {RepositoryBranches, RepositoryCommits, RepositoryConnection, SourceImport} from '../../../packages/contracts/client';
 import {api, ApiError} from './api';
 import {BranchMenu, BranchNotice, branchOptions, selectedBranch} from './GitLabBranches';
 import {Icon} from './Icons';
-import {AllStaticAction} from './AllStaticAction';
 
-export function GitLabImportForm({projectId, connection, blocked = false, canRunAllStatic = false, imports}: {
+export function GitLabImportForm({projectId, connection, blocked = false}: {
   projectId: string;
   connection: RepositoryConnection;
   blocked?: boolean;
-  canRunAllStatic?: boolean;
-  imports?: SourceImport[];
 }) {
   const cache = useQueryClient();
   const [template, setTemplate] = useState('branch');
@@ -19,11 +16,9 @@ export function GitLabImportForm({projectId, connection, blocked = false, canRun
   const [reviewIID, setReviewIID] = useState('');
   const [expected, setExpected] = useState('');
   const [key, setKey] = useState(() => crypto.randomUUID());
-  const submitting = useRef(false);
   const pinned = template === 'pinned';
   const historical = template === 'commit';
   const branchMode = template === 'branch' || pinned || historical;
-  const showAllStatic = canRunAllStatic && branchMode;
   const branches = useInfiniteQuery({
     queryKey: ['repository-branches', projectId, connection.id, connection.revision, connection.verified_at],
     queryFn: ({pageParam}) => api<RepositoryBranches>(
@@ -72,17 +67,15 @@ export function GitLabImportForm({projectId, connection, blocked = false, canRun
   const historyReady = !!commit && !history.isFetching && !history.isError;
   const ready = !blocked && (!branchMode || (branchReady && (!historical || historyReady)));
   const start = useMutation({
-    mutationFn: (allStatic: boolean) => api<SourceImport>(`/projects/${projectId}/source-imports`, {
+    mutationFn: () => api<SourceImport>(`/projects/${projectId}/source-imports`, {
       connection_revision: connection.revision,
       ...(branchMode ? {ref} : {mr_iid: Number(reviewIID), mr_ref: template}),
       ...(historical ? {historical: true} : {}),
       ...(expected ? {expected_sha: expected} : {}),
-      ...(allStatic ? {all_static: true} : {}),
-    }, 'POST', {'Idempotency-Key': allStatic ? key + '-all-static' : key}),
-    onSettled: () => {submitting.current = false;},
+    }, undefined, {'Idempotency-Key': key}),
     onSuccess: () => {
       setKey(crypto.randomUUID());
-      return cache.invalidateQueries({queryKey: ['source-imports', projectId]});
+      void cache.invalidateQueries({queryKey: ['source-imports', projectId]});
     },
     onError: error => {
       if (error instanceof ApiError && (error.code === 'repository_empty' || error.code === 'ref_not_found')) {
@@ -91,16 +84,6 @@ export function GitLabImportForm({projectId, connection, blocked = false, canRun
       }
     },
   });
-  const submitted = start.variables && start.data
-    ? imports?.find(item => item.id === start.data.id) ?? start.data
-    : undefined;
-  const importing = !!submitted && !['failed', 'completed', 'cancelled'].includes(submitted.status);
-  function submit(form: HTMLFormElement | null, allStatic: boolean) {
-    if (submitting.current || start.isPending || !ready || (allStatic && (!showAllStatic || importing))) return;
-    if (!form?.reportValidity()) return;
-    submitting.current = true;
-    start.mutate(allStatic);
-  }
   function changed() {
     start.reset();
     setKey(crypto.randomUUID());
@@ -196,19 +179,10 @@ export function GitLabImportForm({projectId, connection, blocked = false, canRun
         ? 'В списке только разрешённые ветки GitLab. Devard получит последний коммит выбранной ветки и применит утверждённый профиль.'
         : 'Для форка используется ref в целевом проекте. Выбранный ref должен быть разрешён в настройках подключения. Результат предназначен для триажа.'}</p>
     {blocked && <p className="notice">Для импорта нужно восстановить обязательные профили сканеров.</p>}
-    <button type="button" className={showAllStatic ? 'secondary' : undefined} disabled={start.isPending || !ready}
-      onClick={e => submit(e.currentTarget.form, false)}>
-      {start.isPending && !start.variables ? 'Сохраняем импорт…' : 'Получить код из GitLab и запустить анализ'}
+    <button type="button" disabled={start.isPending || !ready}
+      onClick={e => {if (ready && e.currentTarget.form?.reportValidity()) start.mutate();}}>
+      {start.isPending ? 'Сохраняем импорт…' : 'Получить код из GitLab и запустить анализ'}
     </button>
-    {showAllStatic && <AllStaticAction source="gitlab" disabled={!ready || start.isPending || importing}
-      pending={start.isPending && start.variables} onClick={e => submit(e.currentTarget.form, true)}/>}
-    {submitted && <p className="muted" role="status">
-      {importing ? 'Импорт выполняется. ' : submitted.status === 'failed' ? 'Импорт не удался. '
-        : submitted.status === 'cancelled' ? 'Импорт отменён. ' : 'Импорт завершён. '}
-      {submitted.run_id
-        ? <a href={'/scan-runs/' + submitted.run_id}>Открыть запуск →</a>
-        : <a href={'#source-import-' + submitted.id}>Открыть в истории импорта →</a>}
-    </p>}
     {start.error && <p role="alert" className="error">{start.error.message}</p>}
   </form>;
 }

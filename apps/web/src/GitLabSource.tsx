@@ -8,7 +8,7 @@ import {GitLabImportForm} from './GitLabImportForm';
 import {GitLabConnectionForm} from './GitLabConnectionForm';
 import type {RepositorySettings,SourceImport} from '../../../packages/contracts/client';
 const labels:Record<string,string>={queued:'В очереди на импорт',resolving:'Проверяем ветку и SHA',fetching:'Получаем точный commit',processing:'Сохраняем snapshot',completed:'Запуск создан',failed:'Импорт не выполнен',cancelled:'Импорт отменён'};
-const diagnostics: Record<string, string> = {
+export const gitLabDiagnostics: Record<string, string> = {
   owner_access_revoked: 'Импорт остановлен. У инициатора больше нет прав на запуск всех статических сканеров в этом проекте.',
   integration_configuration_unavailable: 'Конфигурация внешнего сканера недоступна. Администратору нужно проверить интеграцию, её организацию и credential.',
   scanner_profile_unavailable: 'При создании запуска обязательный профиль был недоступен. Проверьте состояние профилей и свежесть баз на сервере.',
@@ -46,9 +46,7 @@ const diagnostics: Record<string, string> = {
   import_expired_or_cancelled: 'Истёк срок импорта или операция отменена.',
 };
 
-export function GitLabSource({project, ci = false, blocked = false, canRunAllStatic = false}: {
-  project: Project; ci?: boolean; blocked?: boolean; canRunAllStatic?: boolean;
-}) {
+export function GitLabSource({project, ci = false, blocked = false}: {project: Project; ci?: boolean; blocked?: boolean}) {
   const cache = useQueryClient();
   const [binding, setBinding] = useState('');
   const settings = useQuery({
@@ -125,8 +123,7 @@ export function GitLabSource({project, ci = false, blocked = false, canRunAllSta
             <button disabled={connect.isPending}>{connect.isPending ? 'Проверяем доступ…' : 'Проверить и подключить'}</button>
           </form>
         </details>}
-      {!ci && canRun && c?.ready && <GitLabImportForm key={version} projectId={project.id} connection={c}
-        blocked={blocked} canRunAllStatic={canRunAllStatic} imports={imports.data?.results}/>}
+      {!ci && canRun && c?.ready && <GitLabImportForm key={version} projectId={project.id} connection={c} blocked={blocked}/>}
       {ci && c?.ready && <p className="muted">Репозиторий подключён. Для запуска из pipeline нужна отдельная настройка GitLab CI.</p>}
       {error && <p role="alert" className="error">{error.message}</p>}
       <p className="muted footnote">Submodules, Git LFS и выполнение кода проекта отключены. Devard использует токен GitLab для чтения метаданных, проверки CI-контекста и получения исходников.</p>
@@ -138,11 +135,11 @@ export function GitLabSource({project, ci = false, blocked = false, canRunAllSta
       <h2>История импорта исходников</h2>
       {imports.error && <p role="alert" className="error">{imports.error.message}</p>}
       {imports.data?.results.length === 0 && <p className="muted">Импортов пока нет.</p>}
-      {imports.data?.results.map(i => <article className="source-import" id={'source-import-' + i.id} key={i.id}>
+      {imports.data?.results.map(i => <article className="source-import" key={i.id}>
         <div><strong>{i.ref}</strong><span className={'badge ' + (i.status === 'completed' ? 'completed' : i.status === 'failed' ? 'failed' : '')}>{labels[i.status]}</span></div>
         <time className="muted" dateTime={i.created_at}>{new Date(i.created_at).toLocaleString('ru-RU')}</time>
         {i.commit_sha && <p><code>{i.commit_sha}</code></p>}
-        {i.diagnostic_code && <p className="notice">{diagnostics[i.diagnostic_code] ?? 'Импорт не завершён. Проверьте источник и повторите попытку.'}</p>}
+        {i.diagnostic_code && <p className="notice">{gitLabDiagnostics[i.diagnostic_code] ?? 'Импорт не завершён. Проверьте источник и повторите попытку.'}</p>}
         {i.run_id
           ? <Link to={'/scan-runs/' + i.run_id}>Открыть запуск →</Link>
           : !['failed', 'cancelled', 'completed'].includes(i.status) && canRun &&
