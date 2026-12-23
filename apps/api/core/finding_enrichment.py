@@ -2,7 +2,9 @@
 
 from datetime import timedelta
 
+from django.db.models import Q
 from django.http import Http404
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -73,18 +75,30 @@ def origin_metadata(snapshot):
     }
 
 
-def enrich(finding, user):
+def enrich(finding, user, *, evidence_run_id=None):
     can_source = has_permission(user, finding.project, "source:read")
     assessment = assessment_metadata(finding, user)
     from .triage_policies import effective
 
     active_policy = effective(finding.project)
     sla_days = active_policy["data"]["sla_days"].get(finding.severity)
-    occurrences = list(
-        finding.occurrence_set.select_related(
-            "snapshot", "observation__attempt__job__run", "observation__artifact"
-        ).order_by("-created_at")[:100]
+    history = finding.occurrence_set.select_related(
+        "snapshot", "observation__attempt__job__run", "observation__artifact"
     )
+    ordering = ["-created_at", "-observation_id"]
+    if evidence_run_id:
+        # Choose the requested evidence before the history limit and per-scanner
+        # deduplication. The card, triage and original discovery remain project-wide.
+        history = history.annotate(
+            preferred=Q(
+                observation__attempt__job__run_id=evidence_run_id,
+                observation__attempt__job__run__project_id=finding.project_id,
+            )
+        )
+        ordering.insert(0, "-preferred")
+    occurrences = list(history.order_by(*ordering)[:100])
+    if evidence_run_id and (not occurrences or not occurrences[0].preferred):
+        raise Http404
     cwes, scanners, evidence, flows, dependencies, coverage, origins = (
         set(),
         set(),
@@ -338,8 +352,6 @@ def enrich(finding, user):
             }
         )
     public = knowledge(finding.rule_id, cwes, scanners, dependencies)
-    from django.db.models import Q
-
     from .finding_lifecycle_models import CorrelationLink
 
     related = []
@@ -431,14 +443,14 @@ class Enrichment(APIView):
         )
         if finding is None:
             raise Http404
-        return Response(enrich(finding, request.user))
+        requested = request.query_params.get("evidence_run_id")
+        run_id = serializers.UUIDField().run_validation(requested) if requested else None
+        return Response(enrich(finding, request.user, evidence_run_id=run_id))
 
 
 class Source(APIView):
     def get(self, request, id):
         from uuid import UUID
-
-        from rest_framework import serializers
 
         from .authorization import authorize
         from .finding_source import context

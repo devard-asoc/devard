@@ -31,10 +31,10 @@ function ratingText(rating: SastRating) {
   }
 }
 
-type RatingEvidence = Pick<FindingEvidence, 'scanner' | 'sast' | 'severity' | 'observation_id'>;
+type RatingEvidence = Pick<FindingEvidence, 'scanner' | 'sast' | 'severity' | 'observation_id' | 'run_id'>;
 
 export function SastRatings({evidence, cardSeverity}: {evidence: RatingEvidence[]; cardSeverity: string}) {
-  return <>{evidence.map(({scanner, sast, severity, observation_id}) => {
+  return <>{evidence.map(({scanner, sast, severity, observation_id, run_id}) => {
     if (!sast || !['semgrep', 'codeql'].includes(scanner)) return null;
     const signals = [
       sast.problem_severity && 'problem.severity · ' + sast.problem_severity,
@@ -44,6 +44,8 @@ export function SastRatings({evidence, cardSeverity}: {evidence: RatingEvidence[
     ].filter(Boolean);
     return <div className="sast-rating" key={observation_id}>
       <strong>{scanner === 'codeql' ? 'CodeQL' : 'Semgrep'} · {severity.toUpperCase()}</strong>
+      {run_id && <> · <a href={'/scan-runs/' + run_id}>Запуск {run_id.slice(0, 8)}</a></>}
+      {run_id === null && scanner === 'codeql' && <> · Персональная проверка</>}
       <p>{ratingText(sast)} {scanner === 'semgrep' && severity === 'info' &&
         'Проверьте контекст вручную. INFO не исключает риск.'}</p>
       {signals.length > 0 && <div className="sast-signals">{signals.map(signal =>

@@ -6,6 +6,7 @@ import { FindingSummary } from "./FindingSummary";
 import { FindingKnowledgeShortcut } from "./FindingKnowledge";
 import type { FindingEnrichment as Enrichment } from "../../../packages/contracts/client";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { api, type Detail } from "./api";
 import { TriagePanel } from "./TriagePanel";
 import { FindingLifecyclePanel } from "./FindingLifecyclePanel";
@@ -58,11 +59,20 @@ export function FindingContent({ id }: { id: string }) {
 
 function FindingBody({ f }: { f: Detail }) {
   const kind = policyKind(f);
+  const [params] = useSearchParams();
+  const run = params.get("run_id");
+  const preferredRun = f.occurrences.some((o) =>
+    ["codeql", "semgrep"].includes(o.provenance.scanner),
+  ) ? run : null;
   const [tab, setTab] = useState("evidence");
   const overviewTab = React.useRef<HTMLButtonElement>(null);
   const { data, error } = useQuery({
-    queryKey: ["finding-enrichment", f.id],
-    queryFn: () => api<Enrichment>("/findings/" + f.id + "/enrichment"),
+    queryKey: ["finding-enrichment", f.id, ...(preferredRun ? [preferredRun] : [])],
+    queryFn: () =>
+      api<Enrichment>(
+        "/findings/" + f.id + "/enrichment" +
+          (preferredRun ? "?evidence_run_id=" + encodeURIComponent(preferredRun) : ""),
+      ),
   });
   return (
     <>

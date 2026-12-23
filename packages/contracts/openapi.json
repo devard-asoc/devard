@@ -8509,9 +8509,20 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "evidence_run_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Prefer evidence of this run for each scanner on the project-wide card."
           }
         ],
         "responses": {
+          "400": {"description": "Invalid run ID"},
+          "404": {"description": "No accessible finding or matching observation in this run"},
           "200": {
             "description": "Finding enrichment",
             "content": {

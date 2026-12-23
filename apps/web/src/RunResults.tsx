@@ -106,7 +106,7 @@ export function RunFindings({run, jobs}: {run: Run; jobs: UseQueryResult<JobList
     </p>}
     {page && page.results.length > 0 && <ul className="finding-links">
       {page.results.map(f => <li key={f.id}>
-        <Link to={'/findings/' + f.id}>{f.title}</Link> · {f.severity} · <code>{f.path}</code>
+        <Link to={'/findings/' + f.id + '?run_id=' + run.id}>{f.title}</Link> · {f.severity} · <code>{f.path}</code>
       </li>)}
     </ul>}
     {page?.next_cursor && <button onClick={() => setCursor(page.next_cursor!)}>Далее</button>}

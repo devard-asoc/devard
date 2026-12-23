@@ -27,12 +27,13 @@ it('distinguishes review signals, logic findings and unrelated engines', () => {
 
 it('shows the risk, diagnostic and recorded engine level separately', () => {
   const view = renderToStaticMarkup(<SastRatings cardSeverity="high" evidence={[
-    {scanner: 'codeql', severity: 'info', observation_id: 'a',
+    {scanner: 'codeql', severity: 'info', observation_id: 'a', run_id: null,
       sast: {policy: 'code-security-v1', source: 'quality-tags', problem_severity: 'error'}},
-    {scanner: 'semgrep', severity: 'info', observation_id: 'b',
+    {scanner: 'semgrep', severity: 'info', observation_id: 'b', run_id: 'example',
       sast: {policy: 'code-security-v1', source: 'rule-security', engine_level: 'ERROR'}},
   ]}/>);
   expect(view).toContain('CodeQL · INFO');
+  expect(view).toContain('Персональная проверка');
   expect(view).toContain('по качеству кода');
   expect(view).toContain('problem.severity · error');
   expect(view).toContain('Движок · ERROR');
@@ -40,10 +41,12 @@ it('shows the risk, diagnostic and recorded engine level separately', () => {
   expect(view).toContain('общая критичность карточки');
   expect(view).not.toContain('из 10');
   const rated = renderToStaticMarkup(<SastRatings cardSeverity="high" evidence={[
-    {scanner: 'codeql', severity: 'high', observation_id: 'c',
+    {scanner: 'codeql', severity: 'high', observation_id: 'c', run_id: 'a3d94abc-example',
       sast: {policy: 'code-security-v1', source: 'security-score', security_score: 7.5}},
   ]}/>);
   expect(rated).toContain('7.5 из 10');
+  expect(rated).toContain('href="/scan-runs/a3d94abc-example"');
+  expect(rated).toContain('Запуск a3d94abc');
   expect(rated).not.toContain('другая оценка');
 });
 

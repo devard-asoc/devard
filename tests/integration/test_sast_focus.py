@@ -1,7 +1,15 @@
 """The project overview and registry must agree before and after pagination."""
 
 import pytest
-from core.models import CodeQLLocation, Finding, PersonalCodeQLJob, ScanRun
+from core.models import (
+    CodeQLLocation,
+    Finding,
+    Observation,
+    Occurrence,
+    PersonalCodeQLJob,
+    Project,
+    ScanRun,
+)
 from core.sast_focus import FOCUS
 
 from scanners.adapters.semgrep.parser import RULES
@@ -118,6 +126,69 @@ def test_project_deduplicates_manual_and_ci_but_run_cannot_borrow_another_rating
     assert row["start_line"] == 7 and row["cwes"] == ["CWE-7"]
     assert not results(run_id=later.id, sast_focus="quality")
     assert len(results(run_id=later.id, sast_focus="priority")) == 1
+
+
+def test_enrichment_prefers_the_selected_run_before_the_history_limit(job):
+    run, _, user, viewer = job
+    item = card(run, "high", "example")
+    item.save()
+    observe(run, item, "codeql", "info", 7)
+    old = Observation.objects.get()
+    old.location["sast"] = {
+        "policy": "code-security-v1",
+        "source": "quality-tags",
+        "problem_severity": "error",
+    }
+    old.save(update_fields=["location"])
+    later = ScanRun.objects.create(
+        project=run.project,
+        snapshot=run.snapshot,
+        created_by=user,
+        idempotency_key="repeat",
+        request_sha256="d" * 64,
+        profile=run.profile,
+    )
+    observe(later, item, "codeql", "high", 10)
+    current = Observation.objects.get(attempt__job__run=later)
+    duplicates = Observation.objects.bulk_create(
+        [
+            Observation(
+                attempt_id=current.attempt_id,
+                artifact_id=current.artifact_id,
+                result_index=i,
+                severity="high",
+                original_severity="warning",
+                provenance=current.provenance,
+                location=current.location,
+            )
+            for i in range(1, 102)
+        ]
+    )
+    Occurrence.objects.bulk_create(
+        [Occurrence(observation=obs, finding=item, snapshot=run.snapshot) for obs in duplicates]
+    )
+    c = client(viewer)
+    endpoint = f"/api/v1/findings/{item.id}/enrichment"
+    latest = c.get(endpoint).data["evidence"][0]
+    assert latest["run_id"] == str(later.id) and latest["severity"] == "high"
+    selected = c.get(endpoint, {"evidence_run_id": run.id})
+    assert selected.status_code == 200
+    earlier = selected.data["evidence"][0]
+    assert earlier["run_id"] == str(run.id) and earlier["severity"] == "info"
+    assert earlier["sast"]["problem_severity"] == "error"
+    assert not selected.data["source_access"] and selected.data["dataflows"] == []
+    assert c.get(endpoint, {"evidence_run_id": "bad"}).status_code == 400
+    project = Project.objects.create(organization=run.project.organization, name="Foreign")
+    foreign = ScanRun.objects.create(
+        project=project,
+        snapshot=run.snapshot,
+        created_by=user,
+        idempotency_key="foreign",
+        request_sha256="e" * 64,
+        profile={},
+    )
+    assert c.get(endpoint, {"evidence_run_id": foreign.pk}).status_code == 404
+    assert Finding.objects.get().severity == "high"
 
 
 def test_manual_codeql_groups_and_cursor_filter_the_entire_project(job):
