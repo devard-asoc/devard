@@ -79,6 +79,21 @@ it('distinguishes a blocked job without a dependency from an inapplicable check'
   expect(html).toContain('Для этого снимка проверка неприменима');
 });
 
+it('distinguishes report receipt from rejection and validation failure even with a zero exit code', () => {
+  const entry = {seq: 1, at: '2026-01-01T10:00:00Z', kind: 'artifact', status: 'received', scanner: 'checkov'};
+  const html = render({...journal, entries: [
+    entry,
+    {...entry, seq: 2, status: 'rejected', diagnostic_code: 'report_rejected_413'},
+    {...entry, seq: 3, status: 'failed', diagnostic_code: 'report_hash_mismatch', exit_code: 0},
+  ]});
+  expect(html.match(/Отчёт получен/g)).toHaveLength(1);
+  expect(html.match(/class="has-issue"/g)).toHaveLength(2);
+  expect(html).toContain('Отклонено');
+  expect(html).toContain('Размер отчёта превышает лимит загрузки (HTTP 413).');
+  expect(html).toContain('Контрольная сумма отчёта не совпадает с ожидаемой.');
+  expect(html).toContain('Код завершения 0');
+});
+
 it('keeps the owner permission failure in the import journal and JSON export', () => {
   const data = {...journal, entries: [{
     seq: 1, at: '2026-01-01T10:00:00Z', kind: 'import', status: 'failed',

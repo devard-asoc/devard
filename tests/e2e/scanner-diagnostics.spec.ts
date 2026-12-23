@@ -40,6 +40,8 @@ test.beforeEach(async ({page}) => {
       job('semgrep', 'succeeded', '', 0),
       job('codeql', 'failed', 'runner_error', 99),
       job('checkov', 'failed', 'report_rejected', 0),
+      job('trivy', 'failed', 'report_missing', 0),
+      job('gitleaks', 'failed', 'report_rejected_413', 0),
     ]},
   };
   let stale = true;
@@ -68,6 +70,8 @@ test('explains process failures, report failures and partial parsing in separate
   await page.goto('/scan-runs/report');
   await expect(page.locator('#scanner-job-codeql')).toContainText('CodeQL не хватило памяти');
   await expect(page.locator('#scanner-job-checkov')).toContainText('Devard отклонил отчёт при загрузке');
+  await expect(page.locator('#scanner-job-trivy')).toContainText('Devard не получил отчёт для проверки');
+  await expect(page.locator('#scanner-job-gitleaks')).toContainText('лимит загрузки (HTTP 413)');
   await expect(page.locator('#scanner-job-semgrep')).toContainText('7 из 8 подходящих');
   await expect(page.locator('#scanner-job-semgrep')).toContainText('из них при разборе файлов — 2');
   await page.setViewportSize({width: 390, height: 844});

@@ -3,6 +3,7 @@ import {keepPreviousData, useQuery} from '@tanstack/react-query';
 import type {JobProgress, ScanJournalData, ScanJournalEntry} from '../../../packages/contracts/client';
 import {api, ApiError, coverageLabels, statuses} from './api';
 import {progressLabel} from './ScannerActivity';
+import {reportMessage} from './reportDiagnostics';
 import './scan-journal.css';
 
 type Props = {endpoint: string; active: boolean; compact?: boolean};
@@ -35,9 +36,7 @@ const reasons: Record<string, string> = {
   codeql_out_of_memory: 'Для анализа CodeQL не хватило памяти', codeql_uncovered: 'CodeQL проверил не все языки',
   runner_credential_rotated: 'Учётные данные исполнителя изменены', runner_identity_revoked: 'Регистрация исполнителя отозвана',
   runner_enrollment_required: 'Нужна регистрация исполнителя',
-  report_validation_failed: 'Отчёт не прошёл проверку', report_invalid_json: 'Некорректный JSON в отчёте',
-  report_preparation_failed: 'Ошибка подготовки отчёта', report_rejected: 'Отчёт отклонён',
-  report_upload_failed: 'Загрузка отчёта не подтверждена', database_expired: 'Срок действия базы истёк',
+  database_expired: 'Срок действия базы истёк',
   dependency_failed: 'Предыдущее задание не выполнено', dependency_empty: 'Нет данных для следующего задания',
   database_timestamp_invalid: 'Некорректная дата базы', dependency_invalid: 'Некорректная связь заданий',
   dependency_artifact_missing: 'Нет отчёта предыдущего задания', worker_deadline: 'Время работы исполнителя истекло',
@@ -67,7 +66,7 @@ function eventLabel(entry: ScanJournalEntry) {
   if (entry.status === 'running' && entry.kind === 'import') return 'Импорт исходников';
   if (entry.status === 'running' && entry.kind === 'attempt') return 'Исполнитель подтвердил запуск';
   if (entry.kind === 'snapshot') return 'Создан снимок исходников';
-  if (entry.kind === 'artifact') return 'Отчёт получен';
+  if (entry.kind === 'artifact' && entry.status === 'received') return 'Отчёт получен';
   if (entry.kind === 'findings') return entry.count === 0 ? 'Находок не зарегистрировано' : 'Находки сохранены';
   return labels[entry.status.toLowerCase()] ?? entry.status;
 }
@@ -89,6 +88,7 @@ function duration(ms: number) {
 function JournalRow({entry}: {entry: ScanJournalEntry}) {
   const date = new Date(entry.at);
   const reason = entry.diagnostic_code;
+  const explanation = reason && (reportMessage(reason) ?? reasons[reason]);
   const meta = [
     entry.wait_ms != null && 'Ожидание ' + duration(entry.wait_ms),
     entry.duration_ms != null && 'Длительность ' + duration(entry.duration_ms),
@@ -110,7 +110,7 @@ function JournalRow({entry}: {entry: ScanJournalEntry}) {
     <div className="journal-detail">
       <span>{eventLabel(entry)}</span>
       {meta && <small>{meta}</small>}
-      {reason && <small className="journal-reason">{reasons[reason] && reasons[reason] + ' · '}<code>{reason}</code></small>}
+      {reason && <small className="journal-reason">{explanation && explanation + ' · '}<code>{reason}</code></small>}
     </div>
   </li>;
 }
