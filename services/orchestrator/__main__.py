@@ -27,6 +27,10 @@ from services.orchestrator.activities import advance_scan  # noqa: E402
 from services.orchestrator.workflows import ScanWorkflow  # noqa: E402
 
 QUEUE = "appsec-static-v1"
+# Temporal runs workflow activations and synchronous activities on separate
+# executors. The activity limit alone leaves the workflow pool at the SDK default.
+WORKFLOW_THREADS = 4
+ACTIVITY_THREADS = 4
 
 
 def pending():
@@ -78,6 +82,26 @@ async def maintenance():
         await asyncio.sleep(30)
 
 
+async def serve_worker(client):
+    # Limit both the tasks admitted by Temporal and the threads servicing them.
+    # Let the worker finish shutting down before closing either executor.
+    with (
+        ThreadPoolExecutor(max_workers=WORKFLOW_THREADS, thread_name_prefix="workflow") as workflows,
+        ThreadPoolExecutor(max_workers=ACTIVITY_THREADS, thread_name_prefix="activity") as activities,
+    ):
+        async with Worker(
+            client,
+            task_queue=QUEUE,
+            workflows=[ScanWorkflow],
+            activities=[advance_scan],
+            workflow_task_executor=workflows,
+            max_concurrent_workflow_tasks=WORKFLOW_THREADS,
+            activity_executor=activities,
+            max_concurrent_activities=ACTIVITY_THREADS,
+        ):
+            await dispatch(client)
+
+
 async def main():
     asyncio.create_task(maintenance())
     asyncio.create_task(registry_inputs())
@@ -95,15 +119,7 @@ async def main():
             except Exception:
                 logging.exception("Temporal unavailable; waiting before reconnect")
                 await asyncio.sleep(5)
-        with ThreadPoolExecutor(max_workers=4) as executor:
-            async with Worker(
-                client,
-                task_queue=QUEUE,
-                workflows=[ScanWorkflow],
-                activities=[advance_scan],
-                activity_executor=executor,
-            ):
-                await dispatch(client)
+        await serve_worker(client)
     else:
         raise ValueError("Unknown orchestration backend")
 
