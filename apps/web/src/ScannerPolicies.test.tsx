@@ -1,7 +1,7 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it} from 'vitest';
 import type {Occurrence} from '../../../packages/contracts/client';
-import {PolicyNotice, policyKind, RuleFilters} from './ScannerPolicies';
+import {PolicyNotice, policyKind, RuleFilters, SastRatings} from './ScannerPolicies';
 import {SourceCode} from './SourceCode';
 
 const entry: Occurrence = {
@@ -17,10 +17,34 @@ it('distinguishes review signals, logic findings and unrelated engines', () => {
   expect(policyKind({...semgrep, occurrences: []})).toBeUndefined();
   const query = {occurrences: [], codeql, rule_id: 'py/devard/alternate-approval'};
   expect(policyKind(query)).toBe('review');
+  expect(policyKind({rule_id: query.rule_id,
+    occurrences: [{...entry, provenance: {scanner: 'codeql'}}]})).toBe('review');
   expect(policyKind({...query, rule_id: 'js/devard/async-array-predicate'})).toBe('logic');
   expect(policyKind({...query, rule_id: 'py/standard-rule'})).toBeUndefined();
   expect(renderToStaticMarkup(<PolicyNotice kind="logic"/>)).not.toContain('бэкдор');
   expect(renderToStaticMarkup(<PolicyNotice kind="review"/>)).toContain('недостаточно');
+});
+
+it('shows the risk, diagnostic and recorded engine level separately', () => {
+  const view = renderToStaticMarkup(<SastRatings cardSeverity="high" evidence={[
+    {scanner: 'codeql', severity: 'info', observation_id: 'a',
+      sast: {policy: 'code-security-v1', source: 'quality-tags', problem_severity: 'error'}},
+    {scanner: 'semgrep', severity: 'info', observation_id: 'b',
+      sast: {policy: 'code-security-v1', source: 'rule-security', engine_level: 'ERROR'}},
+  ]}/>);
+  expect(view).toContain('CodeQL · INFO');
+  expect(view).toContain('по качеству кода');
+  expect(view).toContain('problem.severity · error');
+  expect(view).toContain('Движок · ERROR');
+  expect(view).toContain('Проверьте контекст вручную');
+  expect(view).toContain('общая критичность карточки');
+  expect(view).not.toContain('из 10');
+  const rated = renderToStaticMarkup(<SastRatings cardSeverity="high" evidence={[
+    {scanner: 'codeql', severity: 'high', observation_id: 'c',
+      sast: {policy: 'code-security-v1', source: 'security-score', security_score: 7.5}},
+  ]}/>);
+  expect(rated).toContain('7.5 из 10');
+  expect(rated).not.toContain('другая оценка');
 });
 
 it('only offers filters included in the approved Semgrep profile', () => {

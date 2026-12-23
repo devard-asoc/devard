@@ -15,6 +15,10 @@ _POLICY_BYTES = Path(__file__).with_name("rules.yaml").read_bytes()
 POLICY_SHA256 = hashlib.sha256(_POLICY_BYTES).hexdigest()
 _POLICY = yaml.safe_load(_POLICY_BYTES)
 RULE_LANGUAGES = {row["id"]: frozenset(row["languages"]) for row in _POLICY["rules"]}
+RULE_RATINGS = {
+    row["id"]: (row["severity"], "security-severity" in row["metadata"])
+    for row in _POLICY["rules"]
+}
 RULES = {
     row["id"]: (
         row["message"][:200],

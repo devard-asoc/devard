@@ -16,7 +16,12 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from scanners.adapters.semgrep.languages import supported
-from scanners.adapters.semgrep.parser import PARSER_VERSION, ParseError, parse_with_coverage
+from scanners.adapters.semgrep.parser import (
+    PARSER_VERSION,
+    POLICY_SHA256,
+    ParseError,
+    parse_with_coverage,
+)
 
 from .job_progress import LEASE_DURATION, record_progress
 from .models import (
@@ -33,6 +38,8 @@ from .models import (
     ScanRun,
 )
 from .profile import database_expiry
+from .sast_policy import SCANNERS as SAST_SCANNERS
+from .sast_policy import card_severity, semgrep_rating
 from .services import Conflict, authorize
 from .storage import MAX_REPORT, MAX_SOURCE, read_bytes, seekable, store
 
@@ -339,12 +346,22 @@ def finalize(attempt_id, payload):
                 if hashlib.sha256(report).hexdigest() != artifact.sha256:
                     raise ParseError("report_hash")
                 if attempt.job.scanner == "semgrep":
+                    if attempt.job.profile.get("rules_sha256") != POLICY_SHA256:
+                        raise ParseError("ruleset_mismatch")
                     parsed, coverage, counters = parse_with_coverage(
                         report, sources_for(run.snapshot), attempt.job.profile["scanner_version"]
                     )
                     enabled_rules = attempt.job.profile.get("semgrep_rules")
                     if enabled_rules and any(row["rule_id"] not in enabled_rules for row in parsed):
                         raise ParseError("unselected_rule")
+                    for row in parsed:
+                        row["metadata"] = {
+                            "sast": semgrep_rating(
+                                row["rule_id"],
+                                row["original_severity"],
+                                attempt.job.profile["rules_sha256"],
+                            )
+                        }
                     OutboxEvent.objects.create(
                         run=run,
                         kind="job.semgrep_coverage",
@@ -455,6 +472,9 @@ def finalize(attempt_id, payload):
                     }.get(attempt.job.scanner, "sast-v1"),
                     ambiguous=ambiguous,
                 )
+            elif attempt.job.scanner in SAST_SCANNERS:
+                finding.severity = card_severity(finding.severity, item["severity"])
+                finding.save(update_fields=["last_seen", "severity"])
             else:
                 ranks = {"unknown": 0, "info": 1, "low": 2, "medium": 3, "high": 4, "critical": 5}
                 if attempt.job.scanner in {"grype", "trivy", "osv"} and ranks.get(

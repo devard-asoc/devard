@@ -1,6 +1,5 @@
 import hashlib
 import json
-import math
 import re
 from urllib.parse import unquote, urlsplit
 
@@ -8,30 +7,35 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import CodeQLLocation, Finding, PersonalCodeQLJob, Project
+from .sast_policy import card_severity, codeql_rating
 
 
 def rule_severity(rule):
-    properties = rule.get("properties", {})
-    tags = set(properties.get("tags", []))
-    quality = {
-        "quality",
-        "maintainability",
-        "reliability",
-        "correctness",
-        "readability",
-        "performance",
-        "efficiency",
-        "accuracy",
-    }
-    if "security-severity" not in properties and "security" not in tags and tags & quality:
-        return "info"
-    try:
-        score = float(rule.get("properties", {}).get("security-severity", ""))
-    except (ValueError, TypeError):
-        return "unknown"
-    if not math.isfinite(score) or not 0 <= score <= 10:
-        return "unknown"
-    return "critical" if score >= 9 else "high" if score >= 7 else "medium" if score >= 4 else "low"
+    return codeql_rating(rule, {})[0]
+
+
+def rules_by_id(run):
+    components = [run["tool"]["driver"], *run["tool"].get("extensions", [])]
+    return {r["id"]: r for component in components for r in component.get("rules", [])}
+
+
+def recorded_rating(report, index, rule_id):
+    """Look up a historical observation by its report-wide index, within the correct run."""
+    if index < 0:
+        return None
+    for run in report.get("runs", []):
+        results = run.get("results", [])
+        if index < len(results):
+            result = results[index]
+            if result.get("ruleId") != rule_id:
+                return None
+            try:
+                rule = rules_by_id(run).get(rule_id, {})
+                return codeql_rating(rule, result)[1]
+            except (AttributeError, KeyError, TypeError, ValueError):
+                return None
+        index -= len(results)
+    return None
 
 
 def rows(report, manifest):
@@ -42,9 +46,19 @@ def rows(report, manifest):
         offset += len(run["results"])
 
 
+def personal_result(report, manifest, fingerprint):
+    """A historical report may no longer pass the current parser's validation."""
+    try:
+        return next(
+            (row for row in rows(report, manifest) if row["context_sha256"] == fingerprint),
+            None,
+        )
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
+
+
 def run_rows(run, paths, offset):
-    components = [run["tool"]["driver"], *run["tool"].get("extensions", [])]
-    rules = {r["id"]: r for component in components for r in component.get("rules", [])}
+    rules = rules_by_id(run)
     for index, item in enumerate(run["results"], start=offset):
         rule_id = item["ruleId"]
         rule = rules.get(rule_id, {})
@@ -71,7 +85,10 @@ def run_rows(run, paths, offset):
         if not path:
             identity.append(item.get("message", {}))
         fp = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-        severity = rule_severity(rule)
+        severity, details = codeql_rating(rule, item)
+        original = details["problem_severity"] or details["result_level"]
+        if not original and "security_score" in details:
+            original = format(details["security_score"], ".12g")
         cwes = sorted(
             {
                 "CWE-" + str(int(m[1]))
@@ -87,9 +104,9 @@ def run_rows(run, paths, offset):
             "end_line": line,
             "context_sha256": fp,
             "severity": severity,
-            "original_severity": severity,
+            "original_severity": original or "unknown",
             "result_index": index,
-            "metadata": {"cwes": cwes},
+            "metadata": {"cwes": cwes, "sast": details},
             "snippet": "",
         }
 
@@ -114,7 +131,7 @@ def complete(job, report):
                 "severity": severity,
             },
         )
-        finding.severity = severity
+        finding.severity = card_severity(finding.severity, severity)
         if finding.status == "resolved":
             finding.status = "reopened"
             finding.triage_revision += 1

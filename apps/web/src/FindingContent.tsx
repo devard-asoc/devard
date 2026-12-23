@@ -1,4 +1,4 @@
-import { policyKind, PolicyNotice } from "./ScannerPolicies";
+import { policyKind, PolicyNotice, SastRatings } from "./ScannerPolicies";
 import React, { useState } from "react";
 import { SourceCode } from "./SourceCode";
 import { FindingComments } from "./FindingComments";
@@ -74,6 +74,7 @@ function FindingBody({ f }: { f: Detail }) {
         </span>{" "}
         <code>{f.rule_id}</code>
       </p>
+      {data && <SastRatings evidence={data.evidence} cardSeverity={f.severity} />}
       <PolicyNotice kind={kind} />
       {data && <FindingSummary data={data} />}
       <div className="finding-tabs" role="tablist" aria-label="Разделы находки">

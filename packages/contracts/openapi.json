@@ -11126,6 +11126,9 @@
           "location": {
             "type": "object",
             "properties": {
+              "sast": {
+                "$ref": "#/components/schemas/SastRating"
+              },
               "start_line": {
                 "type": [
                   "integer",
@@ -17334,9 +17337,75 @@
           "upgrade_scope"
         ]
       },
+      "SastRating": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "policy": {
+            "enum": [
+              "code-security-v1"
+            ]
+          },
+          "source": {
+            "enum": [
+              "security-score",
+              "quality-tags",
+              "missing-score",
+              "invalid-score",
+              "rule-security",
+              "rule-level",
+              "recorded"
+            ]
+          },
+          "security_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "problem_severity": {
+            "enum": [
+              "error",
+              "warning",
+              "recommendation",
+              null
+            ]
+          },
+          "result_level": {
+            "enum": [
+              "error",
+              "warning",
+              "note",
+              "none",
+              null
+            ]
+          },
+          "engine_level": {
+            "enum": [
+              "ERROR",
+              "WARNING",
+              "INFO",
+              null
+            ]
+          },
+          "rule_level": {
+            "enum": [
+              "ERROR",
+              "WARNING",
+              "INFO"
+            ]
+          }
+        },
+        "required": [
+          "policy",
+          "source"
+        ]
+      },
       "FindingEvidence": {
         "type": "object",
         "properties": {
+          "sast": {
+            "$ref": "#/components/schemas/SastRating"
+          },
           "scanner": {
             "type": "string"
           },

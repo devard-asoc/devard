@@ -1,4 +1,4 @@
-import type {Detail} from '../../../packages/contracts/client';
+import type {Detail, FindingEvidence, SastRating} from '../../../packages/contracts/client';
 
 const reviewQueries = new Set([
   'py/devard/decoded-execution',
@@ -9,7 +9,7 @@ const reviewQueries = new Set([
 
 export function policyKind(finding: Pick<Detail, 'occurrences' | 'codeql' | 'rule_id'>) {
   const rule = finding.rule_id;
-  if (finding.codeql?.length) {
+  if (finding.codeql?.length || finding.occurrences.some(item => item.provenance.scanner === 'codeql')) {
     if (reviewQueries.has(rule)) return 'review';
     if (/^(py|js|java)\/devard\//.test(rule)) return 'logic';
   }
@@ -17,6 +17,42 @@ export function policyKind(finding: Pick<Detail, 'occurrences' | 'codeql' | 'rul
     if (rule.startsWith('appsec.review.')) return 'review';
     if (rule.startsWith('appsec.logic.')) return 'logic';
   }
+}
+
+function ratingText(rating: SastRating) {
+  switch (rating.source) {
+    case 'security-score': return 'Оценка безопасности по правилу — ' + rating.security_score + ' из 10.';
+    case 'quality-tags': return 'Замечание по качеству кода. У правила нет оценки риска безопасности.';
+    case 'missing-score': return 'Оценка безопасности отсутствует. Нужна ручная проверка.';
+    case 'invalid-score': return 'У правила некорректная оценка безопасности. Нужна ручная проверка.';
+    case 'rule-security': return 'Критичность задана в метаданных правила Semgrep.';
+    case 'rule-level': return 'Критичность определена по уровню правила из закреплённого набора Semgrep.';
+    case 'recorded': return 'Сохранённая оценка. Исходные данные об уровне правила недоступны.';
+  }
+}
+
+type RatingEvidence = Pick<FindingEvidence, 'scanner' | 'sast' | 'severity' | 'observation_id'>;
+
+export function SastRatings({evidence, cardSeverity}: {evidence: RatingEvidence[]; cardSeverity: string}) {
+  return <>{evidence.map(({scanner, sast, severity, observation_id}) => {
+    if (!sast || !['semgrep', 'codeql'].includes(scanner)) return null;
+    const signals = [
+      sast.problem_severity && 'problem.severity · ' + sast.problem_severity,
+      sast.result_level && 'SARIF · ' + sast.result_level,
+      sast.engine_level && 'Движок · ' + sast.engine_level,
+      sast.rule_level && 'Правило · ' + sast.rule_level,
+    ].filter(Boolean);
+    return <div className="sast-rating" key={observation_id}>
+      <strong>{scanner === 'codeql' ? 'CodeQL' : 'Semgrep'} · {severity.toUpperCase()}</strong>
+      <p>{ratingText(sast)} {scanner === 'semgrep' && severity === 'info' &&
+        'Проверьте контекст вручную. INFO не исключает риск.'}</p>
+      {signals.length > 0 && <div className="sast-signals">{signals.map(signal =>
+        <code key={String(signal)}>{signal}</code>)}</div>}
+      {severity !== cardSeverity && <p className="muted">
+        У этого наблюдения другая оценка. В заголовке указана общая критичность карточки.
+      </p>}
+    </div>;
+  })}</>;
 }
 
 export function PolicyNotice({kind}: {kind: ReturnType<typeof policyKind>}) {

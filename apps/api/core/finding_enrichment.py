@@ -7,10 +7,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .authorization import accessible_projects, has_permission
+from .codeql_findings import personal_result, recorded_rating
 from .finding_assessment import metadata as assessment_metadata
 from .finding_evidence import artifact_json, codeflows, dependency, sbom_chain, semgrep_flows
 from .finding_guidance import guidance, knowledge
 from .models import Finding
+from .sast_policy import VERSION as SAST_VERSION
+from .sast_policy import semgrep_rating
 
 
 def priority(finding, assessment, policy=None):
@@ -117,8 +120,20 @@ def enrich(finding, user):
                 "database_sha256": obs.provenance.get("database_sha256"),
             }
         )
+        report = {}
+        if can_source and scanner in {"codeql", "semgrep"}:
+            report = artifact_json(obs.artifact)
+        if scanner == "codeql":
+            evidence[-1]["sast"] = (
+                obs.location.get("sast")
+                or recorded_rating(report, obs.result_index, finding.rule_id)
+                or {"policy": SAST_VERSION, "source": "recorded"}
+            )
+        elif scanner == "semgrep":
+            evidence[-1]["sast"] = obs.location.get("sast") or semgrep_rating(
+                finding.rule_id, obs.original_severity, obs.provenance.get("rules_sha256")
+            )
         if can_source:
-            report = artifact_json(obs.artifact) if scanner in {"codeql", "semgrep"} else {}
             extracted = (
                 codeflows(report, obs.result_index, occurrence.snapshot.manifest)
                 if scanner == "codeql"
@@ -218,6 +233,7 @@ def enrich(finding, user):
                     ),
                     "severity": finding.severity,
                     "rule": finding.rule_id,
+                    "sast": {"policy": SAST_VERSION, "source": "recorded"},
                     "observation_id": str(location.id),
                     "snapshot_id": str(location.job.snapshot_id),
                     "run_id": None,
@@ -268,28 +284,15 @@ def enrich(finding, user):
             )
             if can_source and location.job.report:
                 report = location.job.report
-                # Manual CodeQL location uses finding rule/path, not a stored result index.
-                index = 0
-                for run in report.get("runs", []):
-                    for result in run.get("results", []):
-                        physical = (result.get("locations") or [{}])[0].get("physicalLocation", {})
-                        raw_path = (
-                            physical.get("artifactLocation", {})
-                            .get("uri", "")
-                            .removeprefix("file:///tmp/source/")
-                            .removeprefix("/tmp/source/")
-                        )
-                        if (
-                            result.get("ruleId") == finding.rule_id
-                            and raw_path == finding.path
-                            and physical.get("region", {}).get("startLine") == location.start_line
-                        ):
-                            for flow in codeflows(report, index, location.job.snapshot.manifest):
-                                flow.update(
-                                    scanner="codeql", snapshot_id=str(location.job.snapshot_id)
-                                )
-                                flows.append(flow)
-                        index += 1
+                # Match the exact fingerprint, including SARIF partial fingerprints and
+                # indexed artifact URIs. A line can contain more than one result.
+                manifest = location.job.snapshot.manifest
+                if item := personal_result(report, manifest, finding.fingerprint):
+                    evidence[-1]["sast"] = item["metadata"]["sast"]
+                    evidence[-1]["severity"] = item["severity"]
+                    for flow in codeflows(report, item["result_index"], manifest):
+                        flow.update(scanner="codeql", snapshot_id=str(location.job.snapshot_id))
+                        flows.append(flow)
     dynamic = list(finding.dynamic_occurrences.select_related("run").order_by("-created_at")[:10])
     for item in dynamic:
         scanners.add(item.run.scanner)
