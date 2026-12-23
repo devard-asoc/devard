@@ -1,8 +1,8 @@
+import {localeTag, msg} from './i18n';
 import type {Project} from '../../../packages/contracts/client';
 import './repository-languages.css';
 
 type LanguageData = Pick<Project, 'language_percentages' | 'repository_languages' | 'language_source' | 'repository_empty'>;
-const number = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2});
 const colors: Record<string, string> = {
   python: '#3d80b5', typescript: '#3178c6', javascript: '#f1e05a', css: '#9559c5',
   shell: '#89e051', dockerfile: '#5d8597', html: '#e65b3d', java: '#c98249',
@@ -22,7 +22,8 @@ function colorFor(name: string) {
 }
 
 function percent(value: number) {
-  return value > 0 && value < 0.01 ? '<0,01%' : number.format(value) + '%';
+  const number = new Intl.NumberFormat(localeTag, {maximumFractionDigits: 2});
+  return value > 0 && value < 0.01 ? '<' + number.format(0.01) + '%' : number.format(value) + '%';
 }
 
 export function RepositoryLanguages({project, compact = false}: {
@@ -41,16 +42,16 @@ export function RepositoryLanguages({project, compact = false}: {
       .map(name => ({name, color: colorFor(name), share: '', value: 0}));
   if (!languages.length) {
     if (!project.repository_empty) return null;
-    if (compact) return <span className="repo-empty">Репозиторий пуст</span>;
+    if (compact) return <span className="repo-empty">{msg("Репозиторий пуст")}</span>;
     return <section className="card repo-languages">
-      <div className="repo-languages-heading"><h2>Языки репозитория</h2><small>По данным GitLab</small></div>
-      <p className="muted">Репозиторий пуст. После первого коммита обновите подключение или импортируйте исходники.</p>
+      <div className="repo-languages-heading"><h2>{msg("Языки репозитория")}</h2><small>{msg("По данным GitLab")}</small></div>
+      <p className="muted">{msg("Репозиторий пуст. После первого коммита обновите подключение или импортируйте исходники.")}</p>
     </section>;
   }
 
   const source = project.language_source === 'snapshot'
-    ? measured ? 'Оценка по размеру распознанных файлов снимка' : 'По файлам снимка'
-    : project.language_source === 'gitlab' ? 'По данным GitLab' : '';
+    ? measured ? msg("Оценка по размеру распознанных файлов снимка") : msg("По файлам снимка")
+    : project.language_source === 'gitlab' ? msg("По данным GitLab") : '';
   const visible = compact ? languages.slice(0, 3) : languages;
   const chart = <>
     {measured && <div className="repo-languages-bar" aria-hidden="true">
@@ -65,18 +66,18 @@ export function RepositoryLanguages({project, compact = false}: {
         {share && <span className="repo-language-percent">{share}</span>}
       </li>)}
       {visible.length < languages.length &&
-        <li className="repo-languages-more">ещё {languages.length - visible.length}</li>}
+        <li className="repo-languages-more">{msg("ещё")} {languages.length - visible.length}</li>}
     </ul>
   </>;
 
   if (compact) {
     const breakdown = languages.map(({name, share}) => share ? name + ' ' + share : name).join(' · ');
-    const label = ['Языки репозитория', source, breakdown].filter(Boolean).join(' · ');
+    const label = [msg("Языки репозитория"), source, breakdown].filter(Boolean).join(' · ');
     return <div className="repo-languages compact" role="img" aria-label={label} title={label}>{chart}</div>;
   }
   return <section className="card repo-languages">
     <div className="repo-languages-heading">
-      <h2>Языки репозитория</h2>
+      <h2>{msg("Языки репозитория")}</h2>
       {source && <small>{source}</small>}
     </div>
     {chart}

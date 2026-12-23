@@ -1,3 +1,4 @@
+import {labelTable, localeTag, msg} from './i18n';
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -20,19 +21,19 @@ type Policy = {
     created_at: string;
   }[];
 };
-const labels: Record<string, string> = {
-  critical: "Critical",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
-  info: "Info",
-  unknown: "Unknown",
+const labels: Record<string, string> = labelTable(() => ({
+  critical: msg("Critical"),
+  high: msg("High"),
+  medium: msg("Medium"),
+  low: msg("Low"),
+  info: msg("Info"),
+  unknown: msg("Unknown"),
   production: "Production",
-  external: "Внешняя доступность",
-  critical_service: "Критичный сервис",
-  reachable: "Достижимость подтверждена",
-  secret: "Потенциальный секрет",
-};
+  external: msg("Внешняя доступность"),
+  critical_service: msg("Критичный сервис"),
+  reachable: msg("Достижимость подтверждена"),
+  secret: msg("Потенциальный секрет"),
+}));
 export function FindingPolicyEditor({
   projectId,
   organizationId,
@@ -51,8 +52,8 @@ export function FindingPolicyEditor({
     <details className="card enrichment-card">
       <summary>
         {projectId
-          ? "Политика приоритета и SLA проекта"
-          : "Политика приоритета и SLA организации"}
+          ? msg("Политика приоритета и SLA проекта")
+          : msg("Политика приоритета и SLA организации")}
       </summary>
       {query.error && (
         <p className="error" role="alert">
@@ -60,7 +61,7 @@ export function FindingPolicyEditor({
         </p>
       )}
       {query.isPending ? (
-        <p>Загрузка политики…</p>
+        <p>{msg("Загрузка политики…")}</p>
       ) : (
         query.data && (
           <PolicyForm
@@ -105,12 +106,12 @@ function PolicyForm({
   return (
     <>
       <p className="muted">
-        Версия {policy.revision}.{" "}
+        {msg("Версия")} {policy.revision}.{" "}
         {policy.effective_scope === "organization"
-          ? "Действует политика организации. Сохранение создаст переопределение проекта."
+          ? msg("Действует политика организации. Сохранение создаст переопределение проекта.")
           : policy.effective_scope === "default"
-            ? "Используются начальные значения."
-            : "Переопределение проекта имеет приоритет над политикой организации."}
+            ? msg("Используются начальные значения.")
+            : msg("Переопределение проекта имеет приоритет над политикой организации.")}
       </p>
       <form
         onSubmit={(e) => {
@@ -122,10 +123,10 @@ function PolicyForm({
           <fieldset key={section} disabled={!policy.can_edit || save.isPending}>
             <legend>
               {section === "severity"
-                ? "Баллы критичности"
+                ? msg("Баллы критичности")
                 : section === "weights"
-                  ? "Дополнительные факторы приоритета"
-                  : "Предлагаемый срок устранения, дней"}
+                  ? msg("Дополнительные факторы приоритета")
+                  : msg("Предлагаемый срок устранения, дней")}
             </legend>
             <div className="admin-grid">
               {Object.entries(data[section]).map(([key, value]) => (
@@ -137,7 +138,7 @@ function PolicyForm({
                     max={section === "sla_days" ? 3650 : 100}
                     value={value ?? ""}
                     placeholder={
-                      section === "sla_days" ? "Без предложенного срока" : ""
+                      section === "sla_days" ? msg("Без предложенного срока") : ""
                     }
                     required={section !== "sla_days"}
                     onChange={(e) =>
@@ -167,10 +168,10 @@ function PolicyForm({
               setData({ ...data, notifications: e.target.checked })
             }
           />{" "}
-          Уведомлять о просрочке внутри ASOC
+          {msg("Уведомлять о просрочке внутри ASOC")}
         </label>
         <label>
-          Дни эскалации после срока, через запятую
+          {msg("Дни эскалации после срока, через запятую")}
           <input
             disabled={!policy.can_edit}
             value={days}
@@ -179,14 +180,12 @@ function PolicyForm({
           />
         </label>
         <p className="muted">
-          При наступлении срока уведомление получает исполнитель. Эскалации
-          получают аналитики и участники, управляющие проектом. Сохранённые
-          сроки находок действуют до изменения ответственным участником.
+          {msg("При наступлении срока уведомление получает исполнитель. Эскалации получают аналитики и участники, управляющие проектом. Сохранённые сроки находок действуют до изменения ответственным участником.")}
         </p>
         {policy.can_edit && (
           <>
             <label>
-              Обоснование изменения политики
+              {msg("Обоснование изменения политики")}
               <textarea
                 required
                 minLength={3}
@@ -208,29 +207,28 @@ function PolicyForm({
                     })
                   }
                 >
-                  Обновить политику
+                  {msg("Обновить политику")}
                 </button>
               </p>
             )}
             <button disabled={save.isPending || reason.trim().length < 3}>
-              Сохранить политику
+              {msg("Сохранить политику")}
             </button>
           </>
         )}
       </form>
       <details>
-        <summary>История политики</summary>
+        <summary>{msg("История политики")}</summary>
         {policy.history.length ? (
           policy.history.map((h) => (
             <p key={h.revision}>
-              {h.actor} · {new Date(h.created_at).toLocaleString("ru-RU")} ·
-              версия {h.revision}
+              {h.actor} · {new Date(h.created_at).toLocaleString(localeTag)} {msg("· версия")} {h.revision}
               <br />
               {h.reason}
             </p>
           ))
         ) : (
-          <p>Изменений пока нет.</p>
+          <p>{msg("Изменений пока нет.")}</p>
         )}
       </details>
     </>

@@ -1,35 +1,36 @@
+import {localeTag, msg} from './i18n';
 import type { FindingEnrichment as Enrichment } from "../../../packages/contracts/client";
 
 export function FindingSummary({ data }: { data: Enrichment }) {
   return (
     <div className="finding-summary">
       <span>
-        <small>Приоритет триажа</small>
+        <small>{msg("Приоритет триажа")}</small>
         <strong>
           {data.priority.severity_unknown
-            ? "Требует оценки"
+            ? msg("Требует оценки")
             : data.priority.score + "/100"}
         </strong>
       </span>
       <span>
-        <small>Исполнитель</small>
-        <strong>{data.assessment.assignee ?? "Не назначен"}</strong>
+        <small>{msg("Исполнитель")}</small>
+        <strong>{data.assessment.assignee ?? msg("Не назначен")}</strong>
       </span>
       <span>
-        <small>Команда</small>
-        <strong>{data.assessment.effective_team || "Не назначена"}</strong>
+        <small>{msg("Команда")}</small>
+        <strong>{data.assessment.effective_team || msg("Не назначена")}</strong>
       </span>
       <span>
-        <small>Срок устранения</small>
+        <small>{msg("Срок устранения")}</small>
         <strong className={data.assessment.overdue ? "error" : ""}>
           {data.assessment.due_at
-            ? new Date(data.assessment.due_at).toLocaleString("ru-RU")
-            : "Не указан"}
-          {data.assessment.overdue ? " · просрочен" : ""}
+            ? new Date(data.assessment.due_at).toLocaleString(localeTag)
+            : msg("Не указан")}
+          {data.assessment.overdue ? (" " + msg("· просрочен")) : ""}
         </strong>
       </span>
       <span>
-        <small>Источники</small>
+        <small>{msg("Источники")}</small>
         <strong>{data.scanners.join(" · ")}</strong>
       </span>
     </div>

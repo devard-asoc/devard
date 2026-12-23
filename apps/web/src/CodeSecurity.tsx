@@ -1,32 +1,33 @@
+import {labelTable, msg} from './i18n';
 import {Link} from 'react-router-dom';
 import type {SastSummary} from '../../../packages/contracts/client';
 import './code-security.css';
 
 const names = {semgrep: 'Semgrep', codeql: 'CodeQL'};
-const groups = [
-  ['priority', 'High и Critical'],
-  ['medium_low', 'Medium и Low'],
-  ['review', 'На проверку'],
-  ['quality', 'Качество кода'],
-] as const;
-const coverage: Record<SastSummary['latest_coverage'], string> = {
-  no_job: 'Не запускался', pending: 'В работе', unsupported: 'Неприменим',
-  failed: 'Не завершён', limited: 'Ограниченный профиль', complete: 'Полное покрытие',
-  partial: 'Частичное покрытие', unknown: 'Нет данных о покрытии',
-};
+const groups = labelTable(() => ([
+  ['priority', msg("High и Critical")],
+  ['medium_low', msg("Medium и Low")],
+  ['review', msg("На проверку")],
+  ['quality', msg("Качество кода")],
+] as const));
+const coverage: Record<SastSummary['latest_coverage'], string> = labelTable(() => ({
+  no_job: msg("Не запускался"), pending: msg("В работе"), unsupported: msg("Неприменим"),
+  failed: msg("Не завершён"), limited: msg("Ограниченный профиль"), complete: msg("Полное покрытие"),
+  partial: msg("Частичное покрытие"), unknown: msg("Нет данных о покрытии"),
+}));
 
 export function CodeSecurity({projectId, rows, runId}: {
   projectId: string; rows?: SastSummary[]; runId?: string;
 }) {
   if (!rows?.length) return null;
   const registry = '/projects/' + projectId + '/findings?';
-  return <section className="card code-security" aria-label="Безопасность кода">
+  return <section className="card code-security" aria-label={msg("Безопасность кода")}>
     <div className="section-title">
       <div>
-        <h2>Безопасность кода</h2>
-        <p className="muted">Активные карточки по всем запускам, без повторов внутри сканера</p>
+        <h2>{msg("Безопасность кода")}</h2>
+        <p className="muted">{msg("Активные карточки по всем запускам, без повторов внутри сканера")}</p>
       </div>
-      <Link to={registry + 'source=sast&active_only=true'}>Все активные находки кода →</Link>
+      <Link to={registry + 'source=sast&active_only=true'}>{msg("Все активные находки кода →")}</Link>
     </div>
     <div className="sast-scanners">
       {rows.map(row => {
@@ -45,16 +46,15 @@ export function CodeSecurity({projectId, rows, runId}: {
             })}
           </div>
           <div className="sast-coverage">
-            {runId ? <><Link to={'/scan-runs/' + runId}>Последний запуск</Link>
+            {runId ? <><Link to={'/scan-runs/' + runId}>{msg("Последний запуск")}</Link>
               <span data-coverage={row.latest_coverage}>{coverage[row.latest_coverage]}</span></>
-              : <span>Нет запусков проекта</span>}
+              : <span>{msg("Нет запусков проекта")}</span>}
           </div>
         </div>;
       })}
     </div>
     <p className="muted sast-explainer">
-      Проверьте вручную Semgrep INFO и находки без оценки.
-      Группа «Качество кода» включает CodeQL INFO и логические замечания Semgrep уровней Medium и Low.
+      {msg("Проверьте вручную Semgrep INFO и находки без оценки. Группа «Качество кода» включает CodeQL INFO и логические замечания Semgrep уровней Medium и Low.")}
     </p>
   </section>;
 }
@@ -83,8 +83,8 @@ export function updateFilters(params: URLSearchParams, name: string, value: stri
 }
 
 export function SastFilter({value, onChange}: {value: string; onChange: (value: string) => void}) {
-  return <div className="sast-filter" role="group" aria-label="Безопасность кода">
-    <span>Semgrep и CodeQL</span>
+  return <div className="sast-filter" role="group" aria-label={msg("Безопасность кода")}>
+    <span>{msg("Semgrep и CodeQL")}</span>
     {groups.map(([key, label]) =>
       <button type="button" key={key} className="ghost"
         aria-pressed={value === key} onClick={() => onChange(value === key ? '' : key)}>

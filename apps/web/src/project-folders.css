@@ -21,6 +21,8 @@
 }
 .folder-actions .ready { flex-basis: 100%; text-align: right; margin: 0; }
 .portfolio-page .portfolio-tools form { min-width: min(270px,100%); }
+.portfolio-page .portfolio-tools form input { min-width: 0; }
+.portfolio-page .portfolio-tools form button { white-space: nowrap; }
 .folder-section { margin: 0 0 28px; }
 .folder-section h2, .folder-project-title {
   display: flex;

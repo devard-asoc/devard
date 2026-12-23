@@ -1,17 +1,18 @@
+import {labelTable, msg} from './i18n';
 import {FindingIntroduction} from './FindingIntroduction';
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type { FindingLineHistory as History } from "../../../packages/contracts/client";
-const reasons: Record<string, string> = {
-  snapshot_has_no_git_history: "У этого снимка нет привязки к Git.",
-  repository_binding_changed: "Подключение репозитория изменилось.",
-  ref_not_allowed: "Текущая политика подключения не разрешает этот ref.",
-  source_line_unavailable: "Строка недоступна.",
+const reasons: Record<string, string> = labelTable(() => ({
+  snapshot_has_no_git_history: msg("У этого снимка нет привязки к Git."),
+  repository_binding_changed: msg("Подключение репозитория изменилось."),
+  ref_not_allowed: msg("Текущая политика подключения не разрешает этот ref."),
+  source_line_unavailable: msg("Строка недоступна."),
   blame_does_not_match_snapshot:
-    "Ответ GitLab не совпал с исходником в снимке.",
-  git_history_unavailable: "История GitLab сейчас недоступна.",
-};
+    msg("Ответ GitLab не совпал с исходником в снимке."),
+  git_history_unavailable: msg("История GitLab сейчас недоступна."),
+}));
 export function FindingLineHistory({
   id,
   snapshot,
@@ -48,9 +49,9 @@ export function FindingLineHistory({
         onClick={() => (enabled ? void query.refetch() : setEnabled(true))}
         disabled={query.isFetching}
       >
-        Проверить историю строки в Git
+        {msg("Проверить историю строки в Git")}
       </button>
-      {enabled && query.isFetching && <p>Проверка истории на точном SHA…</p>}
+      {enabled && query.isFetching && <p>{msg("Проверка истории на точном SHA…")}</p>}
       {query.error && (
         <p role="alert" className="error">
           {query.error.message}
@@ -60,9 +61,9 @@ export function FindingLineHistory({
         <>
           <p>
             {query.data.status === "observed"
-              ? "Последнее изменение строки по истории GitLab"
+              ? msg("Последнее изменение строки по истории GitLab")
               : (reasons[query.data.reason ?? ""] ??
-                "Подтверждённая история недоступна.")}
+                msg("Подтверждённая история недоступна."))}
           </p>
           {query.data.commits.map((commit) => (
             <p key={commit.sha}>
@@ -73,9 +74,7 @@ export function FindingLineHistory({
             </p>
           ))}
           <small>
-            Изменение строки и первое наблюдение сканером не доказывают момент
-            внесения дефекта. Для подтверждения нужны проверки соответствующих
-            ревизий.
+            {msg("Изменение строки и первое наблюдение сканером не доказывают момент внесения дефекта. Для подтверждения нужны проверки соответствующих ревизий.")}
           </small>
         </>
       )}

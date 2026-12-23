@@ -1,3 +1,4 @@
+import {msg} from './i18n';
 import type {RepositoryBranches} from '../../../packages/contracts/client';
 
 export function branchOptions(pages: RepositoryBranches[] = []) {
@@ -29,10 +30,10 @@ export function BranchMenu({options, value, change, busy, disabled, refresh, add
   refresh: () => void;
   adding?: boolean;
 }) {
-  const label = adding ? 'Разрешённые ветки' : 'Ветка';
-  const placeholder = busy ? 'Загружаем ветки…'
-    : !options.branches.length ? (adding ? 'Нет других веток' : 'Нет доступных веток')
-    : adding ? 'Добавить ветку…' : 'Выберите ветку';
+  const label = adding ? msg("Разрешённые ветки") : msg("Ветка");
+  const placeholder = busy ? msg("Загружаем ветки…")
+    : !options.branches.length ? (adding ? msg("Нет других веток") : msg("Нет доступных веток"))
+    : adding ? msg("Добавить ветку…") : msg("Выберите ветку");
   return (
     <div className="gitlab-branch-menu">
       <label>{label}
@@ -41,11 +42,11 @@ export function BranchMenu({options, value, change, busy, disabled, refresh, add
           disabled={disabled || busy || !options.branches.length}>
           <option disabled value="">{placeholder}</option>
           {options.branches.map(name =>
-            <option key={name} value={name}>{name}{name === options.preferred ? ' · по умолчанию' : ''}</option>
+            <option key={name} value={name}>{name}{name === options.preferred ? (" " + msg("· по умолчанию")) : ''}</option>
           )}
         </select>
       </label>
-      <button type="button" className="ghost" aria-label="Обновить ветки" title="Обновить ветки из GitLab"
+      <button type="button" className="ghost" aria-label={msg("Обновить ветки")} title={msg("Обновить ветки из GitLab")}
         disabled={busy || disabled} onClick={refresh}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -64,25 +65,25 @@ export function BranchNotice({options, busy, error, loadMore, selected, preview 
   selected?: string | null;
   preview?: boolean;
 }) {
-  if (busy) return <p role="status" className="muted">Загружаем ветки из GitLab…</p>;
-  if (error) return <p role="alert" className="error">Не удалось получить список веток. {error.message}</p>;
+  if (busy) return <p role="status" className="muted">{msg("Загружаем ветки из GitLab…")}</p>;
+  if (error) return <p role="alert" className="error">{msg("Не удалось получить список веток.")} {error.message}</p>;
   if (options.empty) return (
     <p className="notice" role="status">
       {preview && options.reserved
-        ? `В репозитории ещё нет коммитов. GitLab указывает ветку ${options.reserved} по умолчанию. Её можно сохранить для будущего подключения.`
+        ? msg("В репозитории ещё нет коммитов. GitLab указывает ветку {0} по умолчанию. Её можно сохранить для будущего подключения.", options.reserved)
         : options.noCommits
-          ? 'В репозитории ещё нет коммитов. Добавьте первый коммит в GitLab и обновите список веток.'
-          : 'GitLab не вернул веток. Проверьте, есть ли в проекте ветки и доступны ли они этому подключению.'}
+          ? msg("В репозитории ещё нет коммитов. Добавьте первый коммит в GitLab и обновите список веток.")
+          : msg("GitLab не вернул веток. Проверьте, есть ли в проекте ветки и доступны ли они этому подключению.")}
     </p>
   );
   return <>
-    {options.more && <button className="ghost" type="button" onClick={loadMore}>Загрузить ещё ветки</button>}
+    {options.more && <button className="ghost" type="button" onClick={loadMore}>{msg("Загрузить ещё ветки")}</button>}
     {!options.more && !options.branches.length && (
       <p className="notice" role="status">{preview
-        ? 'В GitLab нет веток, имена которых поддерживает Devard.'
-        : 'Нет доступных веток в рамках этого подключения. Проверьте разрешённые ветки в настройках GitLab.'}</p>
+        ? msg("В GitLab нет веток, имена которых поддерживает Devard.")
+        : msg("Нет доступных веток в рамках этого подключения. Проверьте разрешённые ветки в настройках GitLab.")}</p>
     )}
     {!!selected && !options.branches.includes(selected) && !!options.branches.length &&
-      <p className="notice" role="status">Ветки {selected} нет в загруженном списке. Выберите ветку заново.</p>}
+      <p className="notice" role="status">{msg("Ветки")} {selected} {msg("нет в загруженном списке. Выберите ветку заново.")}</p>}
   </>;
 }

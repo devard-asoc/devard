@@ -1,3 +1,4 @@
+import {localeTag, msg, severityLabel} from './i18n';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "./api";
@@ -34,37 +35,37 @@ export function Notifications() {
   });
   return (
     <details className="notifications" {...menu}>
-      <summary aria-label={`Уведомления ${(query.data?.unread ?? 0) + (reviews.data?.count ?? 0)}`}><Icon name="bell" size={18}/><span className="header-control-label">Уведомления</span>{' '}<strong className="header-count">{(query.data?.unread ?? 0) + (reviews.data?.count ?? 0)}</strong></summary>
+      <summary aria-label={msg("Уведомления {0}", (query.data?.unread ?? 0) + (reviews.data?.count ?? 0))}><Icon name="bell" size={18}/><span className="header-control-label">{msg("Уведомления")}</span>{' '}<strong className="header-count">{(query.data?.unread ?? 0) + (reviews.data?.count ?? 0)}</strong></summary>
       <div className="notifications-list">
-        <h2>Запросы на сканирование окружений · {reviews.data?.count ?? 0}</h2>
-        {reviews.error&&<p role="alert" className="error">Не удалось загрузить запросы согласования: {reviews.error.message}</p>}
-        {reviews.data?.results.map(r=><article key={r.id}><small>{r.project} · {r.created_by} · ревизия {r.revision}</small><p><Link to={r.state==='awaiting_assignment'?`/projects/${r.project_id}/environments`:`/projects/${r.project_id}/environments?environment=${r.id}`}>{r.name}</Link></p><code>{r.origin}</code><p>{r.state==='awaiting_assignment'?'Ожидает назначения инфраструктуры и разрешения цели':['verified','pending'].includes(r.state)?'Ожидает вашего решения':'Ожидает проверки подключения; можно отклонить цель'}</p></article>)}
-        <h2>Сроки и эскалации</h2>
+        <h2>{msg("Запросы на сканирование окружений ·")} {reviews.data?.count ?? 0}</h2>
+        {reviews.error&&<p role="alert" className="error">{msg("Не удалось загрузить запросы согласования:")} {reviews.error.message}</p>}
+        {reviews.data?.results.map(r=><article key={r.id}><small>{r.project} · {r.created_by} {msg("· ревизия")} {r.revision}</small><p><Link to={r.state==='awaiting_assignment'?`/projects/${r.project_id}/environments`:`/projects/${r.project_id}/environments?environment=${r.id}`}>{r.name}</Link></p><code>{r.origin}</code><p>{r.state==='awaiting_assignment'?msg("Ожидает назначения инфраструктуры и разрешения цели"):['verified','pending'].includes(r.state)?msg("Ожидает вашего решения"):msg("Ожидает проверки подключения; можно отклонить цель")}</p></article>)}
+        <h2>{msg("Сроки и эскалации")}</h2>
         {query.error && (
           <p className="error" role="alert">
             {query.error.message}
           </p>
         )}
         {query.isPending ? (
-          <p>Загрузка…</p>
+          <p>{msg("Загрузка…")}</p>
         ) : !query.data?.results.length ? (
-          <p>Уведомлений пока нет.</p>
+          <p>{msg("Уведомлений пока нет.")}</p>
         ) : (
           query.data.results.map((n) => (
             <article key={n.id}>
               <small>
-                {n.project} · {n.severity.toUpperCase()}
+                {n.project} · {severityLabel(n.severity)}
               </small>
               <p>
                 <Link to={"/findings/" + n.finding_id}>{n.title}</Link>
               </p>
               <p>
                 {n.escalation_days
-                  ? "Эскалация · " + n.escalation_days + " дн. просрочки"
-                  : "Наступил срок устранения"}
+                  ? (msg("Эскалация ·") + " ") + n.escalation_days + (" " + msg("дн. просрочки"))
+                  : msg("Наступил срок устранения")}
                 <br />
-                Срок · {new Date(n.due_at).toLocaleString("ru-RU")}
-                {!n.current && <small>Историческое уведомление</small>}
+                {msg("Срок ·")} {new Date(n.due_at).toLocaleString(localeTag)}
+                {!n.current && <small>{msg("Историческое уведомление")}</small>}
               </p>
               {!n.read_at && (
                 <button
@@ -72,7 +73,7 @@ export function Notifications() {
                   disabled={read.isPending}
                   onClick={() => read.mutate(n.id)}
                 >
-                  Прочитано
+                  {msg("Прочитано")}
                 </button>
               )}
             </article>

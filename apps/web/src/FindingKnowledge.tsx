@@ -1,3 +1,4 @@
+import {msg, language, localeTag} from './i18n';
 import type { FindingEnrichment } from "../../../packages/contracts/client";
 import { Icon } from "./Icons";
 import "./finding-knowledge.css";
@@ -104,7 +105,7 @@ export function FindingKnowledgeShortcut({
   return (
     <button type="button" className="ghost knowledge-shortcut" onClick={onOpen}>
       <Icon name="shield" size={18} />
-      <span>Открыть справку по находке</span>
+      <span>{msg("Открыть справку по находке")}</span>
       <span className="knowledge-origin">
         {source.publisher} · {source.identifier}
       </span>
@@ -118,7 +119,7 @@ function SourceLink({ source }: { source: Reference }) {
     <a href={source.url} target="_blank" rel="noreferrer">
       {source.publisher} · {source.identifier}{" "}
       <span aria-hidden="true">↗</span>
-      <span className="sr-only"> (откроется в новой вкладке)</span>
+      <span className="sr-only"> {msg("(откроется в новой вкладке)")}</span>
     </a>
   );
 }
@@ -130,7 +131,7 @@ function GuidanceList({ title, items }: { title: string; items: string[] }) {
       <h4>{title}</h4>
       <ul>
         {items.map((item) => (
-          <li key={item}>{item}</li>
+          <li key={item}>{msg(item)}</li>
         ))}
       </ul>
     </div>
@@ -138,12 +139,14 @@ function GuidanceList({ title, items }: { title: string; items: string[] }) {
 }
 
 function KnowledgeEntry({ entry }: { entry: Entry }) {
+  const title = entry.scope === 'practice' ? msg(entry.title) : entry.title;
+  const description = entry.scope === 'practice' && entry.description ? msg(entry.description) : entry.description;
   const scope =
     entry.scope === "advisory"
-      ? "Бюллетень об уязвимости"
+      ? msg("Бюллетень об уязвимости")
       : entry.scope === "weakness"
-        ? "Класс уязвимостей"
-        : "Общие рекомендации";
+        ? msg("Класс уязвимостей")
+        : msg("Общие рекомендации");
   return (
     <article className="knowledge-entry">
       <div className="knowledge-meta">
@@ -151,38 +154,39 @@ function KnowledgeEntry({ entry }: { entry: Entry }) {
         <SourceLink source={entry} />
         {entry.version && (
           <span>
-            {entry.scope === "advisory" ? "Обновлено" : "Версия"} {entry.version}
+            {entry.scope === "advisory" ? msg("Обновлено") : msg("Версия")} {entry.version}
           </span>
         )}
         {entry.scope === "practice" && (
-          <span>Краткое изложение по документации</span>
+          <span>{msg("Краткое изложение по документации")}</span>
         )}
         {entry.language === "ru" &&
           entry.url.startsWith("https://cwe.mitre.org/") && (
-            <span>Перевод на русский язык</span>
+            <span>{msg("Перевод на русский язык")}</span>
           )}
       </div>
-      <h3 lang={entry.language}>{entry.title}</h3>
+      <h3 lang={title === entry.title ? entry.language : localeTag}>{title}</h3>
       {entry.description ? (
-        <p lang={entry.language} className="knowledge-description">
-          {entry.description}
+        <p lang={description === entry.description ? entry.language : localeTag} className="knowledge-description">
+          {description}
         </p>
       ) : (
-        <p className="muted">В локальном справочнике пока нет описания этого бюллетеня.</p>
+        <p className="muted">{msg("В локальном справочнике пока нет описания этого бюллетеня.")}</p>
       )}
       <div className="knowledge-guidance">
         <GuidanceList
-          title="Условия риска для проверки"
+          title={msg("Условия риска для проверки")}
           items={entry.conditions}
         />
-        <GuidanceList title="Возможные последствия" items={entry.impacts} />
-        <GuidanceList title="Меры защиты" items={entry.mitigations} />
+        <GuidanceList title={msg("Возможные последствия")} items={entry.impacts} />
+        <GuidanceList title={msg("Меры защиты")} items={entry.mitigations} />
       </div>
     </article>
   );
 }
 
 export function FindingKnowledge({ knowledge }: { knowledge: Knowledge }) {
+  const preferred = language === 'ru' ? 'ru' : 'en';
   const entries = knowledge.entries.filter(approved);
   const linked = new Set(entries.map((entry) => entry.url));
   const references = knowledge.references.filter((reference) => {
@@ -192,31 +196,30 @@ export function FindingKnowledge({ knowledge }: { knowledge: Knowledge }) {
   });
   const sources = [...entries, ...references];
   return (
-    <section className="card finding-knowledge" aria-label="Справка по находке">
-      <h2>Справка по находке</h2>
+    <section className="card finding-knowledge" aria-label={msg("Справка по находке")}>
+      <h2>{msg("Справка по находке")}</h2>
       {!entries.length ? (
         <p className="muted">
-          В локальном справочнике пока нет описания для этой находки.
+          {msg("В локальном справочнике пока нет описания для этой находки.")}
         </p>
       ) : (
         <p className="muted">
-          Справка не подтверждает наличие уязвимости в проекте. Сверьте условия
-          риска с кодом и данными сканера.
+          {msg("Справка не подтверждает наличие уязвимости в проекте. Сверьте условия риска с кодом и данными сканера.")}
         </p>
       )}
       {entries.map((entry) => {
         const key = `${entry.identifier}-${entry.url}-${entry.language}`;
         const hasTranslation =
-          entry.language === "en" &&
+          entry.language !== preferred &&
           entries.some(
             (other) =>
-              other.language === "ru" &&
+              other.language === preferred &&
               other.identifier === entry.identifier &&
               other.url === entry.url,
           );
         return hasTranslation ? (
           <details key={key}>
-            <summary>Выдержка на английском · {entry.identifier}</summary>
+            <summary>{entry.language === "en" ? msg("Выдержка на английском ·") : msg("Выдержка на русском ·")} {entry.identifier}</summary>
             <KnowledgeEntry entry={entry} />
           </details>
         ) : (
@@ -225,7 +228,7 @@ export function FindingKnowledge({ knowledge }: { knowledge: Knowledge }) {
       })}
       {references.length > 0 && (
         <div className="knowledge-references">
-          <h3>{entries.length ? "Другие источники" : "Источники"}</h3>
+          <h3>{entries.length ? msg("Другие источники") : msg("Источники")}</h3>
           <ul>
             {references.map((source) => (
               <li key={source.url}>
@@ -239,8 +242,7 @@ export function FindingKnowledge({ knowledge }: { knowledge: Knowledge }) {
         source.url.startsWith("https://www.first.org/cvss/"),
       ) && (
         <p className="knowledge-note muted">
-          Вектор CVSS описывает условия, принятые при оценке уязвимости.
-          Доступность компонента в вашем окружении нужно проверить отдельно.
+          {msg("Вектор CVSS описывает условия, принятые при оценке уязвимости. Доступность компонента в вашем окружении нужно проверить отдельно.")}
         </p>
       )}
       {sources.some((source) => source.publisher === "NIST NVD") && (
@@ -259,8 +261,8 @@ export function FindingKnowledge({ knowledge }: { knowledge: Knowledge }) {
             target="_blank"
             rel="noreferrer"
           >
-            Условия использования CWE <span aria-hidden="true">↗</span>
-            <span className="sr-only"> (откроется в новой вкладке)</span>
+            {msg("Условия использования CWE")} <span aria-hidden="true">↗</span>
+            <span className="sr-only"> {msg("(откроется в новой вкладке)")}</span>
           </a>
         </p>
       )}

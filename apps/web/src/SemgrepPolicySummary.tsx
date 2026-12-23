@@ -1,3 +1,4 @@
+import {msg} from './i18n';
 import type {ScannerProfile} from '../../../packages/contracts/client';
 
 const labels: Record<string, string> = {
@@ -13,10 +14,9 @@ export function SemgrepPolicySummary({profile, approved = false}: {
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
   if (!counts.length) return null;
   return <details className="policy-languages">
-    <summary>{approved ? 'Правила утверждённого профиля по языкам' : 'Правила Semgrep по языкам в этом запуске'}</summary>
+    <summary>{approved ? msg("Правила утверждённого профиля по языкам") : msg("Правила Semgrep по языкам в этом запуске")}</summary>
     <p className="muted">
-      Число правил, в которых указан язык. Одно правило может относиться к нескольким языкам.
-      Это состав профиля. Фактическое покрытие файлов указано в отчёте Semgrep.
+      {msg("Число правил, в которых указан язык. Одно правило может относиться к нескольким языкам. Это состав профиля. Фактическое покрытие файлов указано в отчёте Semgrep.")}
     </p>
     <ul>{counts.map(([lang, count]) =>
       <li key={lang}><span>{Object.hasOwn(labels, lang) ? labels[lang] : lang.charAt(0).toUpperCase() + lang.slice(1)}</span>

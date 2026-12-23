@@ -1,15 +1,16 @@
+import {labelTable, localeTag, msg} from './i18n';
 import {useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ScanJournal} from './ScanJournal';
 import {api} from './api';
 import type {SonarSubmissions} from '../../../packages/contracts/client';
 
-const labels: Record<string, string> = {
-  queued: 'В очереди', running: 'Анализ выполняется',
-  submitted: 'Отчёт отправлен в SonarQube', cancelled: 'Отменено',
-  interrupted: 'Прервано, исход отправки неизвестен', expired: 'Ожидание истекло',
-  rejected: 'Привязка или права изменились',
-};
+const labels: Record<string, string> = labelTable(() => ({
+  queued: msg("В очереди"), running: msg("Анализ выполняется"),
+  submitted: msg("Отчёт отправлен в SonarQube"), cancelled: msg("Отменено"),
+  interrupted: msg("Прервано, исход отправки неизвестен"), expired: msg("Ожидание истекло"),
+  rejected: msg("Привязка или права изменились"),
+}));
 
 export function SonarSubmissionPanel({runId, canReadLogs}: {runId:string; canReadLogs:boolean}) {
   const cache = useQueryClient();
@@ -25,14 +26,14 @@ export function SonarSubmissionPanel({runId, canReadLogs}: {runId:string; canRea
   const active = tasks.data?.results.find(t => ['queued','running'].includes(t.status));
   if (!tasks.data?.available && !tasks.data?.results.length && !tasks.error) return null;
   return <div>
-    <p>SonarScanner проверяет исходники поддерживаемых языков из этого снимка. В CI/CD результат Quality Gate привязывается к задаче SonarQube и точному SHA коммита.</p>
+    <p>{msg("SonarScanner проверяет исходники поддерживаемых языков из этого снимка. В CI/CD результат Quality Gate привязывается к задаче SonarQube и точному SHA коммита.")}</p>
     {tasks.data?.can_start && tasks.data.available && !active &&
-      <button disabled={submit.isPending} onClick={() => submit.mutate()}>Запустить SonarScanner</button>}
-    {active && tasks.data?.can_start && <button disabled={cancel.isPending} onClick={() => cancel.mutate(active.id)}>Отменить SonarScanner</button>}
+      <button disabled={submit.isPending} onClick={() => submit.mutate()}>{msg("Запустить SonarScanner")}</button>}
+    {active && tasks.data?.can_start && <button disabled={cancel.isPending} onClick={() => cancel.mutate(active.id)}>{msg("Отменить SonarScanner")}</button>}
     {(tasks.error || submit.error || cancel.error) && <p role="alert" className="error">{(tasks.error || submit.error || cancel.error)?.message}</p>}
     {!!tasks.data?.results.length && <ul>{tasks.data.results.map(item => <li key={item.id}>
-      {labels[item.status] ?? item.status} · {new Date(item.created_at).toLocaleString('ru-RU')}
-      {item.ce_task_id && <> · CE task <code>{item.ce_task_id}</code></>}
+      {labels[item.status] ?? item.status} · {new Date(item.created_at).toLocaleString(localeTag)}
+      {item.ce_task_id && <> {msg("· CE task")} <code>{item.ce_task_id}</code></>}
       {canReadLogs && <ScanJournal endpoint={path + '/' + item.id + '/journal'} active={['queued', 'running'].includes(item.status)} compact/>}
     </li>)}</ul>}
   </div>;
