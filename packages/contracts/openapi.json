@@ -12079,6 +12079,11 @@
           "evaluator_version": {
             "type": "string"
           },
+          "code_security": {
+            "enum": [
+              "code-security-v1"
+            ]
+          },
           "waiver_mode": {
             "enum": [
               "finding-source-v1"
@@ -12201,6 +12206,31 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "codeql_plan": {
+                "enum": [
+                  "scheduled",
+                  "not_configured",
+                  "not_applicable",
+                  "private_only",
+                  "unspecified",
+                  "conflict"
+                ]
+              },
+              "jobs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "scanner": {"type": "string"},
+                    "status": {"type": "string"},
+                    "coverage": {"type": "string"},
+                    "limited_scope": {"type": "boolean"},
+                    "uncovered_languages": {"type": "boolean"}
+                  },
+                  "required": ["scanner", "status", "coverage"]
+                }
+              },
               "ci_context": {
                 "$ref": "#/components/schemas/CIContext"
               },

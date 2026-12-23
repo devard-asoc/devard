@@ -1,4 +1,4 @@
-"""Reproducible ZIP gate baseline; no mutable triage status grants an exemption."""
+"""Reproducible static gates. Mutable triage status never grants an exemption."""
 
 import hashlib
 import json
@@ -39,7 +39,7 @@ GITLAB_OIDC_POLICY = {
     "version": "static-gitlab-oidc-v1",
     "evaluator_version": "gitlab-oidc-gate-v1",
 }
-# Preserve v1 documents for historical replay. New evaluations use immutable v2.
+# Preserve pinned documents for historical replay.
 LEGACY_POLICIES = {
     p["version"]: p for p in (BASELINE, GITLAB_POLICY, GITLAB_CI_POLICY, GITLAB_OIDC_POLICY)
 }
@@ -69,6 +69,28 @@ INVENTORY_POLICY = {
     "required_scanners": ["sbom-import", "grype"],
     "scope": "imported-inventory-only",
 }
+# Inventory checks deliberately retain their original scope and policy digest.
+LEGACY_POLICIES.update(
+    {p["version"]: p for p in (BASELINE, GITLAB_POLICY, GITLAB_CI_POLICY, GITLAB_OIDC_POLICY)}
+)
+
+
+def _v3(previous):
+    return {
+        **previous,
+        "version": previous["version"].removesuffix("-v2") + "-v3",
+        "evaluator_version": previous["evaluator_version"].removesuffix("-v2") + "-v3",
+        "code_security": "code-security-v1",
+    }
+
+
+BASELINE = _v3(BASELINE)
+GITLAB_POLICY = _v3(GITLAB_POLICY)
+GITLAB_CI_POLICY = _v3(GITLAB_CI_POLICY)
+GITLAB_OIDC_POLICY = _v3(GITLAB_OIDC_POLICY)
+OIDC_VERSIONS = {f"static-gitlab-oidc-v{v}" for v in (1, 2, 3)}
+CI_VERSIONS = OIDC_VERSIONS | {f"static-gitlab-ci-v{v}" for v in (1, 2, 3)}
+GITLAB_VERSIONS = CI_VERSIONS | {f"static-gitlab-v{v}" for v in (1, 2, 3)}
 SEVERITIES = {"info", "low", "medium", "high", "critical"}
 
 
@@ -82,6 +104,33 @@ def reason(code, scanner=None, finding_id=None, observation_id=None):
     return dict(code=code, scanner=scanner, finding_id=finding_id, observation_id=observation_id)
 
 
+def codeql_plan(profile):
+    """Freeze the admission decision. Replay must not consult current project settings."""
+    plan = profile.get("static_plan", [])
+    if not isinstance(plan, list):
+        return "conflict"
+    statuses = set()
+    for row in plan:
+        if not isinstance(row, dict):
+            return "conflict"
+        if row.get("scanner") == "codeql":
+            if row.get("status") not in (
+                "scheduled", "not_configured", "not_applicable", "private_only"
+            ):
+                return "conflict"
+            statuses.add(row["status"])
+    for field, status in (
+        ("ci_required_scanners", "scheduled"),
+        ("ci_not_applicable", "not_applicable"),
+        ("ci_not_configured", "not_configured"),
+    ):
+        if "codeql" in profile.get(field, []):
+            statuses.add(status)
+    if not statuses:
+        return "unspecified"
+    return statuses.pop() if len(statuses) == 1 else "conflict"
+
+
 def verdict(inputs, policy):
     """Only captured JSON inputs; evaluation time is an explicit input."""
     reasons, blockers = [], []
@@ -91,14 +140,7 @@ def verdict(inputs, policy):
         or inputs.get("source", {}).get("merge_request")
     ):
         reasons.append(reason("preliminary_scope"))
-    if policy["version"] in {
-        "static-gitlab-v1",
-        "static-gitlab-ci-v1",
-        "static-gitlab-oidc-v1",
-        "static-gitlab-v2",
-        "static-gitlab-ci-v2",
-        "static-gitlab-oidc-v2",
-    }:
+    if policy["version"] in GITLAB_VERSIONS:
         source = inputs.get("source", {})
         if (
             source.get("kind") != "gitlab"
@@ -115,12 +157,7 @@ def verdict(inputs, policy):
             )
         ):
             reasons.append(reason("source_identity_missing"))
-    if policy["version"] in {
-        "static-gitlab-ci-v1",
-        "static-gitlab-oidc-v1",
-        "static-gitlab-ci-v2",
-        "static-gitlab-oidc-v2",
-    }:
+    if policy["version"] in CI_VERSIONS:
         context = inputs.get("ci_context", {})
         source = inputs.get("source", {})
         if (
@@ -131,7 +168,7 @@ def verdict(inputs, policy):
             or context.get("source")
             not in (
                 {"push", "merge_request_event"}
-                if policy["version"] in {"static-gitlab-oidc-v1", "static-gitlab-oidc-v2"}
+                if policy["version"] in OIDC_VERSIONS
                 else {"push"}
             )
             or type(context.get("pipeline_id")) is not int
@@ -141,7 +178,7 @@ def verdict(inputs, policy):
     if inputs.get("security_holds"):
         blockers.append(reason("security_hold"))
     now = parse_datetime(inputs["evaluated_at"])
-    if policy["version"] in {"static-gitlab-oidc-v1", "static-gitlab-oidc-v2"}:
+    if policy["version"] in OIDC_VERSIONS:
         identity = inputs.get("ci_identity", {})
         context = inputs.get("ci_context", {})
         if (
@@ -175,11 +212,34 @@ def verdict(inputs, policy):
     if "trivy" in jobs and "trivy" not in required:
         required.append("trivy")
     required.extend(s for s in inputs.get("ci_required_scanners", []) if s not in required)
+    code_security = policy.get("code_security") == "code-security-v1"
+    if code_security:
+        if (
+            "semgrep_rules" in inputs
+            or inputs.get("excluded_paths")
+            or jobs.get("semgrep", {}).get("limited_scope")
+        ):
+            reasons.append(reason("restricted_semgrep", "semgrep"))
+        plan = inputs.get("codeql_plan", "unspecified")
+        expected = (
+            "codeql" in required
+            or plan == "scheduled"
+            or "codeql" in jobs
+            or any(item["scanner"] == "codeql" for item in inputs["observations"])
+        )
+        if plan == "conflict" or (expected and plan not in {"scheduled", "unspecified"}):
+            reasons.append(reason("codeql_plan_mismatch", "codeql"))
+        if expected and "codeql" not in required:
+            required.append("codeql")
     for scanner in required:
         job = jobs.get(scanner)
         if job is None:
             reasons.append(reason("missing_scanner", scanner))
-        elif job["status"] != "succeeded" or job["coverage"] != "complete":
+        elif (
+            job["status"] != "succeeded"
+            or job["coverage"] != "complete"
+            or (code_security and scanner == "codeql" and job.get("uncovered_languages"))
+        ):
             reasons.append(reason("incomplete_scanner", scanner))
         if scanner in {"grype", "trivy", "osv"} and job is not None:
             built = parse_datetime((job.get("database_verified_at") if scanner == "osv" else None) or job.get("database_built_at") or "")
@@ -253,11 +313,20 @@ def verdict(inputs, policy):
     return status, reasons + blockers + accepted, expires
 
 
-def capture(run, evaluated_at):
+def capture(run, evaluated_at, policy=BASELINE):
+    code_security = policy.get("code_security") == "code-security-v1"
     jobs = []
     for job in run.jobs.order_by("scanner"):
+        scope = {}
+        if code_security and job.scanner == "semgrep":
+            scope["limited_scope"] = "semgrep_rules" in job.profile or bool(
+                job.profile.get("excluded_paths")
+            )
+        if code_security and job.scanner == "codeql":
+            scope["uncovered_languages"] = bool(job.profile.get("uncovered_languages"))
         jobs.append(
             {
+                **scope,
                 "id": str(job.id),
                 "scanner": job.scanner,
                 "status": job.status,
@@ -293,6 +362,7 @@ def capture(run, evaluated_at):
         )
     return {
         "analysis_scope": run.profile.get("analysis_scope", "full"),
+        **({"codeql_plan": codeql_plan(run.profile)} if code_security else {}),
         "preliminary": run.profile.get("preliminary", False),
         "selected_scanners": run.profile.get("selected_scanners"),
         **{k: run.profile[k] for k in ("ci_required_scanners", "ci_not_applicable") if k in run.profile},
@@ -339,7 +409,7 @@ def evaluate(actor, run_id):
     if policy.sha256 != digest(policy.document):
         raise serializers.ValidationError("Stored policy digest does not match")
     now = timezone.now()
-    inputs = capture(run, now)
+    inputs = capture(run, now, policy.document)
     if check:
         from . import ci_environment, sonar_ci
 
