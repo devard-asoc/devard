@@ -356,7 +356,7 @@ it('separates rejected reports from runner errors even when the process exit cod
     syft,
   ]);
   const summary = page.split('id="run-failures-title"')[1].split('</section>')[0];
-  expect(summary).toContain('Devard не принял отчёт на этапе проверки. Код завершения процесса — 0.');
+  expect(summary).toContain('Devard не принял отчёт на этапе проверки. Точная причина не записана. Код завершения процесса — 0.');
   expect(summary).toContain('CodeQL не хватило памяти.');
   expect(summary).toContain('Код завершения процесса — 99.');
   expect(summary).toContain('href="#scanner-job-checkov"');
@@ -413,13 +413,55 @@ it.each([
 
 it.each([
   ['report_rejected', 'Devard отклонил отчёт при загрузке'],
+  ['report_rejected_400', 'HTTP 400'],
+  ['report_rejected_413', 'HTTP 413'],
+  ['report_rejected_422', 'HTTP 422'],
+  ['dependency_artifact_missing', 'Не получен отчёт предыдущего задания'],
   ['report_upload_failed', 'не получил подтверждение загрузки отчёта'],
   ['report_preparation_failed', 'не смог подготовить отчёт'],
   ['report_invalid_json', 'не удалось прочитать JSON'],
+  ['report_collection_failed', 'не смог собрать отчёт'],
+  ['report_format_invalid', 'Формат отчёта не соответствует ожидаемому'],
+  ['report_redaction_failed', 'не смог скрыть конфиденциальные данные'],
+  ['report_packaging_failed', 'не смог упаковать отчёт'],
+  ['report_missing', 'не получил отчёт для проверки'],
+  ['report_exit_unexpected', 'неожиданного кода завершения процесса'],
+  ['report_hash_mismatch', 'Контрольная сумма отчёта не совпадает'],
+  ['report_read_failed', 'не смог прочитать полученный отчёт'],
+  ['report_exit_mismatch', 'Содержимое отчёта не соответствует коду завершения процесса'],
+  ['report_incomplete', 'Инструмент не подтвердил полноту отчёта'],
+  ['report_too_large', 'Превышен предел размера отчёта'],
+  ['report_unknown_file', 'Отчёт ссылается на файл за пределами проверенного набора'],
 ])('explains %s without treating process exit 0 as a successful job', (diagnostic, message) => {
   const html = renderRun('failed', undefined, [failedJob('checkov', diagnostic, 0)]);
-  expect(html).toContain(message);
-  expect(html).toContain('Код завершения процесса — 0.');
+  const [summary, card] = html.split('id="scanner-job-checkov"');
+  expect(summary).toContain(message);
+  expect(summary).toContain('Код завершения процесса — 0.');
+  expect(card).toContain(message);
+  expect(card).toContain('<code>' + diagnostic + '</code>');
+  expect(html).not.toMatch(/Точная причина не записана|Сохранённых находок — 0/);
+});
+
+it('explains report failures recorded on jobs without an attempt or dependency', () => {
+  const item = {...job('j', 'checkov', 'failed', 'error'), diagnostic_code: 'report_missing'};
+  const [summary, card] = renderRun('failed', 4, [item]).split('id="scanner-job-j"');
+  for (const part of [summary, card]) {
+    expect(part).toContain('Devard не получил отчёт для проверки.');
+    expect(part).not.toMatch(/Зависимость задания недоступна|Код завершения процесса/);
+  }
+});
+
+it('distinguishes a rejected report from successful partial coverage in a mixed run', () => {
+  const item = failedJob('checkov', 'report_incomplete', 0);
+  const html = renderRun('partial', 4, [
+    item, job('other', 'osv', 'succeeded', 'partial'), job('ok', 'semgrep', 'succeeded', 'complete'),
+  ], {}, true);
+  const summary = html.split('id="run-coverage-title"')[1].split('</section>')[0];
+  expect(summary).toContain('1 из 3');
+  expect(summary).toContain('Инструмент не подтвердил полноту отчёта. Код завершения процесса — 0.');
+  expect(summary).toContain('Проверка зависимостей по файлам проекта выполнена частично.');
+  expect(html).toContain('Сохранённая запись');
+  expect(html).not.toMatch(/run-failures-title|Находок в рамках профиля нет/);
 });
 
 it('shows a stale queue diagnosis with and without an old Grype attempt', () => {

@@ -11,7 +11,7 @@ import {SBOMPanel,useRunSBOM} from './SBOMPanel';
 import {useRunEvents} from './useRunEvents';
 import {ScannerActivity} from './ScannerActivity';
 import {ScanJournal} from './ScanJournal';
-import {databaseMessage,diagnosticMessage,isInventory,RunApplicability,RunCoverage,RunExplanation,RunFailures,semgrepSummary,StaticPlan} from './RunCoverage';
+import {diagnosticMessage,isInventory,jobDiagnosticMessage,RunApplicability,RunCoverage,RunExplanation,RunFailures,semgrepSummary,StaticPlan} from './RunCoverage';
 
 export function timestamp(value:string|null){return value?new Date(value).toLocaleString('ru-RU'):'—';}
 export function duration(run:Run){
@@ -23,7 +23,6 @@ export function duration(run:Run){
 const attemptLabels:Record<string,string>={...statuses,blocked:'Ожидает зависимости',skipped:'Пропущено',leased:'Получено исполнителем',collecting:'Сбор отчёта',succeeded:'Исполнено'};
 const ciLabels:Record<string,string>={...attemptLabels,outside_private_scope:'Только для приватных репозиториев',not_configured:'Не подключён к CI',not_applicable:'Нет подходящих файлов',pending:'Ожидание',pass:'Пройдено',fail:'Не пройдено',error:'Ошибка'};
 const diagnostics:Record<string,string>={
- report_validation_failed:'Devard не принял отчёт на этапе проверки. Точная причина не записана.',
  runner_error:'Исполнитель сообщил об ошибке выполнения. Точная причина не записана.',
  lease_expired:'Истёк срок закрепления задания за исполнителем.',
  hard_deadline:'Достигнут лимит времени. Автоматического повтора нет.',
@@ -70,7 +69,9 @@ function RunContent({id}:{id:string}){
  {r.source.kind==='gitlab'&&<SonarSummaryPanel runId={id} canReadLogs={canReadLogs}/>}
  <section><h2>Исполнение сканеров</h2><ErrorBox error={jobs.error}/>{jobs.isPending&&<p>Загрузка…</p>}{jobs.isSuccess&&jobs.data.results.map(job=><article className="card job-card" id={'scanner-job-' + job.id} key={job.id}><h3>{job.scanner}</h3><p className="muted">{job.scanner_profile.id} · версия {job.scanner_profile.scanner_version??'не указана'}</p><p>{attemptLabels[job.status]??job.status} · {job.required?'Обязательный':'Необязательный'} · Покрытие: {coverageLabels[job.coverage]??job.coverage}</p>
  <JobSeveritySummary job={job} run={r}/>
- <p className="muted">{job.depends_on&&<>Зависит от задания <code>{jobs.data?.results.find(parent=>parent.id===job.depends_on)?.scanner??job.depends_on}</code>. </>}Попытки: {job.attempts.length} из {job.max_attempts}. Автоповтор возможен только при потере lease до дедлайна.</p>{job.scanner==='grype'&&<details><summary>База и входной SBOM</summary><dl><dt>Дата базы</dt><dd>{timestamp(job.scanner_profile.database_built_at)}</dd><dt>Версия базы</dt><dd>{job.scanner_profile.database_schema??'—'}</dd><dt>SHA256 базы</dt><dd><code>{job.scanner_profile.database_sha256??'—'}</code></dd><dt>SHA256 SBOM</dt><dd><code>{job.input_artifact_sha256??(job.diagnostic_code==='dependency_empty'?'Не передан из-за пустого перечня компонентов':'SBOM не получен')}</code></dd></dl></details>}{job.diagnostic_code&&<p className="notice">{job.diagnostic_code==='dependency_empty'?'SBOM не содержит распознанных компонентов. Проверка уязвимостей не выполнялась.':databaseMessage(job.diagnostic_code)??'Зависимость задания недоступна · '+job.diagnostic_code}</p>}{job.attempts.length?job.attempts.map(attempt=><div className="attempt-card" key={attempt.id}><h4>Попытка {attempt.attempt_number}</h4>
+ <p className="muted">{job.depends_on&&<>Зависит от задания <code>{jobs.data?.results.find(parent=>parent.id===job.depends_on)?.scanner??job.depends_on}</code>. </>}Попытки: {job.attempts.length} из {job.max_attempts}. Автоповтор возможен только при потере lease до дедлайна.</p>{job.scanner==='grype'&&<details><summary>База и входной SBOM</summary><dl><dt>Дата базы</dt><dd>{timestamp(job.scanner_profile.database_built_at)}</dd><dt>Версия базы</dt><dd>{job.scanner_profile.database_schema??'—'}</dd><dt>SHA256 базы</dt><dd><code>{job.scanner_profile.database_sha256??'—'}</code></dd><dt>SHA256 SBOM</dt><dd><code>{job.input_artifact_sha256??(job.diagnostic_code==='dependency_empty'?'Не передан из-за пустого перечня компонентов':'SBOM не получен')}</code></dd></dl></details>}
+ {job.diagnostic_code&&<p className="notice">{jobDiagnosticMessage(job.diagnostic_code)??'Причина не указана.'}</p>}
+ {job.attempts.length?job.attempts.map(attempt=><div className="attempt-card" key={attempt.id}><h4>Попытка {attempt.attempt_number}</h4>
  <ScannerActivity scanner={job.scanner} attempt={attempt}/>
  {job.scanner==='semgrep'&&attempt.status==='succeeded'&&attempt.semgrep_coverage&&<p className="muted">{semgrepSummary(attempt.semgrep_coverage)}</p>}
  <dl><dt>Попытка</dt><dd><code>{attempt.id}</code></dd><dt>Состояние попытки</dt><dd>{attemptLabels[attempt.status]??attempt.status}</dd><dt>Код завершения</dt><dd>{attempt.exit_code??'—'}</dd><dt>Предельное время</dt><dd>{timestamp(attempt.hard_deadline)}</dd></dl>{attempt.report_id&&<a href={'/api/v1/artifacts/'+attempt.report_id+'/download'} download>{job.scanner==='codeql'?'Скачать SARIF':'Скачать отчёт'}</a>}{attempt.diagnostic_code&&<p className="notice">{attempt.diagnostic_code.startsWith('codeql_uncovered:')?'Частичное покрытие CodeQL. Пропущены языки '+attempt.diagnostic_code.slice('codeql_uncovered:'.length):<>{diagnosticMessage(job,attempt)??diagnostics[attempt.diagnostic_code]??'Диагностика исполнителя'} <code>{attempt.diagnostic_code}</code></>}</p>}</div>):<p className="muted">{job.status==='skipped'?'Задание пропущено без запуска сканера.'

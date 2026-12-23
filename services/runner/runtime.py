@@ -17,6 +17,13 @@ from scanners.adapters.semgrep.languages import supported as semgrep_source
 from scanners.adapters.semgrep.parser import MAX_REPORT, RULES
 from services.containers import process as subprocess
 
+_REPORT_FORMAT_ERRORS = {
+    "report_too_large": "report_too_large",
+    "checkov_scan_incomplete": "report_incomplete",
+    "incomplete_check_list": "report_incomplete",
+    "unknown_check_file": "report_unknown_file",
+}
+
 
 class ReportDelivery:
     """Keep a verified process exit separate from later handling of the report."""
@@ -24,30 +31,47 @@ class ReportDelivery:
     def __init__(self, job, api):
         self.api = api
         self.supported = job.get("report_diagnostics") is True
+        self.detailed = job.get("report_diagnostics_v2") is True
         self.exit_code = None
-        self.uploading = False
+        self.stage = "prepare"
 
     def exited(self, code):
         if type(code) is not int or not -255 <= code <= 255:
             raise RuntimeError("Invalid scanner exit code")
         self.exit_code = code
+        self.stage = "collect"
 
     def upload(self, data):
-        self.uploading = True
+        self.stage = "upload"
         self.api.report(data)
+
+    def _issue(self, error):
+        if self.stage == "upload":
+            if isinstance(error, urllib.error.HTTPError) and error.code in {400, 413, 422}:
+                return f"report_rejected_{error.code}" if self.detailed else "report_rejected"
+            return "report_upload_failed"
+        if isinstance(error, json.JSONDecodeError):
+            return "report_invalid_json"
+        if self.detailed:
+            if self.stage == "collect":
+                return "report_collection_failed"
+            if self.stage == "redact":
+                return "report_redaction_failed"
+            if self.stage == "format" and isinstance(error, (ValueError, KeyError, TypeError)):
+                # Only translate exact internal reason codes. No files, command
+                # arguments, HTTP bodies or exception details leave the runner.
+                if type(error) is ValueError and len(error.args) == 1 and type(error.args[0]) is str:
+                    return _REPORT_FORMAT_ERRORS.get(error.args[0], "report_format_invalid")
+                return "report_format_invalid"
+            if self.stage == "package":
+                return "report_packaging_failed"
+        return "report_preparation_failed"
 
     def failure(self, error):
         # Old APIs require exactly two fields. Never transmit exceptions or raw output.
         outcome = {"outcome": "failed", "exit_code": self.exit_code}
         if self.supported:
-            if self.uploading:
-                rejected = isinstance(error, urllib.error.HTTPError) and error.code in {400, 413, 422}
-                reason = "report_rejected" if rejected else "report_upload_failed"
-            elif isinstance(error, json.JSONDecodeError):
-                reason = "report_invalid_json"
-            else:
-                reason = "report_preparation_failed"
-            outcome["report_issue"] = reason
+            outcome["report_issue"] = self._issue(error)
         return outcome
 
 
@@ -458,10 +482,12 @@ class Runtime:
                     if job["profile"].get("id") == "osv-offline-lockfiles-v2"
                     else b""
                 )
+                delivery.stage = "format"
                 safe = source_runtime.collect(
                     job, raw, scanner_exit, diagnostics,
                     selected=workspace / "selected", go_resolution=go_resolution,
                 )
+                delivery.stage = "package"
                 if job["scanner"] == "osv" and (go_resolution or go_failures):
                     data = json.loads(safe)
                     data["go_resolution"] = go_resolution
@@ -477,8 +503,9 @@ class Runtime:
                 report = command(
                     ["exec", name, "cat" if is_trivy else "/busybox/cat", "/output/report.json"]
                 )
+                delivery.stage = "format"
                 if len(report) > MAX_REPORT:
-                    raise RuntimeError("Report size exceeded")
+                    raise ValueError("report_too_large")
                 if job.get("scanner") == "syft":
                     document = json.loads(report)
                     properties = document.setdefault("metadata", {}).setdefault("properties", [])
@@ -497,6 +524,7 @@ class Runtime:
                 if is_trivy:
                     from scanners.adapters.trivy.runtime import envelope
 
+                    delivery.stage = "package"
                     trivy_database(job["profile"], job["database_path"])
                     report = envelope(report, archive.read_bytes(), job["profile"])
                 delivery.upload(report)
@@ -507,6 +535,7 @@ class Runtime:
                 from scanners.adapters.gitleaks.parser import redact
 
                 raw = command(["exec", name, "cat", "/output/report.json"])
+                delivery.stage = "redact"
                 key = api.call("redaction-key", {})
                 safe = redact(
                     raw,
@@ -515,6 +544,7 @@ class Runtime:
                     key["key_id"],
                     job["profile"]["scanner_version"],
                 )
+                delivery.stage = "package"
                 if bool(json.loads(safe)["findings"]) != (scanner_exit == 10):
                     raise RuntimeError("Scanner exit/report mismatch")
                 del raw, key
@@ -527,7 +557,7 @@ class Runtime:
             delivery.upload(report)
             return {"outcome": "completed", "exit_code": scanner_exit}
         except Exception as error:
-            if delivery.exit_code is None and not delivery.uploading:
+            if delivery.exit_code is None and delivery.stage != "upload":
                 raise
             return delivery.failure(error)
         finally:

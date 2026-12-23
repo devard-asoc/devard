@@ -40,12 +40,13 @@ from .models import (
 from .profile import database_expiry
 from .sast_policy import SCANNERS as SAST_SCANNERS
 from .sast_policy import card_severity, semgrep_rating
+from .scan_log_codes_v3 import RUNNER_REPORT_DETAILS
 from .services import Conflict, authorize
 from .storage import MAX_REPORT, MAX_SOURCE, read_bytes, seekable, store
 
 ACTIVE_ATTEMPTS = {"leased", "running", "collecting"}
 TERMINAL = {"completed", "partial", "failed", "cancelled", "timed_out"}
-REPORT_ISSUES = frozenset({
+REPORT_ISSUES = RUNNER_REPORT_DETAILS | frozenset({
     "report_invalid_json", "report_preparation_failed", "report_upload_failed", "report_rejected",
 })
 
@@ -171,6 +172,7 @@ def lease(
             "scanner": job.scanner,
             "attempt_number": attempt.attempt_number,
             "report_diagnostics": True,
+            "report_diagnostics_v2": True,
             "input_kind": "sbom" if job.input_artifact_id else "zip",
             "input_sha256": job.input_artifact.sha256
             if job.input_artifact_id
@@ -331,6 +333,9 @@ def finalize(attempt_id, payload):
         diagnostic = payload.get("report_issue", "")
         if outcome == "completed":
             event(run, "processing")
+            # Only checks here can identify a specific failure. Parser and storage
+            # exception messages may contain private data or resemble these codes.
+            failure_code = "report_validation_failed"
             try:
                 valid_exit_codes = {
                     "gitleaks": (0, 10),
@@ -340,10 +345,19 @@ def finalize(attempt_id, payload):
                     "trivy": (0,),
                     "osv": (0, 1, 128),
                 }.get(attempt.job.scanner, (0, 1))
-                if not artifact or payload["exit_code"] not in valid_exit_codes:
+                if not artifact:
+                    failure_code = "report_missing"
                     raise ParseError("execution_error")
-                report = read_bytes(artifact.object_key, MAX_REPORT)
+                if payload["exit_code"] not in valid_exit_codes:
+                    failure_code = "report_exit_unexpected"
+                    raise ParseError("execution_error")
+                try:
+                    report = read_bytes(artifact.object_key, MAX_REPORT)
+                except (OSError, ValueError):
+                    failure_code = "report_read_failed"
+                    raise
                 if hashlib.sha256(report).hexdigest() != artifact.sha256:
+                    failure_code = "report_hash_mismatch"
                     raise ParseError("report_hash")
                 if attempt.job.scanner == "semgrep":
                     if attempt.job.profile.get("rules_sha256") != POLICY_SHA256:
@@ -379,6 +393,7 @@ def finalize(attempt_id, payload):
                         project_key(run.project_id)["key_id"],
                     )
                     if bool(parsed) != (payload["exit_code"] == 10):
+                        failure_code = "report_exit_mismatch"
                         raise ParseError("exit_report_mismatch")
                 elif attempt.job.scanner == "codeql":
                     from .codeql_ci import parse_report, uncovered_languages
@@ -395,8 +410,11 @@ def finalize(attempt_id, payload):
                         or parsed
                         or coverage != "complete"
                     ):
+                        if parsed:
+                            failure_code = "report_exit_mismatch"
                         raise ParseError("unverified_empty_inventory")
                     if bool(parsed) != (payload["exit_code"] == 1):
+                        failure_code = "report_exit_mismatch"
                         raise ParseError("exit_report_mismatch")
                 elif attempt.job.scanner == "syft":
                     from scanners.adapters.syft.parser import parse as parse_sbom
@@ -420,6 +438,7 @@ def finalize(attempt_id, payload):
                         job_id=attempt.job.depends_on_id, artifact_id=attempt.job.input_artifact_id
                     ).first()
                     if sbom is None:
+                        failure_code = "dependency_artifact_missing"
                         raise ParseError("dependency_artifact_missing")
                     components = list(sbom.components.values("ref", "name", "version", "purl"))
                     parsed, coverage = parse_vulnerabilities(
@@ -439,7 +458,7 @@ def finalize(attempt_id, payload):
             except (ParseError, OSError, ValueError, zipfile.BadZipFile):
                 outcome = "failed"
                 parsed, coverage = [], "error"
-                diagnostic = "report_validation_failed"
+                diagnostic = failure_code
         Project.objects.select_for_update().get(id=run.project_id)
         identities = Counter((x["rule_id"], x["path"], x["context_sha256"]) for x in parsed)
         for item in parsed:

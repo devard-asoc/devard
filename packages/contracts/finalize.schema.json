@@ -14,7 +14,17 @@
         "report_invalid_json",
         "report_preparation_failed",
         "report_upload_failed",
-        "report_rejected"
+        "report_rejected",
+        "report_rejected_400",
+        "report_rejected_413",
+        "report_rejected_422",
+        "report_collection_failed",
+        "report_format_invalid",
+        "report_redaction_failed",
+        "report_packaging_failed",
+        "report_incomplete",
+        "report_unknown_file",
+        "report_too_large"
       ]
     },
     "outcome": {

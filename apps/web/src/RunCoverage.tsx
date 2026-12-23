@@ -1,6 +1,7 @@
 import {terminal, type JobList, type Run} from './api';
 import type {Attempt, SBOMSummary, SemgrepCoverage} from '../../../packages/contracts/client';
 import {progressLabel} from './ScannerActivity';
+import {reportMessage} from './reportDiagnostics';
 
 type CoverageJob = Pick<JobList['results'][number], 'id' | 'scanner' | 'status' | 'coverage' | 'diagnostic_code' | 'attempt'>
   & Partial<Pick<JobList['results'][number], 'scanner_profile' | 'depends_on'>>;
@@ -49,21 +50,26 @@ export function semgrepSummary(data: SemgrepCoverage) {
     `Ошибок — ${data.error_count}, из них при разборе файлов — ${data.parse_error_count}.`;
 }
 
-export function databaseMessage(code: string) {
-  if (code === 'database_expired') return 'Срок действия базы истёк в очереди. Задание не выдано исполнителю.';
-  if (code === 'database_timestamp_invalid') return 'Дата базы недоступна или некорректна. Задание не выдано исполнителю.';
-  return null;
+export function jobDiagnosticMessage(code: string) {
+  switch (code) {
+    case 'database_expired': return 'Срок действия базы истёк в очереди. Задание не выдано исполнителю.';
+    case 'database_timestamp_invalid': return 'Дата базы недоступна или некорректна. Задание не выдано исполнителю.';
+    case 'dependency_empty': return 'SBOM не содержит распознанных компонентов. Проверка уязвимостей не выполнялась.';
+    case 'dependency_failed': return 'Предыдущее задание завершилось без результата.';
+    case 'dependency_artifact_missing': return 'Не получен отчёт предыдущего задания.';
+    case 'dependency_invalid': return 'Связь между заданиями некорректна.';
+    default: return reportMessage(code);
+  }
 }
 
 // Interpret legacy runner_error only for the matching scanner and failed attempt.
 export function diagnosticMessage(job: CoverageJob, attempt: Attempt) {
   if (attempt.status !== 'failed') return null;
-  switch (attempt.diagnostic_code) {
-    case 'report_invalid_json': return 'При подготовке отчёта не удалось прочитать JSON.';
-    case 'report_preparation_failed': return 'Исполнитель не смог подготовить отчёт для передачи в Devard.';
-    case 'report_rejected': return 'Devard отклонил отчёт при загрузке. Проверьте формат и размер отчёта.';
-    case 'report_upload_failed': return 'Исполнитель не получил подтверждение загрузки отчёта от Devard.';
+  if (attempt.diagnostic_code === 'dependency_artifact_missing') {
+    return jobDiagnosticMessage(attempt.diagnostic_code);
   }
+  const report = reportMessage(attempt.diagnostic_code);
+  if (report) return report;
   if (job.scanner === 'codeql' && (attempt.diagnostic_code === 'runner_error' ||
       attempt.diagnostic_code.startsWith('codeql_'))) {
     switch (attempt.exit_code) {
@@ -155,28 +161,25 @@ function failure(job: CoverageJob) {
 
 function failureReason(job: CoverageJob) {
   const attempt = job.attempt;
-  const database = databaseMessage(job.diagnostic_code);
-  if (database) return database;
+  const reason = jobDiagnosticMessage(job.diagnostic_code);
+  // A queue or dependency error may follow an older, unrelated attempt.
+  if (reason && !job.diagnostic_code.startsWith('report_')) return reason;
   if (job.status === 'timed_out') {
     if (attempt?.status === 'timed_out' && attempt.diagnostic_code === 'lease_expired') {
       return 'Истёк срок закрепления задания за исполнителем.';
     }
     return 'Истекло время выполнения задания.';
   }
-  if (job.diagnostic_code === 'dependency_failed') return 'Предыдущее задание завершилось без результата.';
-  if (job.diagnostic_code === 'dependency_artifact_missing') return 'Не получен отчёт предыдущего задания.';
-  if (job.diagnostic_code === 'dependency_invalid') return 'Связь между заданиями некорректна.';
   if (attempt?.status === 'failed') {
     const exit = attempt.exit_code == null ? '' : ` Код завершения процесса — ${attempt.exit_code}.`;
-    const known = diagnosticMessage(job, attempt);
+    const known = reason ?? diagnosticMessage(job, attempt);
     if (known) return known + exit;
-    switch (attempt.diagnostic_code) {
-      case 'report_validation_failed': return 'Devard не принял отчёт на этапе проверки.' + exit + ' Точная причина не записана.';
-      case 'runner_error': return 'Исполнитель сообщил об ошибке выполнения.' + exit + ' Точная причина не записана.';
+    if (attempt.diagnostic_code === 'runner_error') {
+      return 'Исполнитель сообщил об ошибке выполнения.' + exit + ' Точная причина не записана.';
     }
     return 'Задание завершилось с ошибкой.' + exit;
   }
-  return 'Задание завершилось с ошибкой.';
+  return reason ?? 'Задание завершилось с ошибкой.';
 }
 
 export function RunFailures({jobs}: {jobs: CoverageJob[]}) {

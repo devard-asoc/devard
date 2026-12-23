@@ -1,189 +1,351 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1670 1010" role="img" aria-labelledby="diagram-title diagram-desc">
-<title id="diagram-title">Devard — System Architecture</title>
-<desc id="diagram-desc">Current logical architecture. Clients connect through HTTPS to the control plane. Project-scoped workers execute static and dynamic scans. Persistent stores retain evidence, and Security Gate evaluates delivery policy.</desc>
-<style>svg{font-family:system-ui,-apple-system,Segoe UI,sans-serif} .bg{fill:var(--canvas,#f8fafc)} .zone{fill:var(--zone,#eef3f8);stroke:var(--border,#c6d2df);stroke-dasharray:6 5}.card{fill:var(--card,#fff);stroke:var(--border,#b7c6d7);stroke-width:1.3}.title{font-size:27px;font-weight:750;fill:var(--ink,#15243b)}.sub{font-size:14px;fill:var(--muted,#52647c)}.zt{font-size:12px;font-weight:750;letter-spacing:1.7px;fill:var(--muted,#52647c)}.nt{font-size:17px;font-weight:700;fill:var(--ink,#15243b)}.nb{font-size:13px;fill:var(--muted,#52647c)}.edge{fill:none;stroke:var(--line,#58748d);stroke-width:1.6;marker-end:url(#arrow)}.edge.dash{stroke-dasharray:5 4}.label{font-size:12px;fill:var(--muted,#52647c)}.accent{fill:#238d96}.node{cursor:pointer}.node:hover .card,.node:focus .card,.node.selected .card{stroke:#238d96;stroke-width:3}.node.dim{opacity:.25}</style>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="2780" style="max-width:100%;height:auto" viewBox="0 0 1920 2780" role="img" aria-labelledby="title desc">
+<title id="title">Devard ASOC · Docker architecture by OSI layer</title>
+<desc id="desc">A React client connects through Caddy to Django. PostgreSQL and SeaweedFS store data, Temporal coordinates workflows, and three runners manage twelve analysis tools. Linux can run directly on the host or in a VM.</desc>
 <defs>
-<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-<path d="M0 0 L10 5 L0 10" fill="#58748d"/>
-</marker>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}</style>
+<filter id="shadow" x="-25%" y="-30%" width="150%" height="170%"><feDropShadow dx="0" dy="2" stdDeviation="5" flood-color="#18365c" flood-opacity=".11"/></filter>
+<symbol id="browser" viewBox="0 0 32 32"><path d="M3 5H29V24H3Z M3 11H29 M7 8H8 M11 8H12 M16 24V28 M10 28H22 M12 15L9 18L12 21 M20 15L23 18L20 21 M17 14L15 21" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="proxy" viewBox="0 0 32 32"><path d="M16 2L28 7V15Q28 24 16 30Q4 24 4 15V7Z M11 14H21V22H11Z M13 14V11A3 3 0 0 1 19 11V14 M16 17V19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="container" viewBox="0 0 32 32"><path d="M16 2L29 9V23L16 30L3 23V9Z M3 9L16 16L29 9 M16 16V30 M9 6L22 13V20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="docker" viewBox="0 0 32 32"><path d="M2 18H25L30 15Q29 28 15 28Q4 28 2 18Z M5 15V11H9V15Z M12 15V11H16V15Z M19 15V11H23V15Z M12 8V4H16V8Z M10 22H11" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="db" viewBox="0 0 32 32"><path d="M3 8A13 5 0 1 1 29 8A13 5 0 1 1 3 8 M3 8V24C3 31 29 31 29 24V8 M3 16C3 23 29 23 29 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="server" viewBox="0 0 32 32"><path d="M3 3H29V10H3Z M3 13H29V20H3Z M3 23H29V30H3Z M7 6H14 M7 16H14 M7 26H14 M24 6H25 M24 16H25 M24 26H25" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="api" viewBox="0 0 32 32"><path d="M3 4H29V28H3Z M3 10H29 M7 7H8 M12 15L8 19L12 23 M20 15L24 19L20 23 M17 14L15 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="net" viewBox="0 0 32 32"><path d="M10 3H22V10H10Z M2 22H13V29H2Z M19 22H30V29H19Z M16 10V16 M7 22V16H25V22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="globe" viewBox="0 0 32 32"><path d="M2 16A14 14 0 1 1 30 16A14 14 0 1 1 2 16 M10 16A6 14 0 1 1 22 16A6 14 0 1 1 10 16 M2 16H30 M5 8H27 M5 24H27" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="link" viewBox="0 0 32 32"><path d="M12 20L20 12 M12 9L16 5A8 8 0 0 1 27 16L23 20 M20 23L16 27A8 8 0 0 1 5 16L9 12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="nic" viewBox="0 0 32 32"><path d="M2 4H30V28H2Z M7 10H25V20H20V23H12V20H7Z M12 10V14 M16 10V14 M20 10V14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="cpu" viewBox="0 0 32 32"><path d="M6 6H26V26H6Z M11 11H21V21H11Z M10 2V6 M16 2V6 M22 2V6 M10 26V30 M16 26V30 M22 26V30 M2 10H6 M2 16H6 M2 22H6 M26 10H30 M26 16H30 M26 22H30" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="ram" viewBox="0 0 32 32"><path d="M2 7H30V23H2Z M7 12V18 M13 12V18 M19 12V18 M25 12V18 M7 23V27 M13 23V27 M19 23V27 M25 23V27" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="disk" viewBox="0 0 32 32"><path d="M2 20L6 5H26L30 20V28H2Z M2 20H30 M7 24H14 M24 24H25 M9 12A7 4 0 1 1 23 12A7 4 0 1 1 9 12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="git" viewBox="0 0 32 32"><path d="M8 25V9 M8 21Q8 16 16 16Q24 16 24 9 M5 6A3 3 0 1 0 11 6A3 3 0 1 0 5 6 M21 6A3 3 0 1 0 27 6A3 3 0 1 0 21 6 M5 26A3 3 0 1 0 11 26A3 3 0 1 0 5 26" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="worker" viewBox="0 0 32 32"><path d="M27 14V6H19 M13 6H5V14 M5 18V26H13 M19 26H27V18 M12 10V22L22 16Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="file" viewBox="0 0 32 32"><path d="M6 2H18L26 10V30H6Z M18 2V10H26 M11 15H21 M11 20H21 M11 25H17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="clock" viewBox="0 0 32 32"><path d="M3 16A13 13 0 1 0 29 16A13 13 0 1 0 3 16 M16 7V16L22 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="target" viewBox="0 0 32 32"><path d="M2 16A14 14 0 1 0 30 16A14 14 0 1 0 2 16 M8 16A8 8 0 1 0 24 16A8 8 0 1 0 8 16 M16 16L28 4 M16 14V18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="key" viewBox="0 0 32 32"><path d="M4 12A8 8 0 1 0 20 12A8 8 0 1 0 4 12 M17 18L28 29 M22 23L25 20 M26 27L29 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="graph" viewBox="0 0 32 32"><path d="M4 4V27H29 M8 20L14 13L20 17L28 7" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<marker id="m245fd3" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="13" refY="7" orient="auto"><path d="M0 0L13 7L0 14Z" fill="#245fd3"/></marker>
+<marker id="m067e67" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="13" refY="7" orient="auto"><path d="M0 0L13 7L0 14Z" fill="#067e67"/></marker>
+<marker id="mb4610a" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="13" refY="7" orient="auto"><path d="M0 0L13 7L0 14Z" fill="#b4610a"/></marker>
 </defs>
-<rect width="1670" height="1010" class="bg"/>
-<text x="30" y="44" class="title">DEVARD / System Architecture</text>
-<text x="30" y="72" class="sub">AS-IS logical view · 06 December 2026 · Full Docker method uses sibling containers, without a nested VM</text>
-<rect x="20" y="105" width="250" height="490" rx="14" class="zone"/>
-<text x="38" y="128" class="zt">01 / CLIENTS</text>
-<rect x="275" y="105" width="230" height="490" rx="14" class="zone"/>
-<text x="293" y="128" class="zt">02 / INGRESS</text>
-<rect x="515" y="105" width="330" height="510" rx="14" class="zone"/>
-<text x="533" y="128" class="zt">03 / CONTROL PLANE</text>
-<rect x="870" y="105" width="380" height="655" rx="14" class="zone"/>
-<text x="888" y="128" class="zt">04 / EXECUTION</text>
-<rect x="1270" y="105" width="380" height="655" rx="14" class="zone"/>
-<text x="1288" y="128" class="zt">05 / INTEGRATIONS</text>
-<rect x="515" y="775" width="1135" height="160" rx="14" class="zone"/>
-<text x="533" y="798" class="zt">06 / STATE &amp; DECISIONS</text>
-<path d="M250 190 H270 V245 H290" class="edge "/>
-<path d="M250 340 H270 V300 H290" class="edge "/>
-<path d="M490 260 H510 V200 H535" class="edge "/>
-<path d="M680 260 V320" class="edge "/>
-<path d="M825 240 H837 V530 H825" class="edge "/>
-<path d="M825 200 H890" class="edge "/>
-<path d="M1060 260 V320" class="edge "/>
-<path d="M890 240 H880 V535 H890" class="edge "/>
-<path d="M1230 535 H1260 V405 H1290" class="edge "/>
-<path d="M1460 460 V530" class="edge "/>
-<path d="M1230 190 H1290" class="edge "/>
-<path d="M825 530 H850 V860 H890" class="edge dash"/>
-<path d="M640 580 V810" class="edge dash"/>
-<path d="M1230 865 H1290" class="edge "/>
-<path d="M1060 650 V590" class="edge dash"/>
-<path d="M145 440 V415 H285 V350 H490 V280 H555 V260" class="edge dash"/>
-<g class="node" data-node="users" id="node-users" role="button" tabindex="0" aria-label="People &amp; projects">
-<title>Users work in a project context. Local password login is the default. OIDC SSO is optional. Project permissions are additive and enforced by the API, not by hidden buttons.</title>
-<rect x="40" y="140" width="210" height="100" rx="10" class="card"/>
-<rect x="40" y="152" width="4" height="76" rx="2" class="accent"/>
-<text x="56" y="168" class="nt">People &amp; projects</text>
-<text x="56" y="192" class="nb">Browser UI · React / TypeScript</text>
-<text x="56" y="211" class="nb">Org → group → project</text>
+<rect x="0" y="0" width="1920" height="2780" rx="0" fill="#fcfdff" stroke="none" stroke-width="1.2"/>
+<g id="heading">
+<rect x="50" y="40" width="80" height="80" rx="22" fill="#142d54" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="63.0" y="53.0" width="54" height="54" color="#76e4c9"/>
+<text x="158" y="80" font-size="54" font-weight="750" fill="#142d54" text-anchor="start">Devard</text>
+<text x="369" y="80" font-size="46" font-weight="700" fill="#245fd3" text-anchor="start">Platform Architecture</text>
+<text x="160" y="119" font-size="23" font-weight="500" fill="#50647e" text-anchor="start">One Linux host    /    Docker Compose    /    3 runners    /    12 analysis tools</text>
+<path d="M1165 84h54" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1233" y="91" font-size="21" font-weight="550" fill="#142d54" text-anchor="start">Request</text>
+<path d="M1360 84h54" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="1428" y="91" font-size="21" font-weight="550" fill="#142d54" text-anchor="start">Execution</text>
+<path d="M1603 84h54" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
+<text x="1671" y="91" font-size="21" font-weight="550" fill="#142d54" text-anchor="start">Disk write</text>
 </g>
-<g class="node" data-node="ci" id="node-ci" role="button" tabindex="0" aria-label="GitLab CI/CD">
-<title>GitLab Runner executes pipeline jobs. It is separate from a Devard scanner worker. The CI client requests a check and polls the Security Gate. GitLab-side enforcement must be configured independently.</title>
-<rect x="40" y="290" width="210" height="100" rx="10" class="card"/>
-<rect x="40" y="302" width="4" height="76" rx="2" class="accent"/>
-<text x="56" y="318" class="nt">GitLab CI/CD</text>
-<text x="56" y="342" class="nb">Existing GitLab + CI runner</text>
-<text x="56" y="361" class="nb">Exact SHA / pipeline context</text>
+<g id="boundaries">
+<rect x="401" y="165" width="1470" height="2345" rx="23" fill="#f1f5fa" stroke="#142d5455" stroke-width="1.2"/>
+<use xlink:href="#server" x="425.0" y="181.0" width="32" height="32" color="#142d54"/>
+<text x="471" y="205" font-size="22" font-weight="700" fill="#142d54" text-anchor="start">PHYSICAL SERVER</text>
+<text x="1841" y="205" font-size="20" font-weight="450" fill="#50647e" text-anchor="end">AMD64 or ARM64</text>
+<rect x="422" y="229" width="1428" height="2142" rx="23" fill="#f7f6fc" stroke="#7141bc55" stroke-width="1.2"/>
+<use xlink:href="#browser" x="446.0" y="245.0" width="32" height="32" color="#7141bc"/>
+<text x="492" y="269" font-size="22" font-weight="700" fill="#7141bc" text-anchor="start">LINUX</text>
+<text x="1820" y="269" font-size="20" font-weight="450" fill="#50647e" text-anchor="end">On bare metal or in an existing virtual machine</text>
+<rect x="443" y="293" width="1386" height="1723" rx="23" fill="#f3faf9" stroke="#067e6755" stroke-width="1.2"/>
+<use xlink:href="#docker" x="467.0" y="309.0" width="32" height="32" color="#067e67"/>
+<text x="513" y="333" font-size="22" font-weight="700" fill="#067e67" text-anchor="start">DOCKER ENGINE</text>
+<text x="1799" y="333" font-size="20" font-weight="450" fill="#50647e" text-anchor="end">16 persistent containers   ·   4 initialization jobs</text>
+<rect x="50" y="165" width="307" height="2345" rx="23" fill="#eff5ff" stroke="#c8d9ef" stroke-width="1.2"/>
+<use xlink:href="#globe" x="74.0" y="183.0" width="34" height="34" color="#245fd3"/>
+<text x="121" y="208" font-size="22" font-weight="700" fill="#245fd3" text-anchor="start">EXTERNAL</text>
+<text x="75" y="272" font-size="32" font-weight="700" fill="#142d54" text-anchor="start">Clients and</text>
+<text x="75" y="310" font-size="32" font-weight="700" fill="#142d54" text-anchor="start">integrations</text>
+<text x="75" y="366" font-size="21" font-weight="450" fill="#50647e" text-anchor="start">Outside the Devard host</text>
 </g>
-<g class="node" data-node="idp" id="node-idp" role="button" tabindex="0" aria-label="Identity provider">
-<title>Devard validates state, nonce, issuer and ID-token claims. Identities bind to issuer + subject, never automatically to a matching email. SSO does not grant project permissions.</title>
-<rect x="40" y="440" width="210" height="100" rx="10" class="card"/>
-<rect x="40" y="452" width="4" height="76" rx="2" class="accent"/>
-<text x="56" y="468" class="nt">Identity provider</text>
-<text x="56" y="492" class="nb">Optional external OIDC</text>
-<text x="56" y="511" class="nb">Authorization code + PKCE</text>
+<g id="control-plane">
+<text x="478" y="415" font-size="29" font-weight="700" fill="#245fd3" text-anchor="start">01</text>
+<text x="543" y="415" font-size="31" font-weight="700" fill="#142d54" text-anchor="start">Request and data flow</text>
+<rect x="1524" y="385" width="249" height="38" rx="10" fill="#245fd3" stroke="none" stroke-width="1.2"/>
+<text x="1648.5" y="411" font-size="19" font-weight="700" fill="white" text-anchor="middle">L7   ·   Application</text>
+<rect x="68" y="460" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="482" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#browser" x="95.0" y="492.0" width="36" height="36" color="#245fd3"/>
+<text x="157" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Browser</text>
+<text x="157" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">React · TypeScript</text>
+<rect x="478" y="460" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="482" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="505.0" y="492.0" width="36" height="36" color="#245fd3"/>
+<text x="567" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Caddy · web</text>
+<text x="567" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">TLS, web UI and API</text>
+<rect x="963" y="460" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="980" y="482" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#api" x="990.0" y="492.0" width="36" height="36" color="#245fd3"/>
+<text x="1052" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Django REST API</text>
+<text x="1052" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Uvicorn · RBAC · Gate</text>
+<rect x="1453" y="460" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1470" y="482" width="56" height="56" rx="15" fill="#b4610a10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#db" x="1480.0" y="492.0" width="36" height="36" color="#b4610a"/>
+<text x="1542" y="504" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">PostgreSQL 16</text>
+<text x="1542" y="533" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Devard and Temporal</text>
+<rect x="68" y="636" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="658" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#git" x="95.0" y="668.0" width="36" height="36" color="#7141bc"/>
+<text x="157" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">GitLab</text>
+<text x="157" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Repository</text>
+<rect x="478" y="636" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="658" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#file" x="505.0" y="668.0" width="36" height="36" color="#7141bc"/>
+<text x="567" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Fetcher</text>
+<text x="567" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Snapshot by SHA</text>
+<rect x="963" y="636" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="980" y="658" width="56" height="56" rx="15" fill="#b4610a10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="990.0" y="668.0" width="36" height="36" color="#b4610a"/>
+<text x="1052" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Objects · Caddy</text>
+<text x="1052" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">S3 gateway</text>
+<rect x="1453" y="636" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1470" y="658" width="56" height="56" rx="15" fill="#b4610a10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#container" x="1480.0" y="668.0" width="36" height="36" color="#b4610a"/>
+<text x="1542" y="680" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">SeaweedFS</text>
+<text x="1542" y="709" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Source and reports</text>
+<rect x="478" y="790" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#net" x="505.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="567" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Orchestrator</text>
+<text x="567" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Code analysis steps</text>
+<rect x="963" y="790" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="980" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#clock" x="990.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="1052" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Temporal</text>
+<text x="1052" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">History in PostgreSQL</text>
+<rect x="1453" y="790" width="320" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1470" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#graph" x="1480.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="1542" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Metrics</text>
+<text x="1542" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">DB → devard.prom</text>
+<path d="M340 510H476" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<rect x="350.0" y="473" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="408.0" y="495" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTPS 443</text>
+<path d="M799 510H961" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="880.0" y="495" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTP 8000</text>
+<path d="M1284 510H1451" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1367.5" y="495" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">SQL / TLS 5432</text>
+<path d="M477 686H341" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<rect x="351.0" y="649" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="409.0" y="671" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTP(S)</text>
+<path d="M799 686H961" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="880.0" y="671" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTPS 8333</text>
+<path d="M1284 686H1451" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1367.5" y="671" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTP 8333</text>
+<path d="M799 840H961" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="880.0" y="825" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">gRPC 7233</text>
+<path d="M1123 561V634" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<text x="1140" y="605" font-size="18" font-weight="650" fill="#245fd3" text-anchor="start">HTTPS 8333</text>
+<rect x="68" y="790" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="812" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#key" x="95.0" y="822.0" width="36" height="36" color="#7141bc"/>
+<text x="157" y="834" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">SSO</text>
+<text x="157" y="863" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Sign in with OIDC</text>
+<text x="203" y="931" font-size="20" font-weight="450" fill="#50647e" text-anchor="middle">Optional for Django API</text>
+<path d="M1774 510H1801V2440H1748" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
+<path d="M1774 686H1801" fill="none" stroke="#b4610a" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mb4610a)" stroke-dasharray="6 5"/>
+<g transform="translate(1801 1550) rotate(-90)">
+<rect x="-184" y="-17" width="368" height="34" rx="9" fill="#fff5e6" stroke="#ebd2b3" stroke-width="1.2"/>
+<text x="0" y="7" font-size="20" font-weight="600" fill="#b4610a" text-anchor="middle">Docker volumes → Linux FS → disk</text>
 </g>
-<g class="node" data-node="edge" id="node-edge" role="button" tabindex="0" aria-label="HTTPS ingress">
-<title>Public ingress serves the static web application and proxies API requests. PostgreSQL, Temporal and object storage are not published as public services.</title>
-<rect x="290" y="220" width="200" height="110" rx="10" class="card"/>
-<rect x="290" y="232" width="4" height="86" rx="2" class="accent"/>
-<text x="306" y="248" class="nt">HTTPS ingress</text>
-<text x="306" y="272" class="nb">Caddy · UI + /api</text>
-<text x="306" y="291" class="nb">TLS · same-origin sessions</text>
 </g>
-<g class="node" data-node="api" id="node-api" role="button" tabindex="0" aria-label="Devard API">
-<title>The control plane validates permissions and revisions, captures exact source or target identity, ingests bounded reports, normalizes findings and evaluates policy. It has no Docker socket.</title>
-<rect x="535" y="140" width="290" height="120" rx="10" class="card"/>
-<rect x="535" y="152" width="4" height="96" rx="2" class="accent"/>
-<text x="551" y="168" class="nt">Devard API</text>
-<text x="551" y="192" class="nb">Django / DRF · ASGI</text>
-<text x="551" y="211" class="nb">RBAC · audit · approval</text>
-<text x="551" y="230" class="nb">Findings · Gate · integrations</text>
+<g id="execution">
+<path d="M478 935L1773 935" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="478" y="997" font-size="29" font-weight="700" fill="#245fd3" text-anchor="start">02</text>
+<text x="543" y="997" font-size="31" font-weight="700" fill="#142d54" text-anchor="start">Runners and scanners</text>
+<text x="1773" y="995" font-size="22" font-weight="500" fill="#50647e" text-anchor="end">The API assigns jobs. Runners return reports.</text>
+<rect x="68" y="1032" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="1054" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="95.0" y="1064.0" width="36" height="36" color="#245fd3"/>
+<text x="157" y="1076" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">GitLab Runner</text>
+<text x="157" y="1105" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">CI trigger</text>
+<path d="M340 1082H476" fill="none" stroke="#245fd3" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m245fd3)"/>
+<rect x="350.0" y="1045" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="408.0" y="1067" font-size="18" font-weight="650" fill="#245fd3" text-anchor="middle">HTTPS 443</text>
+<rect x="478" y="1032" width="1295" height="100" rx="18" fill="#142d54" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#proxy" x="505.0" y="1060.0" width="44" height="44" color="#85ecd5"/>
+<text x="570" y="1075" font-size="27" font-weight="700" fill="white" text-anchor="start">Caddy → Django API</text>
+<text x="570" y="1106" font-size="21" font-weight="450" fill="#d9e8ff" text-anchor="start">HTTPS 443  ·  Job assignment and report upload</text>
+<text x="1746" y="1076" font-size="23" font-weight="650" fill="white" text-anchor="end">Runner protocol</text>
+<text x="1746" y="1106" font-size="20" font-weight="450" fill="#d9e8ff" text-anchor="end">Heartbeats and job leases</text>
+<path d="M684.5 1190V1135" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="478" y="1192" width="413" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="495" y="1214" width="56" height="56" rx="15" fill="#067e6710" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="505.0" y="1224.0" width="36" height="36" color="#067e67"/>
+<text x="567" y="1236" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">dast-runner</text>
+<text x="567" y="1265" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Applications and APIs</text>
+<path d="M684.5 1293V1367" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="698.5" y="1337" font-size="18" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
+<rect x="478" y="1369" width="413" height="318" rx="17" fill="white" stroke="#067e6768" stroke-width="1.2"/>
+<use xlink:href="#container" x="499.5" y="1393.5" width="31" height="31" color="#067e67"/>
+<text x="543" y="1417" font-size="23" font-weight="700" fill="#067e67" text-anchor="start">3 dynamic scanners</text>
+<path d="M500 1440L869 1440" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="501" y="1472" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">OWASP ZAP</text>
+<text x="868" y="1472" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Web apps</text>
+<text x="501" y="1520" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Nuclei</text>
+<text x="868" y="1520" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Templates</text>
+<text x="501" y="1568" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Nikto</text>
+<text x="868" y="1568" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Web servers</text>
+<rect x="493" y="1629" width="383" height="43" rx="9" fill="#067e670f" stroke="none" stroke-width="1.2"/>
+<text x="684.5" y="1658" font-size="20" font-weight="650" fill="#067e67" text-anchor="middle">Approved targets only</text>
+<path d="M1125.5 1190V1135" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="919" y="1192" width="413" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="936" y="1214" width="56" height="56" rx="15" fill="#245fd310" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="946.0" y="1224.0" width="36" height="36" color="#245fd3"/>
+<text x="1008" y="1236" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">static-runner</text>
+<text x="1008" y="1265" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Code and dependencies</text>
+<path d="M1125.5 1293V1367" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="1139.5" y="1337" font-size="18" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
+<rect x="919" y="1369" width="413" height="318" rx="17" fill="white" stroke="#245fd368" stroke-width="1.2"/>
+<use xlink:href="#container" x="940.5" y="1393.5" width="31" height="31" color="#245fd3"/>
+<text x="984" y="1417" font-size="23" font-weight="700" fill="#245fd3" text-anchor="start">8 static analysis tools</text>
+<path d="M941 1440L1310 1440" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="942" y="1472" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Semgrep · CodeQL</text>
+<text x="1309" y="1472" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Code</text>
+<text x="942" y="1506" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Gitleaks</text>
+<text x="1309" y="1506" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Secrets</text>
+<text x="942" y="1540" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Syft · Grype</text>
+<text x="1309" y="1540" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">SBOM and risks</text>
+<text x="942" y="1574" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Trivy · OSV-Scanner</text>
+<text x="1309" y="1574" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">Packages</text>
+<text x="942" y="1608" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">Checkov</text>
+<text x="1309" y="1608" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">IaC</text>
+<rect x="934" y="1629" width="383" height="43" rx="9" fill="#245fd30f" stroke="none" stroke-width="1.2"/>
+<text x="1125.5" y="1658" font-size="20" font-weight="650" fill="#245fd3" text-anchor="middle">No network access</text>
+<path d="M1566.5 1190V1135" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="1360" y="1192" width="413" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="1377" y="1214" width="56" height="56" rx="15" fill="#7141bc10" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#worker" x="1387.0" y="1224.0" width="36" height="36" color="#7141bc"/>
+<text x="1449" y="1236" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">sonar-runner</text>
+<text x="1449" y="1265" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">Analysis by commit SHA</text>
+<path d="M1566.5 1293V1367" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<text x="1580.5" y="1337" font-size="18" font-weight="650" fill="#067e67" text-anchor="start">Docker socket</text>
+<rect x="1360" y="1369" width="413" height="318" rx="17" fill="white" stroke="#7141bc68" stroke-width="1.2"/>
+<use xlink:href="#container" x="1381.5" y="1393.5" width="31" height="31" color="#7141bc"/>
+<text x="1425" y="1417" font-size="23" font-weight="700" fill="#7141bc" text-anchor="start">SonarScanner</text>
+<path d="M1382 1440L1751 1440" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="1383" y="1472" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">SonarQube</text>
+<text x="1750" y="1472" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">HTTP 9000</text>
+<text x="1383" y="1520" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">PostgreSQL</text>
+<text x="1750" y="1520" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">JDBC 5432</text>
+<text x="1383" y="1568" font-size="21" font-weight="600" fill="#142d54" text-anchor="start">sonar-gateway</text>
+<text x="1750" y="1568" font-size="19" font-weight="400" fill="#50647e" text-anchor="end">HTTPS 19090</text>
+<rect x="1375" y="1629" width="383" height="43" rx="9" fill="#7141bc0f" stroke="none" stroke-width="1.2"/>
+<text x="1566.5" y="1658" font-size="20" font-weight="650" fill="#7141bc" text-anchor="middle">API reads via gateway</text>
+<rect x="68" y="1474" width="271" height="100" rx="17" fill="white" stroke="#d8e2ee" stroke-width="1.2" filter="url(#shadow)"/>
+<rect x="85" y="1496" width="56" height="56" rx="15" fill="#067e6710" stroke="none" stroke-width="1.2"/>
+<use xlink:href="#target" x="95.0" y="1506.0" width="36" height="36" color="#067e67"/>
+<text x="157" y="1518" font-size="25" font-weight="700" fill="#142d54" text-anchor="start">Application</text>
+<text x="157" y="1547" font-size="19" font-weight="450" fill="#50647e" text-anchor="start">DAST target</text>
+<path d="M477 1524H341" fill="none" stroke="#067e67" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m067e67)"/>
+<rect x="351.0" y="1487" width="116" height="31" rx="8" fill="white" stroke="none" stroke-width="1.2"/>
+<text x="409.0" y="1509" font-size="18" font-weight="650" fill="#067e67" text-anchor="middle">HTTP(S)</text>
+<use xlink:href="#clock" x="485.5" y="1714.5" width="33" height="33" color="#067e67"/>
+<text x="535" y="1739" font-size="23" font-weight="700" fill="#142d54" text-anchor="start">Executor Watchdog</text>
+<text x="785" y="1739" font-size="22" font-weight="450" fill="#50647e" text-anchor="start">Removes expired job containers through Docker Engine.</text>
 </g>
-<g class="node" data-node="orchestrator" id="node-orchestrator" role="button" tabindex="0" aria-label="Orchestration">
-<title>Temporal executes deterministic scan workflows. Activities advance database-backed run state; scanner workers authenticate, lease jobs, heartbeat and submit results through the API.</title>
-<rect x="535" y="320" width="290" height="100" rx="10" class="card"/>
-<rect x="535" y="332" width="4" height="76" rx="2" class="accent"/>
-<text x="551" y="348" class="nt">Orchestration</text>
-<text x="551" y="372" class="nb">Temporal workflow + activities</text>
-<text x="551" y="391" class="nb">Run IDs / states, not source code</text>
+<g id="layers">
+<text x="478" y="1821" font-size="29" font-weight="700" fill="#245fd3" text-anchor="start">03</text>
+<text x="543" y="1821" font-size="31" font-weight="700" fill="#142d54" text-anchor="start">Networking and storage</text>
+<text x="75" y="1821" font-size="29" font-weight="700" fill="#142d54" text-anchor="start">Client</text>
+<path d="M72 1838L334 1838" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">JSON · UTF-8</text>
+<text x="76" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">HTTPS and TLS</text>
+<path d="M478 1838L1772 1838" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="1854" width="54" height="54" rx="14" fill="#7141bc" stroke="none" stroke-width="1.2"/>
+<text x="505" y="1890" font-size="23" font-weight="700" fill="white" text-anchor="middle">L6</text>
+<text x="547" y="1889" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Presentation</text>
+<text x="783" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Request security</text>
+<text x="783" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Caddy terminates TLS</text>
+<text x="1144" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Data format</text>
+<text x="1144" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">REST / JSON · SSE</text>
+<text x="1482" y="1878" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Internal TLS</text>
+<text x="1482" y="1907" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">PostgreSQL and S3 gateway</text>
+<path d="M72 1928L334 1928" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Django session</text>
+<text x="76" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Cookie and CSRF</text>
+<path d="M478 1928L1772 1928" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="1944" width="54" height="54" rx="14" fill="#067e67" stroke="none" stroke-width="1.2"/>
+<text x="505" y="1980" font-size="23" font-weight="700" fill="white" text-anchor="middle">L5</text>
+<text x="547" y="1979" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Session</text>
+<text x="783" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Sign-in</text>
+<text x="783" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Password or OIDC</text>
+<text x="1144" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Runner connection</text>
+<text x="1144" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Heartbeat and lease</text>
+<text x="1482" y="1968" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Scan events</text>
+<text x="1482" y="1997" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">SSE and API polling</text>
+<path d="M72 2037L334 2037" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">TCP 443</text>
+<text x="76" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">HTTPS to Caddy</text>
+<rect x="478" y="2053" width="54" height="54" rx="14" fill="#245fd3" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2089" font-size="23" font-weight="700" fill="white" text-anchor="middle">L4</text>
+<text x="547" y="2088" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Transport</text>
+<text x="783" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Host ports</text>
+<text x="783" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">TCP 80 / 443 · UDP 443</text>
+<text x="1144" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Internal ports</text>
+<text x="1144" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">API 8000 · Temporal 7233</text>
+<text x="1482" y="2077" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Storage</text>
+<text x="1482" y="2106" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">SQL 5432 · S3 8333</text>
+<path d="M72 2147L334 2147" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Client IP</text>
+<text x="76" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Devard DNS name</text>
+<path d="M478 2147L1772 2147" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="2163" width="54" height="54" rx="14" fill="#7141bc" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2199" font-size="23" font-weight="700" fill="white" text-anchor="middle">L3</text>
+<text x="547" y="2198" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Network</text>
+<text x="783" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Docker networks</text>
+<text x="783" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">backend · outbound · storage</text>
+<text x="1144" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Sonar network</text>
+<text x="1144" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">devard-sonar-internal</text>
+<text x="1482" y="2187" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Network access</text>
+<text x="1482" y="2216" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">By job type</text>
+<path d="M72 2257L334 2257" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Wi-Fi / Ethernet</text>
+<text x="76" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Client adapter</text>
+<path d="M478 2257L1772 2257" stroke="#d8e2ee" stroke-width="1.6"/>
+<rect x="478" y="2273" width="54" height="54" rx="14" fill="#067e67" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2309" font-size="23" font-weight="700" fill="white" text-anchor="middle">L2</text>
+<text x="547" y="2308" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Data link</text>
+<text x="783" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Linux interface</text>
+<text x="783" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">vNIC in a VM</text>
+<text x="1144" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Linux bridge</text>
+<text x="1144" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Compose bridges</text>
+<text x="1482" y="2297" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">veth pairs</text>
+<text x="1482" y="2326" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Container network links</text>
+<path d="M72 2397L334 2397" stroke="#d8e2ee" stroke-width="1.6"/>
+<text x="76" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">PC or phone</text>
+<text x="76" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Client device</text>
+<rect x="478" y="2413" width="54" height="54" rx="14" fill="#b4610a" stroke="none" stroke-width="1.2"/>
+<text x="505" y="2449" font-size="23" font-weight="700" fill="white" text-anchor="middle">L1</text>
+<text x="547" y="2448" font-size="21" font-weight="650" fill="#142d54" text-anchor="start">Physical</text>
+<text x="783" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Network card</text>
+<text x="783" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Host interface</text>
+<text x="1144" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">CPU and memory</text>
+<text x="1144" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Services and scans</text>
+<text x="1482" y="2437" font-size="22" font-weight="650" fill="#142d54" text-anchor="start">Host disks</text>
+<text x="1482" y="2466" font-size="20" font-weight="450" fill="#50647e" text-anchor="start">Databases and files</text>
 </g>
-<g class="node" data-node="fetcher" id="node-fetcher" role="button" tabindex="0" aria-label="Source fetcher">
-<title>A dedicated fetcher retrieves approved source revisions. Import preserves exact SHA and repository context. Source credentials stay separate from scanner jobs.</title>
-<rect x="535" y="480" width="290" height="100" rx="10" class="card"/>
-<rect x="535" y="492" width="4" height="76" rx="2" class="accent"/>
-<text x="551" y="508" class="nt">Source fetcher</text>
-<text x="551" y="532" class="nb">Approved GitLab credential</text>
-<text x="551" y="551" class="nb">Archive → immutable snapshot</text>
+<g id="steps">
+<text x="55" y="2587" font-size="34" font-weight="700" fill="#142d54" text-anchor="start">How a commit is checked</text>
+<rect x="55" y="2630" width="50" height="50" rx="25" fill="#245fd3" stroke="none" stroke-width="1.2"/>
+<text x="80" y="2664" font-size="25" font-weight="700" fill="white" text-anchor="middle">1</text>
+<text x="125" y="2665" font-size="26" font-weight="700" fill="#142d54" text-anchor="start">Select a revision</text>
+<text x="125" y="2705" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">A user or CI selects a commit.</text>
+<text x="125" y="2737" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">Fetcher saves a snapshot by SHA.</text>
+<rect x="665" y="2630" width="50" height="50" rx="25" fill="#067e67" stroke="none" stroke-width="1.2"/>
+<text x="690" y="2664" font-size="25" font-weight="700" fill="white" text-anchor="middle">2</text>
+<text x="735" y="2665" font-size="26" font-weight="700" fill="#142d54" text-anchor="start">Run the tools</text>
+<text x="735" y="2705" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">A runner starts temporary containers</text>
+<text x="735" y="2737" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">and sends reports to the API.</text>
+<rect x="1275" y="2630" width="50" height="50" rx="25" fill="#7141bc" stroke="none" stroke-width="1.2"/>
+<text x="1300" y="2664" font-size="25" font-weight="700" fill="white" text-anchor="middle">3</text>
+<text x="1345" y="2665" font-size="26" font-weight="700" fill="#142d54" text-anchor="start">Security Gate decision</text>
+<text x="1345" y="2705" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">Devard evaluates findings and coverage.</text>
+<text x="1345" y="2737" font-size="22" font-weight="500" fill="#50647e" text-anchor="start">GitLab CI gets the verdict for that SHA.</text>
 </g>
-<g class="node" data-node="workers" id="node-workers" role="button" tabindex="0" aria-label="Project-scoped workers">
-<title>Workers are processes in separate containers or isolated hosts. Registration does not authorize scanning. Admission and project scope determine eligible jobs; target approval is a separate decision.</title>
-<rect x="890" y="140" width="340" height="120" rx="10" class="card"/>
-<rect x="890" y="152" width="4" height="96" rx="2" class="accent"/>
-<text x="906" y="168" class="nt">Project-scoped workers</text>
-<text x="906" y="192" class="nb">Static · DAST · Sonar</text>
-<text x="906" y="211" class="nb">Enroll → connect → admit</text>
-<text x="906" y="230" class="nb">Lease · heartbeat · finalize</text>
-</g>
-<g class="node" data-node="static" id="node-static" role="button" tabindex="0" aria-label="Static scanner containers">
-<title>Pinned profiles define scanner images, rules and input coverage. Static scanners run as temporary sibling containers with deadlines and resource limits. Supported build/language combinations still require appropriate toolchains.</title>
-<rect x="890" y="320" width="340" height="110" rx="10" class="card"/>
-<rect x="890" y="332" width="4" height="86" rx="2" class="accent"/>
-<text x="906" y="348" class="nt">Static scanner containers</text>
-<text x="906" y="372" class="nb">Semgrep · CodeQL · Gitleaks</text>
-<text x="906" y="391" class="nb">Syft · Grype · Trivy · OSV · Checkov</text>
-<text x="906" y="410" class="nb">Read-only source / no network</text>
-</g>
-<g class="node" data-node="dast" id="node-dast" role="button" tabindex="0" aria-label="DAST scanner containers">
-<title>DAST operates only against an approved target revision. The gateway enforces destination and request boundaries. Application authentication is distinct from Devard SSO. Partial coverage is not a clean scan.</title>
-<rect x="890" y="480" width="340" height="110" rx="10" class="card"/>
-<rect x="890" y="492" width="4" height="86" rx="2" class="accent"/>
-<text x="906" y="508" class="nt">DAST scanner containers</text>
-<text x="906" y="532" class="nb">ZAP · Nuclei · Nikto</text>
-<text x="906" y="551" class="nb">Baseline · Active · API workflow</text>
-</g>
-<g class="node" data-node="watchdog" id="node-watchdog" role="button" tabindex="0" aria-label="Executor watchdog">
-<title>An independent watchdog removes overdue scanner containers for its installation scope. Worker management has Docker socket access; application/scanner containers do not. Use dedicated executor hosts for stronger isolation.</title>
-<rect x="890" y="650" width="340" height="90" rx="10" class="card"/>
-<rect x="890" y="662" width="4" height="66" rx="2" class="accent"/>
-<text x="906" y="678" class="nt">Executor watchdog</text>
-<text x="906" y="702" class="nb">Scoped deadline cleanup</text>
-<text x="906" y="721" class="nb">Docker socket = host authority</text>
-</g>
-<g class="node" data-node="sonar" id="node-sonar" role="button" tabindex="0" aria-label="SonarQube subsystem">
-<title>SonarScanner submits source analysis to a persistent SonarQube backend. Devard retrieves results through the integration and checks analysis/revision identity. This is separate from the eight-engine static worker.</title>
-<rect x="1290" y="140" width="340" height="110" rx="10" class="card"/>
-<rect x="1290" y="152" width="4" height="86" rx="2" class="accent"/>
-<text x="1306" y="168" class="nt">SonarQube subsystem</text>
-<text x="1306" y="192" class="nb">SonarScanner → SonarQube</text>
-<text x="1306" y="211" class="nb">Own PostgreSQL + result gateway</text>
-</g>
-<g class="node" data-node="gateway" id="node-gateway" role="button" tabindex="0" aria-label="Controlled target gateway">
-<title>For an existing environment the gateway forwards only authorized traffic. An isolated Docker environment runs the application on a dedicated network. Secrets are referenced by approved authentication profiles.</title>
-<rect x="1290" y="350" width="340" height="110" rx="10" class="card"/>
-<rect x="1290" y="362" width="4" height="86" rx="2" class="accent"/>
-<text x="1306" y="378" class="nt">Controlled target gateway</text>
-<text x="1306" y="402" class="nb">DNS / address / redirect checks</text>
-<text x="1306" y="421" class="nb">Ports · paths · methods · RPS</text>
-</g>
-<g class="node" data-node="target" id="node-target" role="button" tabindex="0" aria-label="Approved application / API">
-<title>The requester proposes URL, scanners, authentication and scenario. The Security Approver defines network/API boundaries and approves or rejects. Scope-changing edits require a new decision; successful connectivity is required before scanning.</title>
-<rect x="1290" y="530" width="340" height="110" rx="10" class="card"/>
-<rect x="1290" y="542" width="4" height="86" rx="2" class="accent"/>
-<text x="1306" y="558" class="nt">Approved application / API</text>
-<text x="1306" y="582" class="nb">Existing QA / staging</text>
-<text x="1306" y="601" class="nb">or isolated local Docker target</text>
-</g>
-<g class="node" data-node="db" id="node-db" role="button" tabindex="0" aria-label="PostgreSQL">
-<title>Persistent application metadata and workflow storage. Approval versions, immutable snapshot identifiers and evidence bind security decisions to the actual scan context.</title>
-<rect x="535" y="810" width="290" height="100" rx="10" class="card"/>
-<rect x="535" y="822" width="4" height="76" rx="2" class="accent"/>
-<text x="551" y="838" class="nt">PostgreSQL</text>
-<text x="551" y="862" class="nb">Projects · identities · jobs</text>
-<text x="551" y="881" class="nb">Findings · policy · audit</text>
-</g>
-<g class="node" data-node="objects" id="node-objects" role="button" tabindex="0" aria-label="Object storage">
-<title>Immutable source archives and raw scanner artifacts live outside the relational database. Artifact access requires separate permissions and evidence hashes are checked.</title>
-<rect x="890" y="810" width="340" height="100" rx="10" class="card"/>
-<rect x="890" y="822" width="4" height="76" rx="2" class="accent"/>
-<text x="906" y="838" class="nt">Object storage</text>
-<text x="906" y="862" class="nb">SeaweedFS S3 + TLS gateway</text>
-<text x="906" y="881" class="nb">Snapshots · reports · artifacts</text>
-</g>
-<g class="node" data-node="gate" id="node-gate" role="button" tabindex="0" aria-label="Findings → Security Gate">
-<title>Execution status, coverage and policy verdict are distinct. A completed scanner can find vulnerabilities; a failed or partial scanner cannot be silently treated as zero findings. Hold and bounded waivers influence delivery decisions.</title>
-<rect x="1290" y="810" width="340" height="100" rx="10" class="card"/>
-<rect x="1290" y="822" width="4" height="76" rx="2" class="accent"/>
-<text x="1306" y="838" class="nt">Findings → Security Gate</text>
-<text x="1306" y="862" class="nb">Coverage · severity · freshness</text>
-<text x="1306" y="881" class="nb">Waivers · Hold · exact context</text>
-</g>
-<text x="30" y="665" class="zt">READING THE DIAGRAM</text>
-<text x="30" y="695" class="nb">Solid arrows: primary hand-offs</text>
-<text x="30" y="719" class="nb">Dashed arrows: supporting flows</text>
-<text x="30" y="755" class="nb">Logical topology, not a port map.</text>
-<text x="30" y="779" class="nb">Workers lease jobs through HTTPS;</text>
-<text x="30" y="803" class="nb">scanners do not read the database.</text>
-<text x="30" y="853" class="nb">Implemented ≠ fully accepted.</text>
-<text x="30" y="877" class="nb">See verification evidence for limits.</text>
-<text x="30" y="974" class="sub">Trust boundary: Docker socket access gives executor management host-level authority. API, UI and scanner jobs do not receive the socket.</text>
 </svg>
