@@ -64,7 +64,9 @@ workers, licensed integrations and the files in the selected revision.
 
 ## Architecture
 
-![Devard system architecture](docs/architecture/devard-system-architecture.svg)
+[![Devard Docker architecture by OSI layer, with runners, scanner jobs and storage](docs/architecture/devard-system-architecture.svg)](docs/architecture/devard-system-architecture.svg)
+
+[Full-size diagram in English](docs/architecture/devard-system-architecture.svg) · [Russian version](docs/architecture/Devard_OSI_RU.svg)
 
 The control plane manages project permissions, immutable scan context and delivery decisions.
 Project-scoped workers execute isolated scanners; GitLab CI and optional SSO are external integrations.

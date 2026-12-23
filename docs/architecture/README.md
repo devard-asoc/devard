@@ -5,9 +5,9 @@ It binds source snapshots or approved application targets to scanner profiles, e
 evidence, findings and delivery decisions. This document describes the implemented
 logical design, not a claim that every deployment or integration has passed acceptance.
 
-![Devard system architecture](devard-system-architecture.svg)
+[![Devard Docker architecture by OSI layer, with runners, scanner jobs and storage](devard-system-architecture.svg)](devard-system-architecture.svg)
 
-- [Devard OSI map in Russian · runners, scanner jobs and storage](Devard_OSI_RU.svg)
+- Open the full-size architecture diagram in [English](devard-system-architecture.svg) or [Russian](Devard_OSI_RU.svg).
 - [Illustrated architecture maps in Russian · PDF](Devard_Maps_RU.pdf) and [standalone system map · SVG](Devard_Map_RU.svg)
 - [Russian architecture handbook · PDF, 27 sections](Devard_Architecture_RU.pdf)
 - [Interactive, offline HTML](Devard_System_Architecture.html): component details,
@@ -18,7 +18,6 @@ logical design, not a claim that every deployment or integration has passed acce
   four visual views: React frontend internals, Django backend internals,
   Docker services/networks and a responsibility overview. The technical views
   distinguish build-time tools, browser code, persistent services and temporary jobs. Select a block for its responsibilities.
-- [Standalone SVG](devard-system-architecture.svg): embed in GitHub or presentations.
 - [Technical Mermaid diagrams](Devard_Technical_Mermaid.md): five source-derived
   diagrams covering containers/protocols, Docker configuration, frontend, backend
   and the local-login sequence.
