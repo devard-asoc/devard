@@ -10,6 +10,10 @@
       "type": "boolean",
       "description": "This server accepts a bounded report_issue code when finalizing failed attempts."
     },
+    "report_diagnostics_v2": {
+      "type": "boolean",
+      "description": "When both diagnostics flags are true, the server accepts detailed report stage and rejection codes."
+    },
     "job_id": {
       "type": "string",
       "format": "uuid"

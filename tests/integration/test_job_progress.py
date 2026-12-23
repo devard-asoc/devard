@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from core import execution
 from core.events import read_batch, wire_event
-from core.models import JobAttempt, OutboxEvent
+from core.models import JobAttempt, OutboxEvent, ScanLogEvent
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from jsonschema import Draft202012Validator, FormatChecker
@@ -45,6 +45,7 @@ def report_failure(lease, payload):
 def test_report_failures_remain_failed_even_with_exit_zero(job, issue):
     run, lease, _, viewer = job
     assert lease["report_diagnostics"] is True
+    assert lease["report_diagnostics_v2"] is True
     payload = {"outcome": "failed", "exit_code": 0, "report_issue": issue}
     schema = json.loads(Path("packages/contracts/finalize.schema.json").read_bytes())
     Draft202012Validator(schema).validate(payload)
@@ -52,6 +53,10 @@ def test_report_failures_remain_failed_even_with_exit_zero(job, issue):
     item = jobs(run, viewer).json()["results"][0]
     assert item["coverage"] == "error" and item["status"] == "failed"
     assert item["attempt"]["exit_code"] == 0 and item["attempt"]["diagnostic_code"] == issue
+    event = ScanLogEvent.objects.get(
+        stream="run", stream_id=run.id, kind="attempt", subject_id=lease["attempt_id"], status="failed"
+    )
+    assert event.diagnostic_code == issue
     assert "semgrep_coverage" not in item["attempt"]
 
 

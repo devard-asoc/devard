@@ -31,7 +31,10 @@ def main():
         "gitleaks-report.schema",
     }
     # A rolling upgrade may pair a runner with a server using the older lease.
-    optional = {"job.schema": {"report_diagnostics"}, "finalize.schema": {"report_issue"}}
+    optional = {
+        "job.schema": {"report_diagnostics", "report_diagnostics_v2"},
+        "finalize.schema": {"report_issue"},
+    }
     for name, schema in schemas.items():
         Draft202012Validator.check_schema(schema)
         assert schema["additionalProperties"] is False

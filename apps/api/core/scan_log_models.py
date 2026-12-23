@@ -3,7 +3,7 @@
 from django.db import models
 
 from .scan_log_codes_v1 import COVERAGES, STATUSES
-from .scan_log_codes_v2 import DIAGNOSTICS
+from .scan_log_codes_v3 import DIAGNOSTICS
 
 
 def safe_status(value: object) -> str:
