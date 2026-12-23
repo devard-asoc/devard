@@ -1,0 +1,31 @@
+.code-security .section-title {flex-wrap:wrap;gap:8px 16px}
+.code-security .section-title p {margin:5px 0 0}
+.code-security a {font-size:12px}
+.sast-scanners {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:12px}
+.sast-scanner {min-width:0;border-radius:9px;background:#101a2a;border:1px solid var(--border);padding:16px;container-type:inline-size}
+.sast-scanner h3 {margin:0 0 12px;font-size:15px}
+.sast-counts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sast-counts a {display:flex;flex-direction:column;gap:5px;padding:10px 8px;text-decoration:none;border:1px solid transparent;border-radius:7px;background:#182438;color:#ccd7e7;overflow-wrap:anywhere}
+.sast-counts a:hover {border-color:#818cf8;background:#202d44}
+.sast-counts strong {font-size:23px;line-height:1.15;font-variant-numeric:tabular-nums}
+.sast-counts span {font-size:11px;line-height:1.35}
+.sast-counts [data-focus="priority"] strong {color:#ff9e97}
+.sast-counts [data-focus="medium_low"] strong {color:#fbd18b}
+.sast-counts [data-focus="review"] strong {color:#b8bdff}
+.sast-counts [data-focus="empty"] strong {color:#95a4bd}
+.sast-coverage {display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:14px;color:#b0bdd4;font-size:12px}
+.sast-coverage [data-coverage="partial"], .sast-coverage [data-coverage="limited"] {color:#fbd18b}
+.sast-coverage [data-coverage="failed"] {color:#ffaab5}
+.sast-explainer {font-size:12px;margin:14px 0 0}
+.sast-filter {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.sast-filter span {color:#cbd5e1;font-size:12px;margin-right:4px}
+.sast-filter button {font-size:12px;padding:8px 12px}
+.sast-filter button[aria-pressed="true"] {color:#ebeaff;background:#4345a7;border-color:#8586dc}
+.filter-row + .sast-filter {margin-top:14px}
+@container (max-width:380px) {
+  .sast-counts {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:600px) {
+  .sast-filter span {width:100%}
+  .sast-filter button {flex:1 1 110px}
+}

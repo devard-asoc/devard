@@ -617,6 +617,22 @@
           },
           {
             "in": "query",
+            "name": "sast_focus",
+            "schema": {
+              "enum": ["priority", "medium_low", "review", "quality"]
+            },
+            "description": "Semgrep or CodeQL focus before pagination. Uses run observations if run_id is set."
+          },
+          {
+            "in": "query",
+            "name": "run_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
             "name": "active_only",
             "schema": {
               "type": "boolean"
@@ -12352,6 +12368,54 @@
           "severity_counts"
         ]
       },
+      "SastSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scanner": {
+            "enum": [
+              "semgrep",
+              "codeql"
+            ]
+          },
+          "latest_coverage": {
+            "enum": [
+              "no_job",
+              "pending",
+              "unsupported",
+              "failed",
+              "limited",
+              "complete",
+              "partial",
+              "unknown"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "medium_low": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "review": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quality": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "scanner",
+          "latest_coverage",
+          "priority",
+          "medium_low",
+          "review",
+          "quality"
+        ]
+      },
       "Overview": {
         "type": "object",
         "additionalProperties": false,
@@ -12370,6 +12434,12 @@
           },
           "severity_counts": {
             "$ref": "#/components/schemas/SeverityCounts"
+          },
+          "sast_summary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SastSummary"
+            }
           },
           "weekly": {
             "type": "object",

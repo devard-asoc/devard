@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from .authorization import accessible_projects, authorize, has_permission
 from .models import AuditEvent, CICheck, GateEvaluation, Occurrence, PolicyVersion, Project, ScanRun
 from .project_views import StrictInput
+from .sast_policy import limited_semgrep
 
 BASELINE = {
     "version": "static-zip-v1",
@@ -214,11 +215,7 @@ def verdict(inputs, policy):
     required.extend(s for s in inputs.get("ci_required_scanners", []) if s not in required)
     code_security = policy.get("code_security") == "code-security-v1"
     if code_security:
-        if (
-            "semgrep_rules" in inputs
-            or inputs.get("excluded_paths")
-            or jobs.get("semgrep", {}).get("limited_scope")
-        ):
+        if limited_semgrep(inputs) or jobs.get("semgrep", {}).get("limited_scope"):
             reasons.append(reason("restricted_semgrep", "semgrep"))
         plan = inputs.get("codeql_plan", "unspecified")
         expected = (
@@ -319,9 +316,7 @@ def capture(run, evaluated_at, policy=BASELINE):
     for job in run.jobs.order_by("scanner"):
         scope = {}
         if code_security and job.scanner == "semgrep":
-            scope["limited_scope"] = "semgrep_rules" in job.profile or bool(
-                job.profile.get("excluded_paths")
-            )
+            scope["limited_scope"] = limited_semgrep(job.profile)
         if code_security and job.scanner == "codeql":
             scope["uncovered_languages"] = bool(job.profile.get("uncovered_languages"))
         jobs.append(

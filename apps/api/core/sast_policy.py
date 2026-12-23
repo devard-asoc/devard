@@ -23,6 +23,10 @@ QUALITY_TAGS = frozenset(
 RANK = {"info": 0, "unknown": 1, "low": 2, "medium": 3, "high": 4, "critical": 5}
 
 
+def limited_semgrep(profile):
+    return "semgrep_rules" in profile or bool(profile.get("excluded_paths"))
+
+
 def card_severity(previous, observed):
     """Keep rated risk on the card. Each gate uses its own observations."""
     return max((previous, observed), key=lambda value: RANK.get(value, 1))

@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import sast_focus
 from .authorization import accessible_projects, authorize, can_run_all_static
 from .gates import metadata as gate_metadata
 from .models import Finding, GateEvaluation, Observation, ScannerJob, ScanRun, TriageDecision
@@ -226,6 +227,7 @@ class Overview(APIView):
                 "total_findings": query.count(),
                 "active_findings": active.count(),
                 "severity_counts": counts(active),
+                "sast_summary": sast_focus.summary(active, recent[0] if recent else None),
                 "weekly": {
                     "new": sum(r["new"] for r in trend[-7:]),
                     "resolved": sum(r["resolved"] for r in trend[-7:]),

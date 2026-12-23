@@ -314,6 +314,7 @@ class FindingList(APIView):
 
         from django.db.models import Q
 
+        from . import sast_focus
         from .dashboard import finding_metadata
         from .models import Finding, Observation
 
@@ -322,6 +323,9 @@ class FindingList(APIView):
         # A finding may recur under different scanners, severities and CWEs. Keep
         # run filters on one observation and use the same scope for the result rows.
         observations = None
+        focus = request.query_params.get("sast_focus")
+        if focus and focus not in sast_focus.FOCUS:
+            raise serializers.ValidationError("Invalid sast_focus")
         run_id = request.query_params.get("run_id")
         if run_id:
             try:
@@ -362,6 +366,10 @@ class FindingList(APIView):
             if value not in allowed:
                 raise serializers.ValidationError("Invalid " + name)
             if name in {"scanner", "source"}:
+                if focus:
+                    # Apply both alongside the focus predicate to avoid matching
+                    # a different scanner on the same card.
+                    continue
                 scanners = sources.get(value, (value,))
                 if observations is not None:
                     observations = observations.filter(attempt__job__scanner__in=scanners)
@@ -378,6 +386,18 @@ class FindingList(APIView):
                 observations = observations.filter(severity=value)
             else:
                 query = query.filter(**{name: value})
+        if focus:
+            criterion = sast_focus.focus_filter(
+                focus,
+                scanner=request.query_params.get("scanner"),
+                scoped=observations is not None,
+            )
+            if request.query_params.get("source") not in (None, "", "sast"):
+                query = query.none()
+            elif observations is not None:
+                observations = observations.filter(criterion)
+            else:
+                query = query.filter(criterion)
         active_only = request.query_params.get("active_only")
         if active_only not in (None, "true", "false"):
             raise serializers.ValidationError("Invalid active_only")
