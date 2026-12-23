@@ -21,7 +21,9 @@ test('real ZIP gate pass/fail, persisted reasons and Viewer cannot evaluate',asy
   const saved=await (await page.request.get(href!)).json();
   expect(saved.status).toBe(key==='clean'?'pass':'fail');
   expect(saved.run_id).toBe(run.run_id);
-  expect(saved.policy.version).toBe('static-zip-v1');
+  expect(saved.policy.version).toBe('static-zip-v3');
+  expect(saved.policy.code_security).toBe('code-security-v1');
+  await expect(panel.getByLabel('Покрытие кода на момент решения')).toContainText('Semgrep');
   expect(saved.inputs.archive_sha256).toBe(run.archive_sha256);
   if(key==='vulnerable')await expect(panel.getByRole('link',{name:'Открыть находку'}).first()).toBeVisible();
  }

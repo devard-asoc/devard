@@ -91,12 +91,22 @@ def test_semgrep_constant_fixture_survives_ingest_and_finding_detail(settings, t
     run.refresh_from_db()
     assert run.coverage == "complete"
     assert Observation.objects.count() == Finding.objects.count() == len(native["results"])
+    for obs in Observation.objects.all():
+        rating = obs.location["sast"]
+        assert rating["engine_level"] == native["results"][obs.result_index]["extra"]["severity"]
+        assert rating["policy"] == "code-security-v1"
+        assert rating["source"] in {"rule-security", "rule-level"}
     assert {
         "appsec.review.source.direction-override",
         "appsec.logic.python.disjoint-inequalities",
     } <= set(Finding.objects.values_list("rule_id", flat=True))
     client = APIClient()
     client.force_authenticate(user)
+    summary = client.get(f"/api/v1/projects/{run.project_id}/overview").data["sast_summary"][0]
+    assert summary["latest_coverage"] == "complete"
+    assert sum(summary[k] for k in ("priority", "medium_low", "review", "quality")) == len(
+        native["results"]
+    )
     detail = client.get(f"/api/v1/scan-runs/{run.id}")
     assert detail.status_code == 200
     assert detail.data["scanner_profile"]["semgrep_language_counts"]["python"] > 0

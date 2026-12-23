@@ -178,5 +178,12 @@ def test_real_combined_suite(language, file, tmp_path, monkeypatch):
             continue
         assert row["path"] == file and row["snippet"]
         assert row["severity"] in {"info", "high"}
+        rating = row["metadata"]["sast"]
+        assert rating["policy"] == "code-security-v1"
+        assert row["original_severity"] == rating["problem_severity"]
+        if row["severity"] == "high":
+            assert rating["source"] == "security-score" and rating["security_score"] == 7.5
+        else:
+            assert rating["source"] == "quality-tags" and "security_score" not in rating
         seen[row["rule_id"]].append(row["start_line"])
     assert {key: sorted(lines) for key, lines in seen.items()} == expected

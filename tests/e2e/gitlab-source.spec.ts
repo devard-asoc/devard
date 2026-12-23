@@ -83,7 +83,8 @@ test('GitLab protocol fixture: connect, rejected expected SHA, real fetch/scanne
  await expect(page.getByTestId('gate-status')).toHaveText('Заблокирован');
  const gate=await (await page.request.get('/api/v1/scan-runs/'+runId+'/gate')).json();
  expect(gate.latest.source.commit_sha).toBe(e.commit_sha);
- expect(gate.latest.policy.version).toBe('static-gitlab-v1');
+ expect(gate.latest.policy.version).toBe('static-gitlab-v3');
+ expect(gate.latest.policy.code_security).toBe('code-security-v1');
  expect(gate.latest.status).toBe('fail');
  await page.evaluate(()=>window.scrollTo(0,0));
  await page.screenshot({path:path.join(root,'.local/evidence/gitlab-source-run.png'),fullPage:true});
@@ -98,7 +99,8 @@ test('GitLab protocol fixture: connect, rejected expected SHA, real fetch/scanne
   expect(ciResult.context.commit_sha).toBe(e.commit_sha);
   expect(ciResult.context.pipeline_id).toBe(101);
   const ciGate=await (await page.request.get('/api/v1/gates/'+ciResult.gate_id)).json();
-  expect(ciGate.policy.version).toBe('static-gitlab-ci-v1');
+  expect(ciGate.policy.version).toBe('static-gitlab-ci-v3');
+  expect(ciGate.policy.code_security).toBe('code-security-v1');
   expect(ciGate.inputs.ci_context.pipeline_id).toBe(101);
   expect(ciGate.inputs.jobs).toHaveLength(4);
   expect(ciGate.inputs.jobs.every((j:any)=>j.status==='succeeded'&&j.coverage==='complete')).toBe(true);

@@ -18,12 +18,13 @@ def main():
     import django
 
     django.setup()
-    from core.gates import verdict
+    from core.gates import OIDC_VERSIONS, verdict
     from core.models import GateEvaluation
 
-    rows = GateEvaluation.objects.filter(policy__version="static-gitlab-oidc-v1").select_related(
+    rows = GateEvaluation.objects.filter(policy__version__in=OIDC_VERSIONS).select_related(
         "policy"
     )
+    assert rows.filter(policy__version="static-gitlab-oidc-v3").exists()
     for row in rows:
         assert verdict(row.inputs, row.policy.document)[:2] == (row.status, row.reasons)
     e["saved_gate_replays"] = rows.count()
