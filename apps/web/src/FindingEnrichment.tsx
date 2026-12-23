@@ -1,3 +1,4 @@
+import {labelTable, localeTag, msg, severityLabel} from './i18n';
 import type {
   FindingEnrichment as Enrichment,
   FindingAssessment as Assessment,
@@ -13,54 +14,54 @@ import { FindingKnowledge } from "./FindingKnowledge";
 import { FindingPolicyEditor } from "./FindingPolicyEditor";
 import type { Occurrence } from "../../../packages/contracts/client";
 
-const fields: Record<string, string> = {
-  assignee_id: "Исполнитель",
-  team: "Команда",
-  due_at: "Срок устранения",
-  fix_merge_request: "MR с исправлением",
-  environment: "Окружение",
-  exposure: "Доступность",
-  business_impact: "Важность сервиса",
-  reachability: "Достижимость",
-  confidence: "Уверенность",
-};
-const options: Record<string, Record<string, string>> = {
+const fields: Record<string, string> = labelTable(() => ({
+  assignee_id: msg("Исполнитель"),
+  team: msg("Команда"),
+  due_at: msg("Срок устранения"),
+  fix_merge_request: msg("MR с исправлением"),
+  environment: msg("Окружение"),
+  exposure: msg("Доступность"),
+  business_impact: msg("Важность сервиса"),
+  reachability: msg("Достижимость"),
+  confidence: msg("Уверенность"),
+}));
+const options: Record<string, Record<string, string>> = labelTable(() => ({
   environment: {
-    unknown: "Не установлено",
-    development: "Разработка",
+    unknown: msg("Не установлено"),
+    development: msg("Разработка"),
     staging: "Staging",
     production: "Production",
   },
   exposure: {
-    unknown: "Не установлено",
-    internal: "Внутренняя",
-    external: "Внешняя",
+    unknown: msg("Не установлено"),
+    internal: msg("Внутренняя"),
+    external: msg("Внешняя"),
   },
   business_impact: {
-    unknown: "Не установлено",
-    standard: "Обычная",
-    critical: "Критичная",
+    unknown: msg("Не установлено"),
+    standard: msg("Обычная"),
+    critical: msg("Критичная"),
   },
   reachability: {
-    unknown: "Не проверена",
-    reachable: "Подтверждена",
-    unreachable: "Недостижимость подтверждена",
+    unknown: msg("Не проверена"),
+    reachable: msg("Подтверждена"),
+    unreachable: msg("Недостижимость подтверждена"),
   },
   confidence: {
-    unknown: "Не оценена",
-    low: "Низкая",
-    medium: "Средняя",
-    high: "Высокая",
+    unknown: msg("Не оценена"),
+    low: msg("Низкая"),
+    medium: msg("Средняя"),
+    high: msg("Высокая"),
   },
-};
-const originLabels: Record<string, string> = {
-  first: "Первое наблюдение",
-  first_and_latest: "Первое и последнее наблюдение",
-  latest: "Последнее наблюдение",
-  evidence: "Снимок из доказательств",
-};
+}));
+const originLabels: Record<string, string> = labelTable(() => ({
+  first: msg("Первое наблюдение"),
+  first_and_latest: msg("Первое и последнее наблюдение"),
+  latest: msg("Последнее наблюдение"),
+  evidence: msg("Снимок из доказательств"),
+}));
 const timestamp = (value: string | null) =>
-  value ? new Date(value).toLocaleString("ru-RU") : "Не указан";
+  value ? new Date(value).toLocaleString(localeTag) : msg("Не указан");
 
 function Assignment({
   id,
@@ -104,25 +105,23 @@ function Assignment({
   };
   return (
     <section className="card enrichment-card">
-      <h2>Ответственность, срок и оценка риска</h2>
+      <h2>{msg("Ответственность, срок и оценка риска")}</h2>
       <p className="muted">
-        Оценка хранится с автором и причиной. Версия {data.revision}.
+        {msg("Оценка хранится с автором и причиной. Версия")} {data.revision}.
       </p>
       {data.assignee && !data.assignee_has_access && (
         <p className="notice">
-          Исполнитель больше не имеет доступа к проекту. Назначьте доступного
-          участника.
+          {msg("Исполнитель больше не имеет доступа к проекту. Назначьте доступного участника.")}
         </p>
       )}
       {data.fix_merge_request && (
         <p>
           <a href={data.fix_merge_request} target="_blank" rel="noreferrer">
-            Открыть MR с предлагаемым исправлением ↗
+            {msg("Открыть MR с предлагаемым исправлением ↗")}
           </a>
           <br />
           <small>
-            Ссылка указана участником проекта. Результат проверки исправления
-            доступен в истории.
+            {msg("Ссылка указана участником проекта. Результат проверки исправления доступен в истории.")}
           </small>
         </p>
       )}
@@ -135,7 +134,7 @@ function Assignment({
         >
           <div className="admin-grid">
             <label>
-              Исполнитель
+              {msg("Исполнитель")}
               <select
                 disabled={!data.can_assign}
                 value={form.assignee_id ?? ""}
@@ -146,11 +145,11 @@ function Assignment({
                   })
                 }
               >
-                <option value="">Не назначен</option>
+                <option value="">{msg("Не назначен")}</option>
                 {data.assignee_id &&
                   !data.candidates.some((u) => u.id === data.assignee_id) && (
                     <option value={data.assignee_id}>
-                      {data.assignee} · доступ отозван
+                      {data.assignee} {msg("· доступ отозван")}
                     </option>
                   )}
                 {data.candidates.map((u) => (
@@ -161,7 +160,7 @@ function Assignment({
               </select>
             </label>
             <label>
-              Команда
+              {msg("Команда")}
               <input
                 disabled={!data.can_assign}
                 maxLength={200}
@@ -171,7 +170,7 @@ function Assignment({
               />
             </label>
             <label>
-              Срок устранения
+              {msg("Срок устранения")}
               <input
                 type="datetime-local"
                 disabled={!data.can_assign}
@@ -206,7 +205,7 @@ function Assignment({
             ))}
           </div>
           <label>
-            MR с исправлением
+            {msg("MR с исправлением")}
             <input
               type="url"
               maxLength={1000}
@@ -225,12 +224,12 @@ function Assignment({
                 type="button"
                 onClick={() => setForm({ ...form, due_at: suggested })}
               >
-                Применить предложенный срок · {timestamp(suggested)}
+                {msg("Применить предложенный срок ·")} {timestamp(suggested)}
               </button>
             </p>
           )}
           <label>
-            Обоснование оценки и изменений
+            {msg("Обоснование оценки и изменений")}
             <textarea
               required
               minLength={3}
@@ -241,8 +240,7 @@ function Assignment({
             />
           </label>
           <p className="muted">
-            Укажите основания и ссылки на проверку. Секреты храните в менеджере
-            секретов проекта.
+            {msg("Укажите основания и ссылки на проверку. Секреты храните в менеджере секретов проекта.")}
           </p>
           {save.error && (
             <p className="error" role="alert">
@@ -256,24 +254,24 @@ function Assignment({
                   })
                 }
               >
-                Обновить оценку
+                {msg("Обновить оценку")}
               </button>
             </p>
           )}
           <button disabled={save.isPending || reason.trim().length < 3}>
-            Сохранить ответственность и оценку
+            {msg("Сохранить ответственность и оценку")}
           </button>
         </form>
       )}
       <details>
-        <summary>История ответственности и оценки</summary>
+        <summary>{msg("История ответственности и оценки")}</summary>
         {!data.history.length ? (
-          <p>Изменений пока нет.</p>
+          <p>{msg("Изменений пока нет.")}</p>
         ) : (
           data.history.map((change) => (
             <article className="assessment-change" key={change.revision}>
               <strong>
-                {change.actor} · {timestamp(change.created_at)} · версия{" "}
+                {change.actor} · {timestamp(change.created_at)} {msg("· версия")}{" "}
                 {change.revision}
               </strong>
               <p>{change.reason}</p>
@@ -335,27 +333,26 @@ function Dataflows({
   });
   return (
     <section className="card enrichment-card">
-      <h2>Поток данных</h2>
+      <h2>{msg("Поток данных")}</h2>
       {!sourceAccess ? (
-        <p>Для просмотра трассы требуется право source:read.</p>
+        <p>{msg("Для просмотра трассы требуется право source:read.")}</p>
       ) : !flows.length ? (
         <p className="muted">
-          Сканер не предоставил трассу от источника данных до опасной операции.
-          Локация срабатывания доступна во вкладке кода.
+          {msg("Сканер не предоставил трассу от источника данных до опасной операции. Локация срабатывания доступна во вкладке кода.")}
         </p>
       ) : (
         flows.map((flow, i) => (
           <div key={i}>
-            <p>{flow.scanner} · трасса из отчёта сканера</p>
+            <p>{flow.scanner} {msg("· трасса из отчёта сканера")}</p>
             <ol className="flow-steps">
               {flow.steps.map((step, index) => (
                 <li key={index}>
                   <span>
                     {step.role === "source"
-                      ? "Источник"
+                      ? msg("Источник")
                       : step.role === "sink"
-                        ? "Опасная операция"
-                        : "Передача данных"}
+                        ? msg("Опасная операция")
+                        : msg("Передача данных")}
                   </span>
                   <button
                     className="ghost"
@@ -376,7 +373,7 @@ function Dataflows({
           </div>
         ))
       )}
-      {source.isFetching && <p>Загрузка контекста шага…</p>}
+      {source.isFetching && <p>{msg("Загрузка контекста шага…")}</p>}
       {source.error && (
         <p className="error" role="alert">
           {source.error.message}
@@ -412,47 +409,43 @@ export function FindingEnrichment({
     return (
       <>
         <section className="card enrichment-card">
-          <h2>Основания приоритета · {data.priority.score}/100</h2>
+          <h2>{msg("Основания приоритета ·")} {data.priority.score}/100</h2>
           <p className="muted">
-            Приоритет вычислен по действующей политике{" "}
-            {data.triage_policy.scope}, версия {data.triage_policy.revision}.
-            Баллы факторов приведены ниже. Максимум 100.
+            {msg("Приоритет вычислен по действующей политике")}{" "}
+            {data.triage_policy.scope}{msg(", версия")} {data.triage_policy.revision}{msg(". Баллы факторов приведены ниже. Максимум 100.")}
           </p>
           {data.priority.severity_unknown && (
             <p className="notice">
-              Критичность неизвестна. Нужна оценка аналитика.
+              {msg("Критичность неизвестна. Нужна оценка аналитика.")}
             </p>
           )}
           <ul>
             {data.priority.factors.map((f) => (
               <li key={f.name}>
                 {f.name} · +{f.points} ·{" "}
-                {f.source === "scanner" ? "оценка сканера" : "оценка аналитика"}
+                {f.source === "scanner" ? msg("оценка сканера") : msg("оценка аналитика")}
               </li>
             ))}
           </ul>
           {!!data.priority.unknown.length && (
             <p>
-              Требует проверки —{" "}
+              {msg("Требует проверки —")}{" "}
               {data.priority.unknown.map((field) => fields[field]).join(", ")}.
             </p>
           )}
           {!data.priority.active && (
             <p className="notice">
-              Находка устранена или отмечена как False Positive. Текущий
-              приоритет равен нулю.
+              {msg("Находка устранена или отмечена как False Positive. Текущий приоритет равен нулю.")}
             </p>
           )}
           <p>
-            Первое наблюдение · {timestamp(data.first_seen)}
+            {msg("Первое наблюдение ·")} {timestamp(data.first_seen)}
             <br />
-            Последнее наблюдение · {timestamp(data.last_seen)}
+            {msg("Последнее наблюдение ·")} {timestamp(data.last_seen)}
           </p>
           {data.suggested_sla_days && (
             <p className="muted">
-              Предложение для срока — {data.suggested_sla_days} дн. от первого
-              обнаружения. Срок вступает в действие после сохранения
-              ответственным участником.
+              {msg("Предложение для срока —")} {data.suggested_sla_days} {msg("дн. от первого обнаружения. Срок вступает в действие после сохранения ответственным участником.")}
             </p>
           )}
         </section>
@@ -469,11 +462,10 @@ export function FindingEnrichment({
     return (
       <>
         <section className="card enrichment-card">
-          <h2>Покрытие и пропуски</h2>
+          <h2>{msg("Покрытие и пропуски")}</h2>
           {!data.coverage.length && (
             <p>
-              Для этой находки отсутствует запись общего статического запуска.
-              Источник результата указан в доказательствах.
+              {msg("Для этой находки отсутствует запись общего статического запуска. Источник результата указан в доказательствах.")}
             </p>
           )}
           {data.coverage.map((run) => (
@@ -481,10 +473,10 @@ export function FindingEnrichment({
               <h3>
                 <Link to={run.run_url}>
                   {run.kind === "manual"
-                    ? "Личный CodeQL"
+                    ? msg("Личный CodeQL")
                     : run.kind === "dynamic"
                       ? "DAST"
-                      : "Запуск"}{" "}
+                      : msg("Запуск")}{" "}
                   {run.run_id.slice(0, 8)}
                 </Link>{" "}
                 · {coverageLabels[run.coverage] ?? run.coverage}
@@ -493,10 +485,10 @@ export function FindingEnrichment({
                 <table>
                   <thead>
                     <tr>
-                      <th>Сканер</th>
-                      <th>Состояние</th>
-                      <th>Покрытие</th>
-                      <th>Языки и ограничения</th>
+                      <th>{msg("Сканер")}</th>
+                      <th>{msg("Состояние")}</th>
+                      <th>{msg("Покрытие")}</th>
+                      <th>{msg("Языки и ограничения")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -505,16 +497,16 @@ export function FindingEnrichment({
                         <td>
                           {job.scanner}
                           {job.rule_count != null && (
-                            <small>{job.rule_count} правил</small>
+                            <small>{job.rule_count} {msg("правил")}</small>
                           )}
                         </td>
                         <td>{statuses[job.status] ?? job.status}</td>
                         <td>{coverageLabels[job.coverage] ?? job.coverage}</td>
                         <td>
-                          {job.languages.join(", ") || "В профиле не указаны"}
+                          {job.languages.join(", ") || msg("В профиле не указаны")}
                           {job.uncovered_languages.length > 0 && (
                             <p>
-                              Пропущены · {job.uncovered_languages.join(", ")}
+                              {msg("Пропущены ·")} {job.uncovered_languages.join(", ")}
                             </p>
                           )}
                           {job.diagnostic && <p>{job.diagnostic}</p>}
@@ -526,27 +518,27 @@ export function FindingEnrichment({
               </div>
               {run.excluded_paths.length > 0 && (
                 <p>
-                  Исключения · <code>{run.excluded_paths.join(", ")}</code>
+                  {msg("Исключения ·")} <code>{run.excluded_paths.join(", ")}</code>
                 </p>
               )}
               {run.not_applicable.length > 0 && (
-                <p>Неприменимы к снимку · {run.not_applicable.join(", ")}</p>
+                <p>{msg("Неприменимы к снимку ·")} {run.not_applicable.join(", ")}</p>
               )}
               {run.not_configured.length > 0 && (
                 <p>
-                  Не настроены для запуска · {run.not_configured.join(", ")}
+                  {msg("Не настроены для запуска ·")} {run.not_configured.join(", ")}
                 </p>
               )}
             </div>
           ))}
         </section>
         <section className="card enrichment-card">
-          <h2>Репозиторий и коммит</h2>
-          {!data.origins.length && <p>Привязка к репозиторию отсутствует.</p>}
+          <h2>{msg("Репозиторий и коммит")}</h2>
+          {!data.origins.length && <p>{msg("Привязка к репозиторию отсутствует.")}</p>}
           {data.origins.map((origin) => (
             <p key={origin.snapshot_id}>
               <strong>
-                {originLabels[origin.observed_as] ?? "Снимок из доказательств"}
+                {originLabels[origin.observed_as] ?? msg("Снимок из доказательств")}
               </strong>
               <br />
               {origin.kind === "gitlab" ? (
@@ -557,14 +549,13 @@ export function FindingEnrichment({
                 </>
               ) : (
                 <>
-                  ZIP-снимок <code>{origin.snapshot_id}</code>
+                  {msg("ZIP-снимок")} <code>{origin.snapshot_id}</code>
                 </>
               )}
             </p>
           ))}
           <p className="muted">
-            Показаны коммиты, на которых наблюдалась находка. Момент внесения
-            дефекта требует отдельной проверки истории.
+            {msg("Показаны коммиты, на которых наблюдалась находка. Момент внесения дефекта требует отдельной проверки истории.")}
           </p>
         </section>
       </>
@@ -583,80 +574,79 @@ export function FindingEnrichment({
             {dep.package_name} · {dep.package_version}
           </h2>
           <p className="muted">
-            Из отчёта {dep.scanner} · {dep.ecosystem} · {dep.vulnerability_id}
+            {msg("Из отчёта")} {dep.scanner} · {dep.ecosystem} · {dep.vulnerability_id}
           </p>
           {dep.summary && <p>{dep.summary}</p>}
           <dl>
-            <dt>Тип зависимости</dt>
+            <dt>{msg("Тип зависимости")}</dt>
             <dd>
               {dep.kind === "direct"
-                ? "Прямая"
+                ? msg("Прямая")
                 : dep.kind === "transitive"
-                  ? "Транзитивная"
-                  : "Не установлен"}
+                  ? msg("Транзитивная")
+                  : msg("Не установлен")}
             </dd>
-            <dt>Группа зависимости</dt>
+            <dt>{msg("Группа зависимости")}</dt>
             <dd>
               {dep.dev_dependency == null
-                ? "Не установлена"
+                ? msg("Не установлена")
                 : dep.dev_dependency
                   ? "Development"
                   : "Runtime"}
             </dd>
-            <dt>Манифест</dt>
+            <dt>{msg("Манифест")}</dt>
             <dd>
-              <code>{dep.manifest ?? "Не установлен из доказательств"}</code>
+              <code>{dep.manifest ?? msg("Не установлен из доказательств")}</code>
             </dd>
-            <dt>Цепочка подключения</dt>
+            <dt>{msg("Цепочка подключения")}</dt>
             <dd>
               {dep.chain.length
                 ? dep.chain.join(" → ")
-                : "Отсутствует в отчёте и доступных lock-файлах"}
+                : msg("Отсутствует в отчёте и доступных lock-файлах")}
             </dd>
-            <dt>Исправленные версии</dt>
+            <dt>{msg("Исправленные версии")}</dt>
             <dd>
               {dep.fixed_versions.join(", ") ||
-                "Не указаны в сохранённом отчёте"}
+                msg("Не указаны в сохранённом отчёте")}
             </dd>
-            <dt>Объём обновления</dt>
+            <dt>{msg("Объём обновления")}</dt>
             <dd>
               {dep.upgrade_scope === "same_major_available"
-                ? "Есть исправленная версия в той же основной ветке"
+                ? msg("Есть исправленная версия в той же основной ветке")
                 : dep.upgrade_scope === "major_change"
-                  ? "Указанные версии меняют основную ветку"
-                  : "Требует проверки версий и совместимости"}
+                  ? msg("Указанные версии меняют основную ветку")
+                  : msg("Требует проверки версий и совместимости")}
             </dd>
-            <dt>Связанные идентификаторы</dt>
-            <dd>{dep.aliases?.join(", ") || "Не указаны"}</dd>
+            <dt>{msg("Связанные идентификаторы")}</dt>
+            <dd>{dep.aliases?.join(", ") || msg("Не указаны")}</dd>
           </dl>
           {dep.cvss?.map((score, j) => (
             <p key={j}>
-              CVSS {score.version} · {score.base_score ?? "балл не указан"} ·{" "}
+              CVSS {score.version} · {score.base_score ?? msg("балл не указан")} ·{" "}
               <code>{score.vector}</code>
             </p>
           ))}
           {dep.description && (
             <details>
-              <summary>Описание из отчёта сканера</summary>
+              <summary>{msg("Описание из отчёта сканера")}</summary>
               <p className="advisory-description">{dep.description}</p>
             </details>
           )}
         </section>
       ))}
       <section className="card enrichment-card">
-        <h2>Доказательства сканеров</h2>
+        <h2>{msg("Доказательства сканеров")}</h2>
         <p className="muted">
-          Последние доступные доказательства по каждому сканеру. История
-          наблюдений сохранена во вкладке кода.
+          {msg("Последние доступные доказательства по каждому сканеру. История наблюдений сохранена во вкладке кода.")}
         </p>
         <div className="table">
           <table>
             <thead>
               <tr>
-                <th>Источник</th>
-                <th>Правило</th>
-                <th>Критичность</th>
-                <th>Наблюдение</th>
+                <th>{msg("Источник")}</th>
+                <th>{msg("Правило")}</th>
+                <th>{msg("Критичность")}</th>
+                <th>{msg("Наблюдение")}</th>
               </tr>
             </thead>
             <tbody>
@@ -666,8 +656,8 @@ export function FindingEnrichment({
                     {item.scanner} {item.version}
                     <small>
                       {item.confidence && item.confidence !== "unknown"
-                        ? "Уверенность сканера · " + item.confidence
-                        : "Уверенность сканера не указана"}
+                        ? (msg("Уверенность сканера ·") + " ") + item.confidence
+                        : msg("Уверенность сканера не указана")}
                     </small>
                   </td>
                   <td>
@@ -675,18 +665,18 @@ export function FindingEnrichment({
                   </td>
                   <td>
                     <span className={"badge " + item.severity}>
-                      {item.severity.toUpperCase()}
+                      {severityLabel(item.severity)}
                     </span>
                   </td>
                   <td>
                     {timestamp(item.observed_at)}
                     {item.run_url && (
                       <p>
-                        <Link to={item.run_url}>Запуск</Link>
+                        <Link to={item.run_url}>{msg("Запуск")}</Link>
                       </p>
                     )}
                     {item.database_built_at && (
-                      <small>База · {timestamp(item.database_built_at)}</small>
+                      <small>{msg("База ·")} {timestamp(item.database_built_at)}</small>
                     )}
                   </td>
                 </tr>
@@ -699,16 +689,15 @@ export function FindingEnrichment({
             <Link to={"/findings/" + item.finding_id}>{item.title}</Link>
             <p>
               {item.kind === "confirmed"
-                ? "Связь подтверждена аналитиком"
-                : "Гипотеза связи"}{" "}
+                ? msg("Связь подтверждена аналитиком")
+                : msg("Гипотеза связи")}{" "}
               · {item.scanners.join(" · ")}
             </p>
             <p>{item.reason}</p>
           </article>
         ))}
         <p className="muted">
-          Связи между результатами и их история доступны во вкладке «История и
-          связи».
+          {msg("Связи между результатами и их история доступны во вкладке «История и связи».")}
         </p>
       </section>
     </>

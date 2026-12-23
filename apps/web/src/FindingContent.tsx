@@ -1,3 +1,4 @@
+import {labelTable, msg, severityLabel} from './i18n';
 import { policyKind, PolicyNotice } from "./ScannerPolicies";
 import React, { useState } from "react";
 import { SourceCode } from "./SourceCode";
@@ -22,17 +23,17 @@ const EnrichmentDetails = React.lazy(() =>
   })),
 );
 
-const enrichmentTabs = [
-  ["overview", "Описание и исправление"],
-  ["risk", "Приоритет и SLA"],
-  ["coverage", "Покрытие"],
-] as const;
-const tabs = [
-  ["evidence", "Код и доказательства"],
+const enrichmentTabs = labelTable(() => ([
+  ["overview", msg("Описание и исправление")],
+  ["risk", msg("Приоритет и SLA")],
+  ["coverage", msg("Покрытие")],
+] as const));
+const tabs = labelTable(() => ([
+  ["evidence", msg("Код и доказательства")],
   ...enrichmentTabs,
-  ["triage", "Триаж"],
-  ["history", "История и связи"],
-];
+  ["triage", msg("Триаж")],
+  ["history", msg("История и связи")],
+]));
 
 export function FindingContent({ id }: { id: string }) {
   const finding = useQuery({
@@ -48,7 +49,7 @@ export function FindingContent({ id }: { id: string }) {
         </p>
       )}
       {finding.isPending ? (
-        <p>Загрузка…</p>
+        <p>{msg("Загрузка…")}</p>
       ) : (
         f && <FindingBody key={f.id} f={f} />
       )}
@@ -66,17 +67,17 @@ function FindingBody({ f }: { f: Detail }) {
   });
   return (
     <>
-      <div className="eyebrow">FINDING · {f.id.slice(0, 8)}</div>
+      <div className="eyebrow">{msg("FINDING ·")} {f.id.slice(0, 8)}</div>
       <h1 id="finding-title">{f.title}</h1>
       <p>
         <span className={"badge " + f.severity}>
-          {f.severity.toUpperCase()}
+          {severityLabel(f.severity)}
         </span>{" "}
         <code>{f.rule_id}</code>
       </p>
       <PolicyNotice kind={kind} />
       {data && <FindingSummary data={data} />}
-      <div className="finding-tabs" role="tablist" aria-label="Разделы находки">
+      <div className="finding-tabs" role="tablist" aria-label={msg("Разделы находки")}>
         {tabs.map(([value, label]) => (
           <button
             key={value}
@@ -91,7 +92,7 @@ function FindingBody({ f }: { f: Detail }) {
       </div>
       <div
         role="tabpanel"
-        aria-label="Код и доказательства"
+        aria-label={msg("Код и доказательства")}
         hidden={tab !== "evidence"}
       >
         {data?.knowledge && !error && (
@@ -113,7 +114,7 @@ function FindingBody({ f }: { f: Detail }) {
               {o.start_line ? ":" + o.start_line : ""}
             </h2>
             <p>
-              Снимок <code>{o.snapshot_id}</code> · {o.cwes.join(" · ")}
+              {msg("Снимок")} <code>{o.snapshot_id}</code> · {o.cwes.join(" · ")}
             </p>
             {o.source_context ? (
               <SourceCode
@@ -133,7 +134,7 @@ function FindingBody({ f }: { f: Detail }) {
               />
             ) : (
               <p className="muted">
-                Контекст кода недоступен для этой находки.
+                {msg("Контекст кода недоступен для этой находки.")}
               </p>
             )}
           </section>
@@ -148,34 +149,30 @@ function FindingBody({ f }: { f: Detail }) {
             </p>
             {o.remediation && (
               <p>
-                <strong>Рекомендация сканера</strong> · {o.remediation}
+                <strong>{msg("Рекомендация сканера")}</strong> · {o.remediation}
               </p>
             )}
             <p className="muted">
-              Цель {o.target_id} · revision {o.target_revision} · привязка
-              образа · {o.deployment_provenance}
+              {msg("Цель")} {o.target_id} {msg("· revision")} {o.target_revision} {msg("· привязка образа ·")} {o.deployment_provenance}
             </p>
             {typeof o.evidence.http_request === "string" &&
             typeof o.evidence.http_response === "string" ? (
               <>
-                <h3>HTTP-запрос</h3>
+                <h3>{msg("HTTP-запрос")}</h3>
                 <pre>{o.evidence.http_request}</pre>
-                <h3>HTTP-ответ</h3>
+                <h3>{msg("HTTP-ответ")}</h3>
                 <pre>{o.evidence.http_response}</pre>
                 <p className="muted">
-                  Фактически наблюдавшийся обмен: статус и заголовки
-                  безопасности. Credentials, query-параметры и тела исключены из
-                  сохранённого доказательства.
+                  {msg("Фактически наблюдавшийся обмен: статус и заголовки безопасности. Credentials, query-параметры и тела исключены из сохранённого доказательства.")}
                 </p>
               </>
             ) : (
               <p className="muted">
-                Этот запуск не сохранил HTTP-обмен. Выполните новую проверку для
-                получения доказательств.
+                {msg("Этот запуск не сохранил HTTP-обмен. Выполните новую проверку для получения доказательств.")}
               </p>
             )}
             <details>
-              <summary>Метаданные доказательства</summary>
+              <summary>{msg("Метаданные доказательства")}</summary>
               <pre>
                 <code>{JSON.stringify(o.evidence, null, 2)}</code>
               </pre>
@@ -184,7 +181,7 @@ function FindingBody({ f }: { f: Detail }) {
         ))}
         {f.ambiguous && (
           <p className="notice">
-            Контекст неоднозначен: автоматическое объединение отключено.
+            {msg("Контекст неоднозначен: автоматическое объединение отключено.")}
           </p>
         )}
         {f.occurrences.map((o) => (
@@ -202,14 +199,14 @@ function FindingBody({ f }: { f: Detail }) {
             )}
             {o.location.severity_source && (
               <p className="muted">
-                Источник критичности: {o.location.severity_source}
+                {msg("Источник критичности:")} {o.location.severity_source}
                 {o.location.severity_original &&
-                  " · оценка сканера: " + o.location.severity_original}
+                  (" " + msg("· оценка сканера:") + " ") + o.location.severity_original}
               </p>
             )}
             {o.provenance.scanner === "osv" && (
               <p>
-                Пакет {o.location.ecosystem ?? "OSV"}{" "}
+                {msg("Пакет")} {o.location.ecosystem ?? "OSV"}{" "}
                 <code>
                   {o.location.package_name} {o.location.package_version}
                 </code>
@@ -217,20 +214,19 @@ function FindingBody({ f }: { f: Detail }) {
             )}
             {o.provenance.scanner === "checkov" && (
               <p>
-                Ресурс{" "}
+                {msg("Ресурс")}{" "}
                 <code>
                   {o.location.resource ??
                     (f.rule_id === "CKV_DOCKER_7"
                       ? "Dockerfile.FROM"
                       : "Dockerfile")}
                 </code>{" "}
-                · строки {o.location.start_line}–{o.location.end_line}
+                {msg("· строки")} {o.location.start_line}–{o.location.end_line}
               </p>
             )}
             {o.provenance.scanner === "gitleaks" && (
               <p className="notice">
-                Значение секрета скрыто. Срабатывание требует проверки и не
-                подтверждает действительность ключа.
+                {msg("Значение секрета скрыто. Срабатывание требует проверки и не подтверждает действительность ключа.")}
               </p>
             )}
             {!["grype", "trivy"].includes(o.provenance.scanner) &&
@@ -243,7 +239,7 @@ function FindingBody({ f }: { f: Detail }) {
                 />
               ) : (
                 <p className="notice">
-                  Для просмотра кода требуется право source:read.
+                  {msg("Для просмотра кода требуется право source:read.")}
                 </p>
               ))}
             {o.provenance.source_kind === "gitlab" &&
@@ -265,12 +261,12 @@ function FindingBody({ f }: { f: Detail }) {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Исходник на проверенном commit →
+                    {msg("Исходник на проверенном commit →")}
                   </a>
                 </p>
               )}
             <details>
-              <summary>Происхождение результата</summary>
+              <summary>{msg("Происхождение результата")}</summary>
               <dl>
                 {Object.entries(o.provenance).map(([key, value]) => (
                   <React.Fragment key={key}>
@@ -287,7 +283,7 @@ function FindingBody({ f }: { f: Detail }) {
                 className="download"
                 href={"/api/v1/artifacts/" + o.report_id + "/download"}
               >
-                Скачать отчёт{" "}
+                {msg("Скачать отчёт")}{" "}
                 {o.provenance.scanner === "gitleaks"
                   ? "Gitleaks"
                   : o.provenance.scanner === "trivy"
@@ -319,21 +315,21 @@ function FindingBody({ f }: { f: Detail }) {
               {error.message}
             </p>
           ) : !data ? (
-            <p>Загрузка сведений о находке…</p>
+            <p>{msg("Загрузка сведений о находке…")}</p>
           ) : (
-            <React.Suspense fallback={<p>Загрузка сведений о находке…</p>}>
+            <React.Suspense fallback={<p>{msg("Загрузка сведений о находке…")}</p>}>
               <EnrichmentDetails id={f.id} view={view} data={data} />
             </React.Suspense>
           )}
         </div>
       ))}
-      <div role="tabpanel" aria-label="Триаж" hidden={tab !== "triage"}>
+      <div role="tabpanel" aria-label={msg("Триаж")} hidden={tab !== "triage"}>
         <TriagePanel key={f.id + ":" + f.triage_revision} finding={f} />
         <WaiverPanel findingId={f.id} />
       </div>
       <div
         role="tabpanel"
-        aria-label="История и связи"
+        aria-label={msg("История и связи")}
         hidden={tab !== "history"}
       >
         <FindingComments key={f.id} findingId={f.id} />

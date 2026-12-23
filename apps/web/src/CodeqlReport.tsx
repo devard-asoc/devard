@@ -1,3 +1,4 @@
+import {msg} from './i18n';
 import {useRef, useState} from 'react';
 
 type Summary = {version: string, findings: number, completed: boolean};
@@ -5,7 +6,7 @@ type Summary = {version: string, findings: number, completed: boolean};
 function summarize(value: unknown): Summary {
   if (!value || typeof value !== 'object' || !('version' in value) || value.version !== '2.1.0'
       || !('runs' in value) || !Array.isArray(value.runs) || !value.runs.length) {
-    throw new Error('Выберите SARIF 2.1.0 с результатами CodeQL.');
+    throw new Error(msg("Выберите SARIF 2.1.0 с результатами CodeQL."));
   }
   const summaries = value.runs.map(run => {
     const driver = run?.tool?.driver;
@@ -14,7 +15,7 @@ function summarize(value: unknown): Summary {
         || driver.semanticVersion.length > 60 || !Array.isArray(run.results)
         || !run.results.every((item: unknown) => item && typeof item === 'object'
           && 'message' in item && item.message && typeof item.message === 'object')) {
-      throw new Error('Не удалось прочитать результаты CodeQL.');
+      throw new Error(msg("Не удалось прочитать результаты CodeQL."));
     }
     return {
       version: driver.semanticVersion, findings: run.results.length,
@@ -43,18 +44,18 @@ export function CodeqlReport() {
     setError('');
     if (!file) return;
     try {
-      if (file.size > 20 * 1024 * 1024) throw new Error('Максимальный размер отчёта — 20 МиБ.');
+      if (file.size > 20 * 1024 * 1024) throw new Error(msg("Максимальный размер отчёта — 20 МиБ."));
       const summary = summarize(JSON.parse(await file.text()));
       if (current === sequence.current) setResult(summary);
     } catch (err) {
-      if (current === sequence.current) setError(err instanceof SyntaxError ? 'Некорректный JSON.' : String((err as Error).message));
+      if (current === sequence.current) setError(err instanceof SyntaxError ? msg("Некорректный JSON.") : String((err as Error).message));
     }
   }
   return <div>
-    <label>Локальный отчёт CodeQL (SARIF)
+    <label>{msg("Локальный отчёт CodeQL (SARIF)")}
       <input type="file" accept=".sarif,.json" onChange={e => void select(e.currentTarget.files?.[0])}/>
     </label>
-    {result && <p role="status">CodeQL {result.version} · Находок в отчёте: {result.findings} · {result.completed ? 'Анализ завершён по данным отчёта' : 'Завершение анализа не подтверждено'}</p>}
+    {result && <p role="status">CodeQL {result.version} {msg("· Находок в отчёте:")} {result.findings} · {result.completed ? msg("Анализ завершён по данным отчёта") : msg("Завершение анализа не подтверждено")}</p>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

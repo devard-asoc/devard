@@ -1,3 +1,4 @@
+import {localeTag, msg} from './i18n';
 import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {Link} from 'react-router-dom';
@@ -31,17 +32,17 @@ export function ProjectOptions({projects}: {projects: Project[]}) {
       group.push(project);
       byPath.set(key, group);
     }
-    const collator = new Intl.Collator('ru', {numeric: true});
+    const collator = new Intl.Collator(localeTag, {numeric: true});
     for (const group of byPath.values()) {
       group.sort((a, b) => collator.compare(projectLabel(a), projectLabel(b)));
     }
     return [...byPath].sort(([, a], [, b]) =>
       collator.compare(a[0].folder_path ?? '', b[0].folder_path ?? ''));
-  }, [projects]);
+  }, [projects, localeTag]);
   const multipleOrgs = new Set(groups.map(([, items]) => items[0].organization_id)).size > 1;
   return <>{groups.map(([key, items]) => {
     const first = items[0];
-    const path = first.folder_path || 'Вне папок';
+    const path = first.folder_path || msg("Вне папок");
     const prefix = multipleOrgs ? first.organization_id.slice(0, 8) + ' · ' : '';
     return <optgroup key={key} label={prefix + path}>
       {items.map(p => <option value={p.id} key={p.id} title={p.gitlab_path || p.name}>
@@ -54,7 +55,7 @@ export function ProjectOptions({projects}: {projects: Project[]}) {
 export function FolderTrail({organization, path}: {organization: string; path: string}) {
   const parts = path ? path.split('/') : [];
   return <>
-    <Link to="/">Все проекты</Link>
+    <Link to="/">{msg("Все проекты")}</Link>
     {parts.map((name, i) => {
       const value = parts.slice(0, i + 1).join('/');
       return <Fragment key={value}>
@@ -66,15 +67,17 @@ export function FolderTrail({organization, path}: {organization: string; path: s
 }
 
 export function projectCount(n: number) {
-  const last = n % 10;
-  const suffix = n % 100 >= 11 && n % 100 <= 14 ? 'ов' : last === 1 ? '' : last >= 2 && last <= 4 ? 'а' : 'ов';
-  return n + ' проект' + suffix;
+  const count = n.toLocaleString(localeTag);
+  const plural = new Intl.PluralRules(localeTag).select(n);
+  if (plural === 'one') return msg('{0} проект', count);
+  if (plural === 'few') return msg('{0} проекта', count);
+  return msg('{0} проектов', count);
 }
 
 export function FolderGrid({folders, multipleOrgs}: {folders: ProjectFolder[]; multipleOrgs: boolean}) {
   if (!folders.length) return null;
   return <section className="folder-section" aria-labelledby="folder-list-heading">
-    <h2 id="folder-list-heading">Папки <span>{folders.length}</span></h2>
+    <h2 id="folder-list-heading">{msg("Папки")} <span>{folders.length}</span></h2>
     <div className="folder-grid">
       {folders.map(folder => <Link key={folder.organization_id + '/' + folder.path}
         to={'/?' + folderParams(folder.organization_id, folder.path)} className="folder-tile">
@@ -114,7 +117,7 @@ export function FolderDialog({action, current, folders, owners, close, done}: Pr
     p.permissions.includes('project:edit') && (target !== automatic || p.folder_override));
   const visible = candidates.filter(p =>
     [p.name, p.gitlab_path, p.folder_path, p.id].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-  ).sort((a, b) => a.name.localeCompare(b.name, 'ru', {numeric: true}));
+  ).sort((a, b) => a.name.localeCompare(b.name, localeTag, {numeric: true}));
   const invalid = creating && (!name.trim() || /[\\/]/.test(name) || ['.', '..'].includes(name.trim()) || path.length > 500);
   const cannotSave = invalid || selected.size > 1000 ||
     (action === 'move' && (target === chooseDestination || !selected.size));
@@ -131,10 +134,10 @@ export function FolderDialog({action, current, folders, owners, close, done}: Pr
     onSuccess: async result => {
       await Promise.all(['project-folders', 'portfolio', 'projects', 'project'].map(key =>
         cache.invalidateQueries({queryKey: [key]})));
-      done(organization, result.path ?? '', deleting ? 'Пустая папка удалена.'
-        : creating ? 'Папка создана. Добавлено проектов — ' + result.count
-        : result.path === null ? 'Группировка по GitLab восстановлена. Проектов — ' + result.count
-        : 'Перемещено проектов — ' + result.count);
+      done(organization, result.path ?? '', deleting ? msg("Пустая папка удалена.")
+        : creating ? (msg("Папка создана. Добавлено проектов —") + " ") + result.count
+        : result.path === null ? (msg("Группировка по GitLab восстановлена. Проектов —") + " ") + result.count
+        : (msg("Перемещено проектов —") + " ") + result.count);
     },
   });
   useEffect(() => {
@@ -152,46 +155,46 @@ export function FolderDialog({action, current, folders, owners, close, done}: Pr
     onCancel={event => {event.preventDefault(); if (!save.isPending) close();}}>
     <section className="card">
       <div className="section-title">
-        <h2 id="folder-dialog-title">{creating ? 'Создать папку' : deleting ? 'Удалить пустую папку' : 'Переместить проекты'}</h2>
-        <button type="button" aria-label="Закрыть" className="ghost" disabled={save.isPending} onClick={close}>×</button>
+        <h2 id="folder-dialog-title">{creating ? msg("Создать папку") : deleting ? msg("Удалить пустую папку") : msg("Переместить проекты")}</h2>
+        <button type="button" aria-label={msg("Закрыть")} className="ghost" disabled={save.isPending} onClick={close}>×</button>
       </div>
       <form onSubmit={e => {e.preventDefault(); if (!cannotSave && !save.isPending) save.mutate();}}>
         <fieldset disabled={save.isPending}>
-          {deleting ? <p>Удалить пустую папку «{path}» из Devard?</p> : <>
-            <p className="muted">Папки видны команде в Devard. Права доступа, группы исполнителей и репозитории в GitLab останутся прежними.</p>
-            {owners.length > 1 && <label>Организация<select value={organization} onChange={e => {
+          {deleting ? <p>{msg("Удалить пустую папку «{0}» из Devard?", path)}</p> : <>
+            <p className="muted">{msg("Папки видны команде в Devard. Права доступа, группы исполнителей и репозитории в GitLab останутся прежними.")}</p>
+            {owners.length > 1 && <label>{msg("Организация")}<select value={organization} onChange={e => {
               setOrganization(e.target.value); setTarget(initialTarget); setSelected(new Set()); setQuery('');
             }}>{owners.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>}
-            <label>{creating ? 'Родительская папка' : 'Куда переместить'}
+            <label>{creating ? msg("Родительская папка") : msg("Куда переместить")}
               <select value={target} onChange={e => {
                 setTarget(e.target.value);
                 if (e.target.value === automatic) setSelected(new Set());
               }}>
-                {!creating && <option value={chooseDestination} disabled>Выберите папку или действие</option>}
-                {!creating && <option value={automatic}>Восстановить по пути GitLab</option>}
-                <option value="">Корень · вне папок</option>
+                {!creating && <option value={chooseDestination} disabled>{msg("Выберите папку или действие")}</option>}
+                {!creating && <option value={automatic}>{msg("Восстановить по пути GitLab")}</option>}
+                <option value="">{msg("Корень · вне папок")}</option>
                 {choices.map(f => <option value={f.path} key={f.path}>{f.path}</option>)}
               </select>
             </label>
-            {creating && <label>Название папки<input autoFocus required maxLength={200} placeholder="Например, Платежи"
+            {creating && <label>{msg("Название папки")}<input autoFocus required maxLength={200} placeholder={msg("Например, Платежи")}
               value={name} onChange={e => setName(e.target.value)}/></label>}
-            {creating && invalid && name && <p className="notice">Укажите одно имя без разделителей. Весь путь должен быть не длиннее 500 символов.</p>}
+            {creating && invalid && name && <p className="notice">{msg("Укажите одно имя без разделителей. Весь путь должен быть не длиннее 500 символов.")}</p>}
             <div className="folder-picker-heading">
-              <strong>{creating ? 'Добавить проекты' : 'Выбрать проекты'}</strong>
-              <span aria-live="polite">Выбрано — {selected.size}</span>
-              {!!selected.size && <button type="button" onClick={() => setSelected(new Set())}>Снять выбор</button>}
+              <strong>{creating ? msg("Добавить проекты") : msg("Выбрать проекты")}</strong>
+              <span aria-live="polite">{msg("Выбрано —")} {selected.size}</span>
+              {!!selected.size && <button type="button" onClick={() => setSelected(new Set())}>{msg("Снять выбор")}</button>}
             </div>
-            {selected.size > 1000 && <p className="notice">За один раз можно переместить до 1000 проектов.</p>}
-            <input type="search" aria-label="Поиск проектов для переноса" placeholder="Название, путь или ID проекта"
+            {selected.size > 1000 && <p className="notice">{msg("За один раз можно переместить до 1000 проектов.")}</p>}
+            <input type="search" aria-label={msg("Поиск проектов для переноса")} placeholder={msg("Название, путь или ID проекта")}
               value={query} onKeyDown={e => {if (e.key === 'Enter') e.preventDefault();}} onChange={e => setQuery(e.target.value)}/>
             <div className="folder-picker">
-              {projects.isPending ? <p>Загрузка проектов…</p> : projects.isError ? <p role="alert">{projects.error.message}</p>
-                : !visible.length ? <p>{target === automatic && !query ? 'Нет проектов с ручным размещением.' : 'Нет подходящих проектов для переноса.'}</p>
+              {projects.isPending ? <p>{msg("Загрузка проектов…")}</p> : projects.isError ? <p role="alert">{projects.error.message}</p>
+                : !visible.length ? <p>{target === automatic && !query ? msg("Нет проектов с ручным размещением.") : msg("Нет подходящих проектов для переноса.")}</p>
                 : visible.map(p => <label key={p.id}>
                   <input type="checkbox" value={p.id} checked={selected.has(p.id)} onChange={() => toggle(p.id)}/>
                   <span>
                     <strong>{projectLabel(p)}</strong>
-                    <small>{p.folder_path || 'Вне папок'} · {p.id.slice(0, 8)}</small>
+                    <small>{p.folder_path || msg("Вне папок")} · {p.id.slice(0, 8)}</small>
                     {p.folder_override && p.gitlab_path && <small>GitLab · {p.gitlab_path}</small>}
                   </span>
                 </label>)}
@@ -199,9 +202,9 @@ export function FolderDialog({action, current, folders, owners, close, done}: Pr
           </>}
           {save.error && <p className="error" role="alert">{save.error.message}</p>}
           <div className="folder-dialog-actions">
-            <button className="ghost" type="button" onClick={close}>Отмена</button>
+            <button className="ghost" type="button" onClick={close}>{msg("Отмена")}</button>
             <button type="submit" disabled={cannotSave}>
-              {save.isPending ? 'Сохранение…' : creating ? 'Создать' : deleting ? 'Удалить' : 'Переместить'}
+              {save.isPending ? msg("Сохранение…") : creating ? msg("Создать") : deleting ? msg("Удалить") : msg("Переместить")}
             </button>
           </div>
         </fieldset>

@@ -1,3 +1,4 @@
+import {msg} from './i18n';
 import {Link, useSearchParams} from 'react-router-dom';
 import {Icon} from './Icons';
 
@@ -27,18 +28,18 @@ export function ProjectPagination({page, pages, position}: Props) {
     return n < 1 || n > pages
       ? <span className={direction} aria-hidden="true">{icon}</span>
       : <Link className={direction} to={target(n)} rel={direction}
-          aria-label={direction === 'prev' ? 'Предыдущая страница' : 'Следующая страница'}>{icon}</Link>;
+          aria-label={direction === 'prev' ? msg("Предыдущая страница") : msg("Следующая страница")}>{icon}</Link>;
   };
   return (
     <nav className={'portfolio-pagination ' + position}
-        aria-label={position === 'top' ? 'Страницы проектов над списком' : 'Страницы проектов под списком'}>
-      <span className="portfolio-page-info">Страница {page} из {pages}</span>
+        aria-label={position === 'top' ? msg("Страницы проектов над списком") : msg("Страницы проектов под списком")}>
+      <span className="portfolio-page-info">{msg("Страница {0} из {1}", page, pages)}</span>
       <div className="portfolio-pages">
         {arrow('prev')}
         {pageNumbers(page, pages).map((n, i) => {
           if (n === '…') return <span key={'gap' + i} className="gap" aria-hidden="true">…</span>;
           if (n === page) return <span key={n} aria-current="page">{n}</span>;
-          return <Link key={n} to={target(n)} aria-label={'Страница ' + n}>{n}</Link>;
+          return <Link key={n} to={target(n)} aria-label={msg("Страница {0}", n)}>{n}</Link>;
         })}
         {arrow('next')}
       </div>

@@ -1,3 +1,4 @@
+import {labelTable, localeTag, msg} from './i18n';
 import {useEffect, useRef, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import {useIsMutating, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
@@ -8,29 +9,29 @@ import {Icon} from './Icons';
 import type {FolderOrg} from './ProjectFolders';
 import './organization-static-scans.css';
 
-const batchLabels = {
-  running: 'Анализ выполняется', completed: 'Анализ завершён',
-  partial: 'Неполное покрытие', failed: 'Анализ не выполнен',
-};
-const resultLabels: Record<string, string> = {
-  ...statuses, pending: 'Ожидание', skipped: 'Пропущено', importing: 'Импорт',
-  resolving: 'Проверка ветки', fetching: 'Загрузка кода', running: 'В работе',
-};
-const diagnostics: Record<string, string> = {
+const batchLabels = labelTable(() => ({
+  running: msg("Анализ выполняется"), completed: msg("Анализ завершён"),
+  partial: msg("Неполное покрытие"), failed: msg("Анализ не выполнен"),
+}));
+const resultLabels: Record<string, string> = labelTable(() => ({
+  ...statuses, pending: msg("Ожидание"), skipped: msg("Пропущено"), importing: msg("Импорт"),
+  resolving: msg("Проверка ветки"), fetching: msg("Загрузка кода"), running: msg("В работе"),
+}));
+const diagnostics: Record<string, string> = labelTable(() => ({
   ...gitLabDiagnostics,
-  no_repository: 'Репозиторий GitLab не подключён.',
-  scan_not_allowed: 'Недостаточно прав на исходники или запуск анализа.',
-  connection_changed: 'Подключение GitLab изменилось во время проверки.',
-  owner_access_revoked: 'Права владельца организации отозваны.',
-  no_allowed_branches: 'Нет разрешённых веток GitLab.',
-  empty_repository: 'В репозитории ещё нет коммитов.',
-  branch_listing_failed: 'Не удалось получить список веток GitLab.',
-  configuration_invalid: 'Проверьте настройки подключения к GitLab.',
-  remote_metadata_invalid: 'GitLab вернул некорректные данные репозитория.',
-  remote_response_limit: 'Ответ GitLab превысил допустимый размер.',
-  incomplete_static_plan: 'Часть сканеров пропущена. Причины указаны в плане запуска.',
-  sonar_submission_failed: 'Не удалось завершить отправку результатов в SonarQube.',
-};
+  no_repository: msg("Репозиторий GitLab не подключён."),
+  scan_not_allowed: msg("Недостаточно прав на исходники или запуск анализа."),
+  connection_changed: msg("Подключение GitLab изменилось во время проверки."),
+  owner_access_revoked: msg("Права владельца организации отозваны."),
+  no_allowed_branches: msg("Нет разрешённых веток GitLab."),
+  empty_repository: msg("В репозитории ещё нет коммитов."),
+  branch_listing_failed: msg("Не удалось получить список веток GitLab."),
+  configuration_invalid: msg("Проверьте настройки подключения к GitLab."),
+  remote_metadata_invalid: msg("GitLab вернул некорректные данные репозитория."),
+  remote_response_limit: msg("Ответ GitLab превысил допустимый размер."),
+  incomplete_static_plan: msg("Часть сканеров пропущена. Причины указаны в плане запуска."),
+  sonar_submission_failed: msg("Не удалось завершить отправку результатов в SonarQube."),
+}));
 
 function accessDenied(error: unknown) {
   return error instanceof ApiError && [401, 403, 404].includes(error.status);
@@ -119,37 +120,36 @@ function OrganizationScan({organization, choices, change}: {
     start.mutate(attempt.current.key);
   }
 
-  return <section className="org-scan" aria-label="Статический анализ всех проектов">
+  return <section className="org-scan" aria-label={msg("Статический анализ всех проектов")}>
     <div className="org-scan-heading">
       <div>
-        <h2>Все проекты и ветки GitLab{choices.length === 1 && ' · ' + organization.name}</h2>
+        <h2>{msg("Все проекты и ветки GitLab")}{choices.length === 1 && ' · ' + organization.name}</h2>
         <p className="muted" id="org-scan-scope">
-          Проверим каждую разрешённую ветку GitLab во всех доступных проектах организации, включая вложенные папки.
-          Поиск и фильтры списка не ограничивают запуск.
+          {msg("Проверим каждую разрешённую ветку GitLab во всех доступных проектах организации, включая вложенные папки. Поиск и фильтры списка не ограничивают запуск.")}
         </p>
       </div>
-      {choices.length > 1 && <label>Организация для сканирования
-        <select aria-label="Организация для сканирования" value={org} disabled={saving}
+      {choices.length > 1 && <label>{msg("Организация для сканирования")}
+        <select aria-label={msg("Организация для сканирования")} value={org} disabled={saving}
           onChange={event => change(event.target.value)}>
           {choices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>}
       <button type="button" aria-describedby="org-scan-scope" onClick={launch} disabled={disabled}>
-        <Icon name="play" size={16}/>Запустить все статические сканеры
+        <Icon name="play" size={16}/>{msg("Запустить все статические сканеры")}
       </button>
     </div>
-    {saving ? <p className="muted" role="status">Создаём запуск для всех проектов…</p>
-      : latest.isPending && <p className="muted" role="status">Проверяем последний запуск…</p>}
+    {saving ? <p className="muted" role="status">{msg("Создаём запуск для всех проектов…")}</p>
+      : latest.isPending && <p className="muted" role="status">{msg("Проверяем последний запуск…")}</p>}
     {(latest.error || (start.error && !running)) && <div className="error org-scan-error" role="alert">
-      {latest.error ? 'Не удалось обновить состояние запуска. ' : 'Не удалось подтвердить запуск. '}
+      {latest.error ? (msg("Не удалось обновить состояние запуска.") + " ") : (msg("Не удалось подтвердить запуск.") + " ")}
       {error?.message}
       {(latest.error || denied) && <button type="button" className="secondary" disabled={latest.isFetching}
-        onClick={() => {start.reset(); void latest.refetch();}}>Обновить состояние</button>}
+        onClick={() => {start.reset(); void latest.refetch();}}>{msg("Обновить состояние")}</button>}
     </div>}
     {batch && !changed && <BatchReport batch={batch} page={page} busy={saving || latest.isFetching}
       onPage={next => setPosition({id: batch.id, page: next})}/>}
     {page > 1 && !batch && latest.isError && <button type="button" className="ghost"
-      onClick={() => setPosition({page: 1, id: ''})}>К первой странице</button>}
+      onClick={() => setPosition({page: 1, id: ''})}>{msg("К первой странице")}</button>}
   </section>;
 }
 
@@ -165,37 +165,37 @@ function BatchReport({batch, page, busy, onPage}: {
     <div className="org-scan-progress" role="status">
       <div>
         <span className={'badge ' + batch.status}>{batchLabels[batch.status]}</span>
-        <time dateTime={batch.created_at}>{new Date(batch.created_at).toLocaleString('ru-RU')}</time>
+        <time dateTime={batch.created_at}>{new Date(batch.created_at).toLocaleString(localeTag)}</time>
       </div>
-      <label>Обработано проектов <b>{checked} из {batch.projects}</b>
+      <label>{msg("Обработано проектов")} <b>{checked} {msg("из")} {batch.projects}</b>
         <progress value={checked} max={Math.max(1, batch.projects)}/>
       </label>
-      <label>{discovering ? 'Ищем ветки GitLab…' : <>Завершено веток <b>{batch.finished_branches} из {batch.branches}</b></>}
+      <label>{discovering ? msg("Ищем ветки GitLab…") : <>{msg("Завершено веток")} <b>{batch.finished_branches} {msg("из")} {batch.branches}</b></>}
         <progress value={discovering ? undefined : batch.finished_branches} max={Math.max(1, batch.branches)}/>
       </label>
     </div>
-    {!batch.projects && <p className="muted">В организации нет доступных проектов.</p>}
-    {batch.projects === 0 && <p className="muted">В этой организации нет доступных для просмотра проектов.</p>}
+    {!batch.projects && <p className="muted">{msg("В организации нет доступных проектов.")}</p>}
+    {batch.projects === 0 && <p className="muted">{msg("В этой организации нет доступных для просмотра проектов.")}</p>}
     {batch.limited_projects > 0 && <p className="muted footnote">
-      Проектов с ограничением по веткам · {batch.limited_projects}. В них действуют маски веток из настроек GitLab.
+      {msg("Проектов с ограничением по веткам ·")} {batch.limited_projects}{msg(". В них действуют маски веток из настроек GitLab.")}
     </p>}
     {(batch.skipped_projects > 0 || batch.failed_projects > 0 || batch.failed_branches > 0) &&
       <div className="org-scan-issues">
-        {batch.skipped_projects > 0 && <span>Пропущено проектов · {batch.skipped_projects}</span>}
-        {batch.failed_projects > 0 && <span>Проектов с ошибками · {batch.failed_projects}</span>}
-        {batch.failed_branches > 0 && <span>Веток с ошибками · {batch.failed_branches}</span>}
+        {batch.skipped_projects > 0 && <span>{msg("Пропущено проектов ·")} {batch.skipped_projects}</span>}
+        {batch.failed_projects > 0 && <span>{msg("Проектов с ошибками ·")} {batch.failed_projects}</span>}
+        {batch.failed_branches > 0 && <span>{msg("Веток с ошибками ·")} {batch.failed_branches}</span>}
       </div>}
     {(batch.results.length > 0 || page > 1) && <details className="org-scan-details" open>
-      <summary>Ветки и пропущенные проекты</summary>
-      <ul key={page} aria-label="Результаты по проектам и веткам">
+      <summary>{msg("Ветки и пропущенные проекты")}</summary>
+      <ul key={page} aria-label={msg("Результаты по проектам и веткам")}>
         {batch.results.map(row => <BatchRow key={JSON.stringify([row.project_id, row.ref])} row={row}/>)}
       </ul>
-      {(page > 1 || batch.next_page !== null) && <nav aria-label="Страницы результатов по веткам">
-        <button type="button" className="ghost" disabled={page === 1 || busy} aria-label="Предыдущая страница веток"
-          onClick={() => onPage(page - 1)}>Назад</button>
-        <span>Страница {page}</span>
-        <button type="button" className="ghost" disabled={batch.next_page === null || busy} aria-label="Следующая страница веток"
-          onClick={() => {if (batch.next_page !== null) onPage(batch.next_page);}}>Далее</button>
+      {(page > 1 || batch.next_page !== null) && <nav aria-label={msg("Страницы результатов по веткам")}>
+        <button type="button" className="ghost" disabled={page === 1 || busy} aria-label={msg("Предыдущая страница веток")}
+          onClick={() => onPage(page - 1)}>{msg("Назад")}</button>
+        <span>{msg("Страница")} {page}</span>
+        <button type="button" className="ghost" disabled={batch.next_page === null || busy} aria-label={msg("Следующая страница веток")}
+          onClick={() => {if (batch.next_page !== null) onPage(batch.next_page);}}>{msg("Далее")}</button>
       </nav>}
     </details>}
   </div>;
@@ -210,8 +210,8 @@ function BatchRow({row}: {row: StaticScanBatchResult}) {
     </div>
     <div>
       <strong>{Object.hasOwn(resultLabels, row.status) ? resultLabels[row.status] : row.status}</strong>
-      {diagnostic && <span>{Object.hasOwn(diagnostics, diagnostic) ? diagnostics[diagnostic] : 'Причина не указана.'}</span>}
+      {diagnostic && <span>{Object.hasOwn(diagnostics, diagnostic) ? diagnostics[diagnostic] : msg("Причина не указана.")}</span>}
     </div>
-    {row.run_id && <Link to={'/scan-runs/' + row.run_id}>Открыть запуск →</Link>}
+    {row.run_id && <Link to={'/scan-runs/' + row.run_id}>{msg("Открыть запуск →")}</Link>}
   </li>;
 }

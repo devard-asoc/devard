@@ -1,3 +1,4 @@
+import {labelTable, msg} from './i18n';
 import type {Detail} from '../../../packages/contracts/client';
 
 const reviewQueries = new Set([
@@ -21,27 +22,26 @@ export function policyKind(finding: Pick<Detail, 'occurrences' | 'codeql' | 'rul
 
 export function PolicyNotice({kind}: {kind: ReturnType<typeof policyKind>}) {
   if (kind === 'review') return <p className="notice">
-    Возможный признак бэкдора. Проверьте назначение кода, источник данных и историю изменений.
-    Одного срабатывания недостаточно, чтобы подтвердить наличие бэкдора.
+    {msg("Возможный признак бэкдора. Проверьте назначение кода, источник данных и историю изменений. Одного срабатывания недостаточно, чтобы подтвердить наличие бэкдора.")}
   </p>;
   if (kind === 'logic') return <p className="notice">
-    Возможная логическая ошибка. Сверьте результат с требованиями и добавьте тест для граничного случая.
+    {msg("Возможная логическая ошибка. Сверьте результат с требованиями и добавьте тест для граничного случая.")}
   </p>;
   return null;
 }
 
-const filters = [
-  ['', 'Все правила'],
-  ['appsec.review.', 'Признаки бэкдора'],
-  ['appsec.logic.', 'Логические ошибки'],
-] as const;
+const filters = labelTable(() => ([
+  ['', msg("Все правила")],
+  ['appsec.review.', msg("Признаки бэкдора")],
+  ['appsec.logic.', msg("Логические ошибки")],
+] as const));
 
 export function RuleFilters({rules, search, filter}: {
   rules: string[]; search: string; filter: (value: string) => void;
 }) {
   const options = filters.filter(([prefix]) => rules.some(id => id.startsWith(prefix)));
   if (options.length < 2) return null;
-  return <div className="rule-filters" role="group" aria-label="Фильтр списка правил">
+  return <div className="rule-filters" role="group" aria-label={msg("Фильтр списка правил")}>
     {options.map(([prefix, title]) =>
       <button type="button" className="ghost" key={prefix}
         aria-pressed={search.trim().toLowerCase() === prefix}
