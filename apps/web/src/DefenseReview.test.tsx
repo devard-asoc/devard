@@ -9,8 +9,8 @@ import {selectLanguage} from './i18n';
 const group: DefenseGroup = {
   id: 'g1', basis: 'confirmed', size: 2, areas: ['access', 'data'], joint_impacts: ['privacy'],
   members: [
-    {id: 'a', title: '<input>', number: 1, areas: ['access'], related: [2], related_count: 1, severity: 'high'},
-    {id: 'b', title: 'Stored title', number: 2, areas: ['data'], related: [1], related_count: 1, severity: 'low'},
+    {id: 'a', record: null, title: '<input>', number: 1, areas: ['access'], related: [2], related_count: 1, severity: 'high'},
+    {id: 'b', record: null, title: 'Stored title', number: 2, areas: ['data'], related: [1], related_count: 1, severity: 'low'},
   ],
 };
 
@@ -21,7 +21,7 @@ function render(overrides: Partial<DefenseReview> = {}, focus = false) {
     kind: 'confirmed', page: 1, pages: 1, groups: [group], ...overrides,
   };
   return renderToStaticMarkup(<MemoryRouter>
-    <DefenseReviewBody review={review} focus={focus ? {id: 'g1', from: 1} : undefined} go={() => {}}/>
+    <DefenseReviewBody project="Demo" review={review} focus={focus ? {id: 'g1', from: 1} : undefined} go={() => {}}/>
   </MemoryRouter>);
 }
 

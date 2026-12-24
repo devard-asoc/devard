@@ -1,0 +1,110 @@
+.dr-items .brief-trigger {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: #cad3ff;
+}
+.dr-items li > div { min-width: 0; }
+.defense-brief {
+  width: min(790px, 95vw);
+  max-width: 95vw;
+  max-height: 94dvh;
+  border: 1px solid #41516e;
+  border-radius: 14px;
+  color: #e8edf6;
+  background: #101928;
+  padding: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-shadow: 0 24px 85px #0008;
+}
+.defense-brief::backdrop { background: #050a16cc; backdrop-filter: blur(4px); }
+.brief-bar, .brief-tags, .brief-evidence > div, .brief-scope, .brief-references {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.brief-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px 24px;
+  border-bottom: 1px solid #32415c;
+  background: #18243a;
+  gap: 8px;
+}
+.brief-bar strong { margin-right: auto; font-size: 14px; }
+.defense-brief .ghost { padding: 7px 10px; font-size: 12px; }
+.brief-content { padding: 22px 26px; font-size: 13px; line-height: 1.48; }
+.brief-content h2 { font-size: 21px; line-height: 1.3; margin: 7px 0 9px; }
+.brief-content h3 { font-size: 14px; margin: 0 0 7px; color: #cad6f1; }
+.brief-content p { margin: 2px 0; line-height: inherit; }
+.brief-content small { display: block; margin-top: 5px; color: #acbdd4; font-size: 12px; }
+.brief-content section { margin-top: 16px; }
+.brief-kicker { color: #9db8fb; font-weight: 600; }
+.brief-tags, .brief-references { font-size: 12px; color: #b6c3d9; }
+.brief-references { margin-top: 6px; }
+.brief-evidence { padding: 11px 14px; background: #19263c; border: 1px solid #30415b; border-radius: 9px; }
+.brief-evidence code { font-size: 12px; color: #c2d3ff; white-space: normal; }
+.brief-evidence > div + div { margin-top: 4px; color: #b2c2da; font-size: 12px; }
+.brief-impact { border-left: 3px solid #e6ae5d; padding-left: 12px; }
+.brief-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.brief-steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 8px 0 8px 36px;
+  border-top: 1px solid var(--border);
+  color: #ced9ea;
+}
+.brief-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 8px;
+  background: #243453;
+  color: #c1d2ff;
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+  border-radius: 50%;
+  text-align: center;
+  font-weight: 650;
+}
+.brief-steps strong { color: #e7effe; }
+.brief-forecast { padding: 15px; border: 1px solid #275755; border-radius: 10px; background: #112833; }
+.brief-scope .ghost[aria-pressed=true] { border-color: #55b3a0; background: #1e4548; color: #defbf3; }
+.brief-counts { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 10px 0 5px; }
+.brief-counts > div { display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: #bdcddd; }
+.brief-counts b { color: white; font-size: 22px; font-variant-numeric: tabular-nums; }
+.brief-counts > div:last-child b { color: #75dfc5; }
+@media(max-width: 760px) {
+  .dr-items .brief-trigger { margin: 5px 0; }
+  .brief-bar, .brief-content { padding: 12px; }
+  .brief-bar strong { flex-basis: 100%; }
+  .brief-bar button:last-child { margin-left: auto; }
+  .brief-content h2 { font-size: 18px; }
+  .brief-counts { grid-template-columns: 1fr; gap: 2px; }
+  .brief-counts > div { flex-direction: row; align-items: center; gap: 6px; }
+  .brief-counts b { font-size: 18px; }
+}
+@media print {
+  body:has(> .defense-brief[open]) { overflow: visible; background: white; }
+  body:has(> .defense-brief[open]) > :not(.defense-brief), .brief-bar, .brief-scope { display: none !important; }
+  .defense-brief[open] {
+    position: static; inset: auto; margin: 0; width: 100%; max-width: none;
+    height: auto; max-height: none; overflow: visible; border: none; box-shadow: none;
+  }
+  .defense-brief::backdrop { background: transparent; backdrop-filter: none; }
+  .defense-brief, .brief-content *, .brief-steps li::before {
+    color: #142135 !important; background: white !important; border-color: #bcc8d6 !important;
+  }
+  .brief-content { padding: 0; font-size: 10pt; }
+  .brief-content h2 { font-size: 15pt; }
+  .brief-content small { font-size: 9pt; }
+  .brief-steps li { padding-block: 5px; break-inside: avoid; }
+  .brief-content section { margin-top: 10px; }
+  .brief-content h3 { break-after: avoid; }
+  .brief-evidence, .brief-impact, .brief-forecast { break-inside: avoid; }
+  .brief-counts { grid-template-columns: repeat(3, 1fr); }
+  .brief-counts > div { flex-direction: column; align-items: flex-start; }
+}

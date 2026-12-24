@@ -4,6 +4,8 @@ import {useQuery} from '@tanstack/react-query';
 import type {DefenseGroup, DefenseReview} from '../../../packages/contracts/client';
 import {api} from './api';
 import {Icon} from './Icons';
+import {DefenseBrief} from './DefenseBrief';
+import {DefenseGraph} from './DefenseGraph';
 import {msg, severityLabel} from './i18n';
 import {defensePlans} from './defensePlans';
 import './defense-review.css';
@@ -54,8 +56,14 @@ function Guidance({group}: {group: DefenseGroup}) {
   </>;
 }
 
-function ReviewGroup({group, initial, expand}: {group: DefenseGroup; initial: boolean; expand?: () => void}) {
+function ReviewGroup({group, initial, expand, active, project}: {
+  group: DefenseGroup; initial: boolean; expand?: () => void; active: number; project: string;
+}) {
   const [open, setOpen] = useState(initial);
+  const [selection, select] = useState(group.members[0].id);
+  const selected = group.members.find(member => member.id === selection) ?? group.members[0];
+  const [showList, setShowList] = useState(false);
+  const hasGraph = group.members.length > 1;
   const id = useId();
   return <article className="dr-group">
     <h3><button aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
@@ -66,8 +74,14 @@ function ReviewGroup({group, initial, expand}: {group: DefenseGroup; initial: bo
       <Icon name="chevron" size={18}/>
     </button></h3>
     <div id={id} hidden={!open}>
-      <ul className="dr-items">
-        {group.members.map(item => <li key={item.id}>
+      {open && hasGraph && <>
+        <DefenseGraph group={group} selected={selected} choose={member => { select(member.id); setShowList(false); }}/>
+        <button className="ghost" aria-expanded={showList} onClick={() => setShowList(!showList)}>
+          {showList ? msg("Только выбранная находка") : msg("Показать список находок")}
+        </button>
+      </>}
+      <ul className="dr-items" aria-live="polite">
+        {group.members.map(item => <li key={item.id} hidden={hasGraph && !showList && selected.id !== item.id}>
           {group.size > 1 && <span className="dr-number">№{item.number}</span>}
           <span className={'badge ' + item.severity}>{severityLabel(item.severity)}</span>
           <div>
@@ -77,6 +91,7 @@ function ReviewGroup({group, initial, expand}: {group: DefenseGroup; initial: bo
                 {item.related_count > item.related.length && ' +' + (item.related_count - item.related.length)}</>}
             </small>
           </div>
+          <DefenseBrief member={item} project={project} active={active} group={group} basis={basisLabel(group)}/>
         </li>)}
       </ul>
       {expand && <button className="ghost" onClick={expand}>{msg("Открыть всю группу")}</button>}
@@ -85,8 +100,8 @@ function ReviewGroup({group, initial, expand}: {group: DefenseGroup; initial: bo
   </article>;
 }
 
-export function DefenseReviewBody({review, focus, go}: {
-  review: DefenseReview; focus?: Selection['focus']; go: Navigate;
+export function DefenseReviewBody({review, focus, go, project}: {
+  review: DefenseReview; focus?: Selection['focus']; go: Navigate; project: string;
 }) {
   const {total, active, resolved, false_positive, kind, page, pages, counts, groups} = review;
   const tabs: [Kind, string][] = [
@@ -115,7 +130,7 @@ export function DefenseReviewBody({review, focus, go}: {
       }[kind]}</p>
       <p className="muted">{msg("Последствия условны. Проверьте применимость мер к своей версии и назначьте срок пересмотра временной защиты.")}</p>
       {focus && <button className="ghost" onClick={() => go({kind, page: focus.from})}>{msg("К списку групп")}</button>}
-      {groups.map((group, index) => <ReviewGroup key={group.id} group={group} initial={!index}
+      {groups.map((group, index) => <ReviewGroup key={group.id} group={group} initial={!index} project={project} active={active}
         expand={!focus && group.size > group.members.length
           ? () => go({kind, page: 1, focus: {id: group.id, from: page}}) : undefined}/>)}
       {!groups.length && <button className="ghost" onClick={() => go({page: 1})}>{msg("Вернуться к обзору")}</button>}
@@ -128,7 +143,7 @@ export function DefenseReviewBody({review, focus, go}: {
   </div>;
 }
 
-export function DefenseReviewPanel({projectId}: {projectId: string}) {
+export function DefenseReviewPanel({projectId, project}: {projectId: string; project: string}) {
   const [open, setOpen] = useState(false);
   const [selection, go] = useState<Selection>({page: 1});
   const {kind, page, focus} = selection;
@@ -155,7 +170,7 @@ export function DefenseReviewPanel({projectId}: {projectId: string}) {
         <button className="ghost" onClick={() => review.refetch()}>{msg("Повторить")}</button>
         {(kind || page > 1) && <button className="ghost" onClick={() => go({page: 1})}>{msg("Вернуться к обзору")}</button>}
       </div> : review.data ?
-        <DefenseReviewBody key={path} review={review.data} focus={focus} go={go}/> :
+        <DefenseReviewBody key={path} project={project} review={review.data} focus={focus} go={go}/> :
         <p role="status">{msg("Загрузка…")}</p>)}
     </div>
   </section>;

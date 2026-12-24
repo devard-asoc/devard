@@ -45,7 +45,7 @@
 .dr-number { min-width: 24px; padding-top: 2px; }
 .dr-group > div { padding: 0 14px 14px; }
 .dr-items { list-style: none; margin: 0; padding: 0; }
-.dr-items li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.dr-items li:not([hidden]) { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
 .dr-items a { color: #c5cfff; font-weight: 550; }
 .dr-items .badge { min-width: 68px; justify-content: center; line-height: 1.2; }
 .dr-joint { background: #172642; border-left: 3px solid #839cf7; padding: 10px 14px; margin: 6px 0 16px; }

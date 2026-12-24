@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
@@ -125,6 +126,7 @@ def test_manual_groups_respect_project_scope_status_and_review_kind(job):
     assert data["kind"] == "confirmed"
     (group,) = data["groups"]
     assert group["basis"] == "confirmed" and group["size"] == 3
+    assert all(m["record"] is None for m in group["members"])
     assert member_ids(group) == {str(f.id) for f in (a, b, c)}
     hypotheses = api.get(url, {"kind": "hypothesis"}).json()["groups"]
     assert all(g["basis"] == "hypothesis" for g in hypotheses)
@@ -212,6 +214,10 @@ def test_group_and_member_pages_cover_entire_project(job):
         link(actor, rows[0], row)
     (group,) = api.get(url).json()["groups"]
     assert group["size"] == 21 and len(group["members"]) == 20
+    for group_member in group["members"]:
+        for other in group["members"]:
+            if (group_member["id"] == str(rows[0].id)) != (other["id"] == str(rows[0].id)):
+                assert other["number"] in group_member["related"]
     response = api.get(url, {"kind": "confirmed", "group": group["id"], "page": 2})
     validate("DefenseReview", response)
     (last,) = response.json()["groups"]
@@ -237,17 +243,26 @@ def test_newest_evidence_across_personal_and_regular_codeql(job):
         archive_sha256="d" * 64,
     )
     personal = PersonalCodeQLJob.objects.create(snapshot=newer, owner=actor, status="succeeded")
-    CodeQLLocation.objects.create(job=personal, finding=a, cwes=["CWE-284"])
+    location = CodeQLLocation.objects.create(job=personal, finding=a, cwes=["CWE-284"])
     data = api.get(url).json()
     assert data["counts"]["single"] == 2
     assert {g["id"]: g["areas"] for g in data["groups"]} == {
         str(a.id): ["access"],
         str(b.id): ["data"],
     }
+    row = next(g for g in data["groups"] if g["id"] == str(a.id))["members"][0]["record"]
+    assert row["scanner"] == "codeql" and row["rule"] == a.rule_id
+    assert row["cwes"] == ["CWE-284"]
+    assert row["snapshot_id"] == str(newer.id) and row["run_id"] is None
+    assert datetime.fromisoformat(row["observed_at"]) == location.created_at
 
     record(run, "codeql", [(a, loc)])
     (shared,) = api.get(url).json()["groups"]
     assert shared["basis"] == "file" and shared["areas"] == ["data"]
+    for member in shared["members"]:
+        assert member["record"]["snapshot_id"] == str(run.snapshot_id)
+        assert member["record"]["run_id"] == str(run.id)
+        assert member["record"]["cwes"] == ["CWE-200"]
     link(actor, a, b, active=False)
     assert api.get(url).json()["counts"]["single"] == 2
 
@@ -322,7 +337,7 @@ def test_dynamic_policy_findings_have_no_code_group_or_endpoint_in_response(job)
             run=dynamic,
             finding=row,
             cwe=cwe,
-            template_id="fixture",
+            template_id="test-policy",
             endpoint="/internal-marker",
             evidence={"request": "private-marker"},
         )
@@ -330,6 +345,145 @@ def test_dynamic_policy_findings_have_no_code_group_or_endpoint_in_response(job)
     validate("DefenseReview", response)
     assert response.json()["counts"]["single"] == 2
     assert all(g["areas"] == ["configuration"] for g in response.json()["groups"])
+    for group in response.json()["groups"]:
+        item = group["members"][0]["record"]
+        assert item["scanner"] == dynamic.scanner and item["rule"] == "test-policy"
+        assert item["run_id"] is None and item["snapshot_id"] is None
+        assert item["cwes"] in (["CWE-614"], ["CWE-693"])
     assert b"internal-marker" not in response.content
     assert b"private-marker" not in response.content
     assert b"example.invalid" not in response.content
+
+
+def test_record_uses_one_observation_and_only_matching_catalog_entries(job):
+    run, _, _, viewer = job
+    a, b, c = cards(run.project, "abc")
+    record(
+        run,
+        "semgrep",
+        [
+            (
+                a,
+                {
+                    "rule_id": "demo.access",
+                    "cwes": ["CWE-284", "CWE-284", "CWE-99999", "invalid", None],
+                    "snippet": "private-marker",
+                    "package_name": "private-marker",
+                    "fixed_versions": ["1.2.3"],
+                    "advisory": "https://private-marker.invalid",
+                },
+            )
+        ],
+    )
+    record(run, "checkov", [(b, {"rule_id": "CKV_DOCKER_3"})])
+    record(run, "gitleaks", [(c, {"rule_id": "test-key", "secret": "private-marker"})])
+    response = client(viewer).get(endpoint(run.project_id))
+    validate("DefenseReview", response)
+    assert b"private-marker" not in response.content
+    rows = {g["id"]: g["members"][0]["record"] for g in response.json()["groups"]}
+    item = rows[str(a.id)]
+    assert item["rule"] == "demo.access" and item["cwes"] == ["CWE-284", "CWE-99999"]
+    assert item["package_name"] is None and item["fixed_versions"] == []
+    refs = item["references"]
+    assert {r["language"] for r in refs} == {"ru", "en"}
+    for ref in refs:
+        assert ref["identifier"] == "CWE-284" and ref["publisher"] == "MITRE CWE"
+        assert ref["mitigations"] and ref["impacts"]
+    (docker,) = rows[str(b.id)]["references"]
+    assert docker["identifier"] == "CKV_DOCKER_3" and docker["publisher"] == "Docker"
+    assert docker["mitigations"]
+    (secret,) = rows[str(c.id)]["references"]
+    assert secret["publisher"] == "OWASP" and secret["identifier"] == "Secrets Management"
+
+
+def test_dependency_fixes_do_not_mix_snapshots_or_disclose_raw_metadata(job):
+    run, _, actor, viewer = job
+    (finding,) = cards(run.project, "a", fingerprint_version="sca-component-v1")
+    record(
+        run,
+        "grype",
+        [
+            (
+                finding,
+                {
+                    "rule_id": "old-advisory",
+                    "package_name": "old-package",
+                    "fixed_versions": ["0.8"],
+                },
+            )
+        ],
+    )
+    snapshot = SourceSnapshot.objects.create(
+        project=run.project,
+        uploaded_by=actor,
+        manifest={},
+        object_key="latest",
+        archive_sha256="c" * 64,
+    )
+    newer = ScanRun.objects.create(
+        project=run.project,
+        snapshot=snapshot,
+        created_by=actor,
+        idempotency_key="second",
+        request_sha256="d" * 64,
+        profile={},
+    )
+    record(
+        newer,
+        "trivy",
+        [
+            (
+                finding,
+                {
+                    "rule_id": "demo.current",
+                    "package_name": "@demo/example",
+                    "package_version": "1.0",
+                    "fixed_versions": ["1.1", "1.1", None, "https://private-marker.invalid", "1.2"],
+                    "summary": "private-marker",
+                    "advisory": "https://private-marker.invalid",
+                },
+            )
+        ],
+    )
+    response = client(viewer).get(endpoint(run.project_id))
+    validate("DefenseReview", response)
+    assert b"private-marker" not in response.content
+    (group,) = response.json()["groups"]
+    item = group["members"][0]["record"]
+    assert item["scanner"] == "trivy" and item["rule"] == "demo.current"
+    assert item["run_id"] == str(newer.id) and item["snapshot_id"] == str(snapshot.id)
+    assert item["package_name"] == "@demo/example" and item["package_version"] == "1.0"
+    assert item["fixed_versions"] == ["1.1", "1.2"]
+    assert item["references"] == []
+
+
+def test_record_and_category_use_the_same_tiebreak_and_project(job):
+    run, _, actor, viewer = job
+    a, b = cards(run.project, "ab")
+    record(
+        run,
+        "semgrep",
+        [
+            (a, {"rule_id": "demo.access", "cwes": ["CWE-284"]}),
+            (a, {"rule_id": "demo.data", "cwes": ["CWE-200"]}),
+            (b, {"rule_id": "foreign-marker"}),
+        ],
+    )
+    # An inconsistent import must never provide a record from someone else's snapshot.
+    other = Project.objects.create(organization=run.project.organization, name="other")
+    foreign = SourceSnapshot.objects.create(
+        project=other, uploaded_by=actor, manifest={}, object_key="foreign", archive_sha256="a" * 64
+    )
+    Occurrence.objects.filter(finding=b).update(snapshot=foreign)
+    tied = Occurrence.objects.filter(finding=a)
+    tied.update(created_at=timezone.now())
+    winner = tied.order_by("-id").first().observation.location
+    response = client(viewer).get(endpoint(run.project_id))
+    validate("DefenseReview", response)
+    assert b"foreign-marker" not in response.content
+    members = {g["id"]: g["members"][0] for g in response.json()["groups"]}
+    assert members[str(b.id)]["record"] is None
+    chosen = members[str(a.id)]
+    assert chosen["record"]["rule"] == winner["rule_id"]
+    assert chosen["record"]["cwes"] == winner["cwes"]
+    assert chosen["areas"] == [winner["rule_id"].split(".")[1]]

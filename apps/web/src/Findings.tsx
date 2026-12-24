@@ -20,7 +20,7 @@ function Drawer({id,onClose,runId}:{id:string|null;onClose:()=>void;runId:string
  useEffect(()=>{if(id&&!ref.current?.open)ref.current?.showModal();if(!id)ref.current?.close();return()=>ref.current?.close();},[id]);
  return <dialog ref={ref} className="finding-drawer" aria-label={msg("Детали находки")} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}><div className="drawer-body"><div className="drawer-toolbar"><span>{msg("FINDING DETAILS")}</span><button className="ghost" autoFocus aria-label={msg("Закрыть карточку")} onClick={onClose}><Icon name="close"/></button></div>{id&&<><FindingContent key={id} id={id}/><div className="drawer-footer"><Link to={findingUrl(id,runId)}>{msg("Открыть отдельной страницей →")}</Link><button className="ghost" onClick={onClose}>{msg("Закрыть карточку")}</button></div></>}</div></dialog>;
 }
-export function Findings({projectId}:{projectId:string}){
+export function Findings({projectId,projectName}:{projectId:string;projectName:string}){
  const [params,setParams]=useSearchParams();const [selected,setSelected]=useState<string|null>(null);const [search,setSearch]=useState(params.get('q')??'');
  const runId=params.get('run_id');
  const encoded=params.toString();
@@ -28,7 +28,7 @@ export function Findings({projectId}:{projectId:string}){
  function filter(name:string,value:string){setParams(updateFilters(params,name,value));}
  const status=params.get('disposition')==='false_positive'?'false_positive':params.get('status')??'';
  return <><div className="page-heading"><div className="eyebrow">{msg("FINDINGS / TRIAGE CENTER")}</div><h1>{msg("Реестр уязвимостей")}</h1><p className="muted">{msg("Нормализованные находки с происхождением и историей решений")}</p></div>
- <Suspense fallback={null}><DefenseReviewPanel key={projectId} projectId={projectId}/></Suspense>
+ <Suspense fallback={null}><DefenseReviewPanel key={projectId} projectId={projectId} project={projectName}/></Suspense>
  <section className="card filter-panel">
  {runId && <div className="filter-row">
    <span>{msg("Показаны находки запуска")} <Link to={'/scan-runs/'+encodeURIComponent(runId)}>{runId.slice(0,8)}</Link></span>

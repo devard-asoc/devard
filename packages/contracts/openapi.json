@@ -535,7 +535,7 @@
       "get": {
         "operationId": "projectDefenseReview",
         "x-permission": "findings:read",
-        "description": "Review existing project findings. Confirmed links are undirected. Hypotheses are separate pairs and can overlap. Automatic grouping uses only common remediation context. A page contains eight groups, or twenty findings for a specified group. Member numbers are local to the group and related lists up to ten direct confirmed neighbors.",
+        "description": "Review existing project findings. Confirmed links are undirected. Hypotheses are separate pairs and can overlap. Automatic grouping uses only common remediation context. A page contains eight groups, or twenty findings for a specified group. Member numbers are local to the group and related includes all direct confirmed neighbors on the same page, then additional direct neighbors up to twenty in total.",
         "security": [
           {
             "sessionCookie": []
@@ -14780,6 +14780,120 @@
           "review"
         ]
       },
+      "DefenseReference": {
+        "type": "object",
+        "properties": {
+          "publisher": {
+            "type": "string"
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "ru",
+              "en"
+            ]
+          },
+          "mitigations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "impacts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "publisher",
+          "identifier",
+          "url",
+          "language",
+          "mitigations",
+          "impacts"
+        ],
+        "additionalProperties": false
+      },
+      "DefenseRecord": {
+        "type": "object",
+        "properties": {
+          "scanner": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "snapshot_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "cwes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "package_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "package_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fixed_versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefenseReference"
+            }
+          }
+        },
+        "required": [
+          "scanner",
+          "rule",
+          "observed_at",
+          "run_id",
+          "snapshot_id",
+          "cwes",
+          "package_name",
+          "package_version",
+          "fixed_versions",
+          "references"
+        ],
+        "additionalProperties": false
+      },
       "DefenseMember": {
         "type": "object",
         "properties": {
@@ -14813,6 +14927,16 @@
           "related_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "record": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DefenseRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -14822,7 +14946,8 @@
           "number",
           "areas",
           "related",
-          "related_count"
+          "related_count",
+          "record"
         ],
         "additionalProperties": false
       },
