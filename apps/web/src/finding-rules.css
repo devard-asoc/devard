@@ -20,11 +20,26 @@
 .rule-identity span { color: #afbed4; }
 .rule-identity code { font-size: 13px; color: #c4caff; font-weight: 600; }
 .rule-identity a { margin-inline-start: auto; }
+.rule-source {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.rule-source bdi { font: 600 13px ui-monospace, monospace; }
+.rule-source a { text-decoration: underline; text-underline-offset: 3px; }
+.rule-source small { color: var(--muted); font-size: 12px; }
+.rule-reason { margin-top: 12px; padding-inline-start: 12px; border-inline-start: 2px solid var(--accent); }
+.rule-reason strong { color: #e3eaff; font-size: 13px; }
+.rule-reason p { line-height: 1.5; margin-top: 3px; }
 .rule-context { margin-top: 6px; color: #aabad0; font-size: 12px; }
 .rule-context:empty { display: none; }
 .rule-match details { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .rule-match summary { color: var(--accent); font-size: inherit; }
 .rule-match details code { display: block; margin-top: 6px; }
+.rule-reason pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow-y: auto; }
 @media (max-width: 560px) {
   .rule-identity { flex-direction: column; align-items: stretch; }
   .rule-identity a { margin-inline-start: 0; }

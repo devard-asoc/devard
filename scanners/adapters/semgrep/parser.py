@@ -27,6 +27,23 @@ RULES = {
     )
     for row in _POLICY["rules"]
 }
+# A display hint only. Never attribute a newer policy to a historical result.
+RULE_MATCH_KINDS = {
+    row["id"]: (
+        "flow" if row.get("mode") == "taint"
+        else "alternatives" if "pattern-either" in row
+        else "combined" if "patterns" in row
+        else "pattern"
+    )
+    for row in _POLICY["rules"]
+}
+RULE_CONDITIONS = {
+    row["id"]: {
+        key: value for key, value in row.items()
+        if key.startswith("pattern") or key in {"mode", "options", "languages"}
+    }
+    for row in _POLICY["rules"]
+}
 del _POLICY, _POLICY_BYTES
 
 

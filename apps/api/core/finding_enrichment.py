@@ -11,7 +11,14 @@ from rest_framework.views import APIView
 from .authorization import accessible_projects, has_permission
 from .codeql_findings import personal_result, recorded_rating
 from .finding_assessment import metadata as assessment_metadata
-from .finding_evidence import artifact_json, codeflows, dependency, sbom_chain, semgrep_flows
+from .finding_evidence import (
+    artifact_json,
+    codeflows,
+    dependency,
+    occurrence_history,
+    sbom_chain,
+    semgrep_flows,
+)
 from .finding_guidance import guidance, knowledge
 from .models import Finding
 from .sast_policy import VERSION as SAST_VERSION
@@ -85,18 +92,7 @@ def enrich(finding, user, *, evidence_run_id=None):
     history = finding.occurrence_set.select_related(
         "snapshot", "observation__attempt__job__run", "observation__artifact"
     )
-    ordering = ["-created_at", "-observation_id"]
-    if evidence_run_id:
-        # Choose the requested evidence before the history limit and per-scanner
-        # deduplication. The card, triage and original discovery remain project-wide.
-        history = history.annotate(
-            preferred=Q(
-                observation__attempt__job__run_id=evidence_run_id,
-                observation__attempt__job__run__project_id=finding.project_id,
-            )
-        )
-        ordering.insert(0, "-preferred")
-    occurrences = list(history.order_by(*ordering)[:100])
+    occurrences = list(occurrence_history(history, finding.project_id, evidence_run_id))
     if evidence_run_id and (not occurrences or not occurrences[0].preferred):
         raise Http404
     cwes, scanners, evidence, flows, dependencies, coverage, origins = (

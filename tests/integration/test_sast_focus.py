@@ -1,6 +1,7 @@
 """The project overview and registry must agree before and after pagination."""
 
 import pytest
+import yaml
 from core.models import (
     CodeQLLocation,
     Finding,
@@ -12,7 +13,7 @@ from core.models import (
 )
 from core.sast_focus import FOCUS
 
-from scanners.adapters.semgrep.parser import RULES
+from scanners.adapters.semgrep.parser import RULE_CONDITIONS, RULES
 from tests.integration.test_dashboard import client, validate
 from tests.integration.test_execution import job as job
 from tests.integration.test_finding_run_filters import observe
@@ -176,6 +177,15 @@ def test_enrichment_prefers_the_selected_run_before_the_history_limit(job):
     earlier = selected.data["evidence"][0]
     assert earlier["run_id"] == str(run.id) and earlier["severity"] == "info"
     assert earlier["sast"]["problem_severity"] == "error"
+    card_url = f"/api/v1/findings/{item.id}"
+    detail = c.get(card_url, {"evidence_run_id": run.id})
+    assert detail.status_code == 200
+    row = detail.json()["occurrences"][0]
+    assert row["observation_id"] == earlier["observation_id"] == str(old.id)
+    assert row["provenance"]["run_id"] == str(run.id)
+    assert row["location"]["start_line"] == 7
+    assert "source_context" not in row and "snippet" not in row
+    assert c.get(card_url, {"evidence_run_id": "bad"}).status_code == 400
     assert not selected.data["source_access"] and selected.data["dataflows"] == []
     assert c.get(endpoint, {"evidence_run_id": "bad"}).status_code == 400
     project = Project.objects.create(organization=run.project.organization, name="Foreign")
@@ -237,3 +247,27 @@ def test_summary_never_treats_missing_coverage_as_clean(job, profile, status, co
     summary = client(viewer).get(f"/api/v1/projects/{run.project_id}/overview").data["sast_summary"]
     assert summary[0]["latest_coverage"] == expected
     assert sum(summary[0][k] for k in FOCUS) == 0
+
+
+def test_rule_basis_requires_recorded_policy_and_ignores_report_message(job):
+    run, lease, user, viewer = job
+    entry = result()
+    entry["extra"]["message"] = "private report message"
+    finish(lease, [entry])
+    finding = Finding.objects.get()
+    obs = Observation.objects.get()
+    url = f"/api/v1/findings/{finding.id}"
+    for actor in (user, viewer):
+        response = client(actor).get(url, {"evidence_run_id": run.id})
+        validate("Detail", response)
+        row = response.json()["occurrences"][0]
+        basis = row["rule_basis"]
+        if actor == user:
+            assert yaml.safe_load(basis.pop("condition")) == RULE_CONDITIONS[entry["check_id"]]
+        assert basis == {"kind": "pattern", "message": RULES[entry["check_id"]][0]}
+        assert row["observation_id"] == str(obs.id)
+        assert ("snippet" in row) == (actor == user)
+        assert b"private report message" not in response.content
+    obs.provenance["rules_sha256"] = "b" * 64
+    obs.save(update_fields=["provenance"])
+    assert "rule_basis" not in client(viewer).get(url).json()["occurrences"][0]

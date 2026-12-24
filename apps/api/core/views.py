@@ -442,6 +442,17 @@ class FindingList(APIView):
 
 class FindingDetail(APIView):
     def get(self, request, id):
+        import yaml
+        from django.db.models import F
+
+        from scanners.adapters.semgrep.parser import (
+            POLICY_SHA256,
+            RULE_CONDITIONS,
+            RULE_MATCH_KINDS,
+            RULES,
+        )
+
+        from .finding_evidence import occurrence_history
         from .models import Finding
 
         finding = Finding.objects.filter(
@@ -450,19 +461,37 @@ class FindingDetail(APIView):
         if finding is None:
             raise Http404
         can_source = has_permission(request.user, finding.project, "source:read")
-        occurrences = finding.occurrence_set.select_related(
+        raw_run = request.query_params.get("evidence_run_id")
+        run_id = serializers.UUIDField().run_validation(raw_run) if raw_run else None
+        history = finding.occurrence_set.select_related(
             "observation__artifact", "observation__evidence", "snapshot"
-        ).order_by("-created_at")[:100]
+        ).annotate(recorded_run_id=F("observation__attempt__job__run_id"))
+        occurrences = occurrence_history(history, finding.project_id, run_id)
         details = []
+        conditions = {}
         source_cache = {}
         for occurrence in occurrences:
             obs = occurrence.observation
             row = {
                 "id": occurrence.id,
                 "snapshot_id": occurrence.snapshot_id,
-                "provenance": obs.provenance,
+                "observation_id": obs.id,
+                "provenance": {**obs.provenance, "run_id": str(occurrence.recorded_run_id)},
                 "location": obs.location,
             }
+            rule = obs.location.get("rule_id")
+            if (
+                obs.provenance.get("scanner") == "semgrep"
+                and obs.provenance.get("rules_sha256") == POLICY_SHA256
+                and isinstance(rule, str)
+                and rule in RULES
+            ):
+                row["rule_basis"] = {"kind": RULE_MATCH_KINDS[rule], "message": RULES[rule][0]}
+                if can_source:
+                    # Display the pinned policy, never text or substitutions from a report.
+                    if rule not in conditions:
+                        conditions[rule] = yaml.safe_dump(RULE_CONDITIONS[rule], sort_keys=False, allow_unicode=True)
+                    row["rule_basis"]["condition"] = conditions[rule]
             if can_source:
                 row["snippet"] = obs.evidence.snippet
                 row["report_id"] = obs.artifact_id
@@ -476,7 +505,12 @@ class FindingDetail(APIView):
             details.append(row)
         codeql = []
         for location in finding.codeql_locations.select_related("job__snapshot").order_by("-created_at")[:100]:
-            item = {"snapshot_id": location.job.snapshot_id, "start_line": location.start_line, "cwes": location.cwes}
+            item = {
+                "observation_id": location.id,
+                "snapshot_id": location.job.snapshot_id,
+                "start_line": location.start_line,
+                "cwes": location.cwes,
+            }
             if can_source:
                 from .finding_source import context
 
@@ -501,6 +535,7 @@ class FindingDetail(APIView):
                 "dynamic": [
                     {
                         "id": o.id,
+                        "template_id": o.template_id,
                         "run_id": o.run_id,
                         "target_id": o.run.target_id,
                         "target_revision": o.run.target_revision,

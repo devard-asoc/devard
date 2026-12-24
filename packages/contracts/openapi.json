@@ -684,6 +684,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "evidence_run_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Prefer matching observations from this run before applying the history limit."
           }
         ]
       }
@@ -11140,6 +11149,20 @@
             "type": "string",
             "format": "uuid"
           },
+          "observation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule_basis": {
+            "type": "object",
+            "required": ["kind", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {"type": "string", "enum": ["pattern", "combined", "alternatives", "flow"]},
+              "message": {"type": "string"},
+              "condition": {"type": "string", "description": "Rule conditions from the matching policy digest, for source readers only."}
+            }
+          },
           "snapshot_id": {
             "type": "string",
             "format": "uuid"
@@ -11394,6 +11417,10 @@
             "items": {
               "type": "object",
               "properties": {
+                "observation_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
                 "snapshot_id": {
                   "type": "string",
                   "format": "uuid"
@@ -15070,6 +15097,9 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "template_id": {
+            "type": "string"
           },
           "run_id": {
             "type": "string",

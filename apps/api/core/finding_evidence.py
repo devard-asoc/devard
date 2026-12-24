@@ -6,9 +6,27 @@ from collections import deque
 from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+from django.db.models import Q
+
 from .dependency_graphs import LOCKFILES, resolved_chain
 from .execution import sources_for
 from .storage import MAX_REPORT, read_bytes
+
+
+def occurrence_history(history, project_id, evidence_run_id):
+    """Keep the card and the evidence panel on the same bounded, ordered page."""
+    ordering = ["-created_at", "-observation_id"]
+    if evidence_run_id:
+        # Choose the requested evidence before the history limit and per-scanner
+        # deduplication. The card, triage and original discovery remain project-wide.
+        history = history.annotate(
+            preferred=Q(
+                observation__attempt__job__run_id=evidence_run_id,
+                observation__attempt__job__run__project_id=project_id,
+            )
+        )
+        ordering.insert(0, "-preferred")
+    return history.order_by(*ordering)[:100]
 
 
 def artifact_json(artifact):

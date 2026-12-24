@@ -2720,5 +2720,20 @@
   "Подключение разрешает только ветку {0}.": "Bu ulanişda faqat {0} tarmoğiga ruxsat berilgan.",
   "Список ограничен правилами подключения.": "Röyxat ulaniş qoidalari bilan çeklangan.",
   "Посмотреть ветки и изменить подключение": "Tarmoqlarni köriş va ulanişni özgartiriş",
-  "Загрузите ветки с токеном, чтобы увидеть доступные имена до фильтрации. Подключение изменится только после сохранения.": "Ulaniş qoidalari qöllanişidan oldin mavjud nomlarni köriş uçun token bilan tarmoqlarni yuklang. Ulaniş faqat saqlangandan keyin özgaradi."
+  "Загрузите ветки с токеном, чтобы увидеть доступные имена до фильтрации. Подключение изменится только после сохранения.": "Ulaniş qoidalari qöllanişidan oldin mavjud nomlarni köriş uçun token bilan tarmoqlarni yuklang. Ulaniş faqat saqlangandan keyin özgaradi.",
+  "Сканер связал пакет {0} с указанным бюллетенем.": "Skaner {0} paketini uşbu byulleten bilan boğladi.",
+  "Настройка ресурса не прошла проверку политики Checkov.": "Resurs sozlamasi Checkov siyosati tekşiruvidan ötmadi.",
+  "Значение совпало с признаками секрета в правиле. Действительность ключа не проверялась.": "Qiymat qoidada körsatilgan sir belgilariga mos keldi. Kalitning amal qilişi tekşirilmadi.",
+  "Запрос CodeQL вернул совпадение в указанном месте.": "CodeQL sörovi uşbu joyda moslik topdi.",
+  "Semgrep обнаружил поток данных от источника к месту использования по условиям правила.": "Semgrep qoidaga mos ravişda manbadan foydalanilgan joygaça ma’lumot oqimini aniqladi.",
+  "Код совпал с одним из шаблонов правила Semgrep.": "Kod Semgrep qoidasidagi andozalardan biriga mos keldi.",
+  "Код удовлетворяет совокупности условий правила Semgrep.": "Kod Semgrep qoidasidagi şartlar majmuasiga mos keldi.",
+  "Структура кода совпала с шаблоном правила Semgrep.": "Kod tuzilişi Semgrep qoidasidagi andozaga mos keldi.",
+  "Открыть в Devard": "Devard’da oçiş",
+  "Сканер не указал номер строки.": "Skaner satr raqamini körsatmadi.",
+  "Почему сработало правило": "Qoida nega işga tuşdi",
+  "Описание проверки": "Tekşiruv tavsifi",
+  "Подробное условие срабатывания не сохранено.": "Moslikning aniq şarti saqlanmagan.",
+  "Затронутые версии": "Ta’sirlangan versiyalar",
+  "Условия правила в проверенной версии": "Tekşirilgan versiyadagi qoida şartlari"
 }

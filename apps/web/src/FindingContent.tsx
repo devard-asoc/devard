@@ -8,7 +8,8 @@ import { FindingRules } from "./FindingRules";
 import { FindingKnowledgeShortcut } from "./FindingKnowledge";
 import type { FindingEnrichment as Enrichment } from "../../../packages/contracts/client";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { hasLocalSource, sourceAnchor, sourceRange, type SourceJump } from "./findingSourceLink";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { api, type Detail } from "./api";
 import { TriagePanel } from "./TriagePanel";
 import { FindingLifecyclePanel } from "./FindingLifecyclePanel";
@@ -38,9 +39,12 @@ const tabs = labelTable(() => ([
 ]));
 
 export function FindingContent({ id }: { id: string }) {
+  const [params] = useSearchParams();
+  const run = params.get("run_id");
   const finding = useQuery({
-    queryKey: ["finding", id],
-    queryFn: () => api<Detail>("/findings/" + id),
+    queryKey: ["finding", id, ...(run ? [run] : [])],
+    queryFn: () => api<Detail>("/findings/" + id +
+      (run ? "?evidence_run_id=" + encodeURIComponent(run) : "")),
   });
   const f = finding.data;
   return (
@@ -67,6 +71,15 @@ function FindingBody({ f }: { f: Detail }) {
   // Dynamic and personal checks have separate run identifiers.
   const preferredRun = f.occurrences.length ? run : null;
   const [tab, setTab] = useState("evidence");
+  const { hash } = useLocation();
+  const [jump, setJump] = useState<SourceJump | null>(null);
+  function openSource(anchor: string) {
+    setTab("evidence");
+    setJump({ anchor });
+  }
+  React.useEffect(() => {
+    if (hash.startsWith("#finding-source-")) openSource(hash.slice(1));
+  }, [hash]);
   const overviewTab = React.useRef<HTMLButtonElement>(null);
   const { data, error } = useQuery({
     queryKey: ["finding-enrichment", f.id, ...(preferredRun ? [preferredRun] : [])],
@@ -85,7 +98,7 @@ function FindingBody({ f }: { f: Detail }) {
           {severityLabel(f.severity)}
         </span>
       </p>
-      <FindingRules finding={f} data={data} runId={run} />
+      <FindingRules finding={f} data={data} runId={run} onSource={openSource} />
       {data && <SastRatings
         evidence={run ? data.evidence.filter(item => item.run_id === run) : data.evidence}
         cardSeverity={f.severity}
@@ -133,6 +146,8 @@ function FindingBody({ f }: { f: Detail }) {
             </p>
             {o.source_context ? (
               <SourceCode
+                anchor={sourceAnchor('personal-' + (o.observation_id ?? o.snapshot_id))}
+                jump={jump}
                 flagged={!!kind}
                 findingId={f.id}
                 path={f.path}
@@ -209,7 +224,8 @@ function FindingBody({ f }: { f: Detail }) {
               <DependencyEvidence occurrence={o} />
             ) : (
               <h2>
-                {f.path}:{o.location.start_line}
+                {o.location.path || f.path}
+                {o.location.start_line && ":" + sourceRange(o.location.start_line, o.location.end_line)}
               </h2>
             )}
             {o.location.severity_source && (
@@ -227,17 +243,8 @@ function FindingBody({ f }: { f: Detail }) {
                 </code>
               </p>
             )}
-            {o.provenance.scanner === "checkov" && (
-              <p>
-                {msg("Ресурс")}{" "}
-                <code>
-                  {o.location.resource ??
-                    (f.rule_id === "CKV_DOCKER_7"
-                      ? "Dockerfile.FROM"
-                      : "Dockerfile")}
-                </code>{" "}
-                {msg("· строки")} {o.location.start_line}–{o.location.end_line}
-              </p>
+            {o.provenance.scanner === "checkov" && o.location.resource && (
+              <p>{msg("Ресурс")} <code>{o.location.resource}</code></p>
             )}
             {o.provenance.scanner === "gitleaks" && (
               <p className="notice">
@@ -245,41 +252,22 @@ function FindingBody({ f }: { f: Detail }) {
               </p>
             )}
             {!["grype", "trivy"].includes(o.provenance.scanner) &&
-              (o.snippet !== undefined ? (
+              (hasLocalSource(o) ? (
                 <SourceCode
+                  anchor={sourceAnchor(o.id)}
+                  jump={jump}
                   flagged={!!kind}
                   findingId={f.id}
-                  path={o.location.path ?? f.path}
+                  path={o.location.path || f.path}
                   occurrence={o}
                 />
               ) : (
                 <p className="notice">
-                  {msg("Для просмотра кода требуется право source:read.")}
+                  {o.snippet === undefined && !data?.source_access
+                    ? msg("Для просмотра кода требуется право source:read.")
+                    : msg("Контекст кода недоступен для этой находки.")}
                 </p>
               ))}
-            {o.provenance.source_kind === "gitlab" &&
-              o.snippet !== undefined &&
-              o.location.start_line != null &&
-              !["grype", "trivy"].includes(o.provenance.scanner) && (
-                <p>
-                  <a
-                    href={
-                      o.provenance.gitlab_web_url +
-                      "/-/blob/" +
-                      o.provenance.commit_sha +
-                      "/" +
-                      f.path.split("/").map(encodeURIComponent).join("/") +
-                      (o.location.start_line
-                        ? "#L" + o.location.start_line
-                        : "")
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {msg("Исходник на проверенном commit →")}
-                  </a>
-                </p>
-              )}
             <details>
               <summary>{msg("Происхождение результата")}</summary>
               <dl>

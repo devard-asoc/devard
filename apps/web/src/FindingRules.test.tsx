@@ -97,4 +97,58 @@ describe('detection rules', () => {
     expect(ruleLabel('gitleaks')).toBe('Правило');
     expect(ruleLabel('osv')).toBe('Бюллетень');
   });
+
+  it('links to the actual configuration path on the saved revision and the matching local evidence', () => {
+    const checkov = {...occurrence, provenance: {
+      scanner: 'checkov', source_kind: 'gitlab', gitlab_web_url: 'https://git.example.invalid/team/repo',
+      commit_sha: 'd'.repeat(40), run_id: 'current',
+    }, location: {...occurrence.location, path: 'ops/settings #1.yml', resource: 'db.primary'}};
+    const html = render({finding: {...finding, id: 'f1', occurrences: [checkov]}, runId: 'current'});
+    expect(html).toContain('https://git.example.invalid/team/repo/-/blob/' + 'd'.repeat(40) + '/ops/settings%20%231.yml#L4-6');
+    expect(html).toContain('href="/findings/f1?run_id=current#finding-source-o1"');
+    expect(html).toContain('db.primary');
+    expect(html).toContain('проверку политики Checkov');
+    expect(html).not.toMatch(/demo.py|sensitive text/);
+    const denied = render({finding: {...finding, id: 'f1', occurrences: [checkov]},
+      data: {source_access: false, evidence: []}});
+    expect(denied).toContain('source:read');
+    expect(denied).not.toMatch(/git.example|#finding-source/);
+  });
+
+  it('uses the pinned reason only for the exact observation and escapes the rule conditions', () => {
+    const match = {...occurrence, observation_id: 'one',
+      rule_basis: {kind: 'alternatives' as const, message: 'Review the configured setting.', condition: 'pattern: <flag>'}};
+    const other = {...occurrence, observation_id: 'two', location: {...occurrence.location, path: 'other.py'}};
+    const props = {finding: {...finding, id: 'f1', occurrences: [other, match]}};
+    const html = render({...props, data: {source_access: true, evidence: [evidence]}});
+    expect(html).toContain('одним из шаблонов');
+    expect(html).toContain('Review the configured setting.');
+    expect(html).toContain('pattern: &lt;flag&gt;');
+    expect(html).not.toMatch(/other.py|sensitive text/);
+    expect(render({...props, data: {source_access: false, evidence: [evidence]}})).not.toContain('pattern:');
+    expect(render({...props, data: {evidence: [{...evidence, observation_id: 'absent'}]}}))
+      .not.toMatch(/pattern:|demo.py|other.py|finding-source/);
+    expect(render({finding: {...finding, occurrences: [other]}})).toContain('Подробное условие срабатывания не сохранено.');
+  });
+
+  it('uses only the redacted local view for secret findings and skips empty evidence', () => {
+    const secret = {...occurrence, provenance: {scanner: 'gitleaks', source_kind: 'gitlab',
+      gitlab_web_url: 'https://git.example.invalid/team/repo', commit_sha: 'd'.repeat(40)}};
+    const context = {start_line: 4, lines: ['[REDACTED]'], total_lines: 4};
+    const html = render({finding: {...finding, id: 'f1', occurrences: [{...secret, source_context: context}]}});
+    expect(html).toContain('href="/findings/f1#finding-source-o1"');
+    expect(html).toContain('Действительность ключа не проверялась.');
+    expect(html).not.toMatch(/git.example|sensitive text/);
+    expect(render({finding: {...finding, id: 'f1', occurrences: [secret]}})).not.toContain('finding-source');
+  });
+
+  it('retains the exact personal CodeQL snapshot and states when no source line is known', () => {
+    const html = render({finding: {...finding, id: 'f1', codeql: [{
+      observation_id: 'p1', snapshot_id: 's', start_line: null, cwes: [],
+      source_context: {start_line: 1, lines: ['private'], total_lines: 1},
+    }]}});
+    expect(html).toContain('href="/findings/f1#finding-source-personal-p1"');
+    expect(html).toContain('Сканер не указал номер строки.');
+    expect(html).not.toMatch(/demo.py:1|private/);
+  });
 });

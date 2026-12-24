@@ -2720,5 +2720,20 @@
   "Подключение разрешает только ветку {0}.": "This connection allows only the {0} branch.",
   "Список ограничен правилами подключения.": "The connection rules limit this list.",
   "Посмотреть ветки и изменить подключение": "View branches and edit connection",
-  "Загрузите ветки с токеном, чтобы увидеть доступные имена до фильтрации. Подключение изменится только после сохранения.": "Load branches with a token to see available names before applying the connection rules. The connection changes only when you save."
+  "Загрузите ветки с токеном, чтобы увидеть доступные имена до фильтрации. Подключение изменится только после сохранения.": "Load branches with a token to see available names before applying the connection rules. The connection changes only when you save.",
+  "Сканер связал пакет {0} с указанным бюллетенем.": "The scanner linked package {0} to this advisory.",
+  "Настройка ресурса не прошла проверку политики Checkov.": "The resource configuration failed the Checkov policy check.",
+  "Значение совпало с признаками секрета в правиле. Действительность ключа не проверялась.": "The value matched the rule’s secret indicators. Key validity was not checked.",
+  "Запрос CodeQL вернул совпадение в указанном месте.": "The CodeQL query returned a match at this location.",
+  "Semgrep обнаружил поток данных от источника к месту использования по условиям правила.": "Semgrep identified a data flow from a source to a use site matching the rule.",
+  "Код совпал с одним из шаблонов правила Semgrep.": "The code matched one of the Semgrep rule’s patterns.",
+  "Код удовлетворяет совокупности условий правила Semgrep.": "The code meets the combined conditions of the Semgrep rule.",
+  "Структура кода совпала с шаблоном правила Semgrep.": "The code structure matched the Semgrep rule’s pattern.",
+  "Открыть в Devard": "Open in Devard",
+  "Сканер не указал номер строки.": "The scanner provided no line number.",
+  "Почему сработало правило": "Why the rule matched",
+  "Описание проверки": "Check description",
+  "Подробное условие срабатывания не сохранено.": "The exact match condition was not recorded.",
+  "Затронутые версии": "Affected versions",
+  "Условия правила в проверенной версии": "Rule conditions in the scanned version"
 }
