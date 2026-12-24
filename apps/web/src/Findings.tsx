@@ -1,5 +1,5 @@
 import {localeTag, msg, severityLabel} from './i18n';
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
 import {api,type Finding} from './api';
@@ -8,10 +8,6 @@ import {FindingContent} from './FindingContent';
 import {ruleLabel} from './FindingRules';
 import {SastFilter,updateFilters} from './CodeSecurity';
 import {Icon} from './Icons';
-const DefenseReviewPanel = lazy(() =>
-  import('./DefenseReview').then(module => ({default: module.DefenseReviewPanel})),
-);
-
 function findingUrl(id:string,runId:string|null){
  return '/findings/'+id+(runId?'?run_id='+encodeURIComponent(runId):'');
 }
@@ -20,16 +16,14 @@ function Drawer({id,onClose,runId}:{id:string|null;onClose:()=>void;runId:string
  useEffect(()=>{if(id&&!ref.current?.open)ref.current?.showModal();if(!id)ref.current?.close();return()=>ref.current?.close();},[id]);
  return <dialog ref={ref} className="finding-drawer" aria-label={msg("Детали находки")} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}><div className="drawer-body"><div className="drawer-toolbar"><span>{msg("FINDING DETAILS")}</span><button className="ghost" autoFocus aria-label={msg("Закрыть карточку")} onClick={onClose}><Icon name="close"/></button></div>{id&&<><FindingContent key={id} id={id}/><div className="drawer-footer"><Link to={findingUrl(id,runId)}>{msg("Открыть отдельной страницей →")}</Link><button className="ghost" onClick={onClose}>{msg("Закрыть карточку")}</button></div></>}</div></dialog>;
 }
-export function Findings({projectId,projectName}:{projectId:string;projectName:string}){
+export function Findings({projectId}:{projectId:string}){
  const [params,setParams]=useSearchParams();const [selected,setSelected]=useState<string|null>(null);const [search,setSearch]=useState(params.get('q')??'');
  const runId=params.get('run_id');
  const encoded=params.toString();
  const findings=useQuery({queryKey:['findings',projectId,encoded],queryFn:()=>api<{results:Finding[];next_cursor:string|null}>(`/projects/${projectId}/findings${encoded?'?'+encoded:''}`),refetchInterval:10000});
  function filter(name:string,value:string){setParams(updateFilters(params,name,value));}
  const status=params.get('disposition')==='false_positive'?'false_positive':params.get('status')??'';
- return <><div className="page-heading"><div className="eyebrow">{msg("FINDINGS / TRIAGE CENTER")}</div><h1>{msg("Реестр уязвимостей")}</h1><p className="muted">{msg("Нормализованные находки с происхождением и историей решений")}</p></div>
- <Suspense fallback={null}><DefenseReviewPanel key={projectId} projectId={projectId} project={projectName}/></Suspense>
- <section className="card filter-panel">
+ return <><div className="page-heading"><div className="eyebrow">{msg("FINDINGS / TRIAGE CENTER")}</div><h1>{msg("Реестр уязвимостей")}</h1><p className="muted">{msg("Нормализованные находки с происхождением и историей решений")}</p></div><section className="card filter-panel">
  {runId && <div className="filter-row">
    <span>{msg("Показаны находки запуска")} <Link to={'/scan-runs/'+encodeURIComponent(runId)}>{runId.slice(0,8)}</Link></span>
    <button className="ghost" onClick={()=>filter('run_id','')}>{msg("Все запуски")}</button>
