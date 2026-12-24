@@ -43,7 +43,7 @@ const cheatSheets = new Map([
 ]);
 
 // Keep publisher, identifier and URL together, including mappings in finding_guidance.py.
-function approved({ publisher, identifier, url }: Reference) {
+export function approved({ publisher, identifier, url }: Reference) {
   if (typeof identifier !== "string" || typeof url !== "string") return false;
   switch (publisher) {
     case "Docker":

@@ -1,0 +1,31 @@
+.finding-rules {
+  margin: 16px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.finding-rules h2 { margin: 0 0 12px; font-size: 15px; }
+.finding-rules p { font-size: 13px; margin: 7px 0 0; }
+.rule-match + .rule-match { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.rule-identity, .rule-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.rule-identity strong { color: #e3eaff; }
+.rule-identity span { color: #afbed4; }
+.rule-identity code { font-size: 13px; color: #c4caff; font-weight: 600; }
+.rule-identity a { margin-inline-start: auto; }
+.rule-context { margin-top: 6px; color: #aabad0; font-size: 12px; }
+.rule-context:empty { display: none; }
+.rule-match details { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.rule-match summary { color: var(--accent); font-size: inherit; }
+.rule-match details code { display: block; margin-top: 6px; }
+@media (max-width: 560px) {
+  .rule-identity { flex-direction: column; align-items: stretch; }
+  .rule-identity a { margin-inline-start: 0; }
+}

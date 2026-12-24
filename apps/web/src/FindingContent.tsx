@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { SourceCode } from "./SourceCode";
 import { FindingComments } from "./FindingComments";
 import { FindingSummary } from "./FindingSummary";
+import { FindingRules } from "./FindingRules";
 import { FindingKnowledgeShortcut } from "./FindingKnowledge";
 import type { FindingEnrichment as Enrichment } from "../../../packages/contracts/client";
 import { useQuery } from "@tanstack/react-query";
@@ -62,9 +63,9 @@ function FindingBody({ f }: { f: Detail }) {
   const kind = policyKind(f);
   const [params] = useSearchParams();
   const run = params.get("run_id");
-  const preferredRun = f.occurrences.some((o) =>
-    ["codeql", "semgrep"].includes(o.provenance.scanner),
-  ) ? run : null;
+  // Ask for the selected scan before the server truncates the history.
+  // Dynamic and personal checks have separate run identifiers.
+  const preferredRun = f.occurrences.length ? run : null;
   const [tab, setTab] = useState("evidence");
   const overviewTab = React.useRef<HTMLButtonElement>(null);
   const { data, error } = useQuery({
@@ -82,10 +83,13 @@ function FindingBody({ f }: { f: Detail }) {
       <p>
         <span className={"badge " + f.severity}>
           {severityLabel(f.severity)}
-        </span>{" "}
-        <code>{f.rule_id}</code>
+        </span>
       </p>
-      {data && <SastRatings evidence={data.evidence} cardSeverity={f.severity} />}
+      <FindingRules finding={f} data={data} runId={run} />
+      {data && <SastRatings
+        evidence={run ? data.evidence.filter(item => item.run_id === run) : data.evidence}
+        cardSeverity={f.severity}
+      />}
       <PolicyNotice kind={kind} />
       {data && <FindingSummary data={data} />}
       <div className="finding-tabs" role="tablist" aria-label={msg("Разделы находки")}>

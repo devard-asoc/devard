@@ -2703,5 +2703,15 @@
   "· Персональная проверка": "· Şaxsiy tekşiruv",
   "Проверьте контекст вручную. INFO не исключает риск.": "Kontekstni qölda tekşiring. INFO darajasi xavf yöqligini anglatmaydi.",
   "У этого наблюдения другая оценка. В заголовке указана общая критичность карточки.": "Bu kuzatuvning bahosi boşqaça. Sarlavhada kartaning umumiy jiddiylik darajasi körsatilgan.",
-  "Оценка безопасности по правилу — {0} из 10.": "Qoida böyiça xavfsizlik bahosi 10 balldan {0} ball."
+  "Оценка безопасности по правилу — {0} из 10.": "Qoida böyiça xavfsizlik bahosi 10 balldan {0} ball.",
+  "Основание находки": "Topilma asosi",
+  "Нет данных о правиле для выбранного запуска.": "Tanlangan tekşiruv uçun qoida haqida ma’lumot yöq.",
+  "Сканер не указан": "Skaner körsatilmagan",
+  "Бюллетень": "Byulleten",
+  "Запрос CodeQL": "CodeQL sörovi",
+  "Шаблон проверки": "Tekşiruv şabloni",
+  "Набор правил · SHA-256": "Qoidalar töplami · SHA-256",
+  "Совпадение · {0}": "Moslik · {0}",
+  "Ресурс · {0}": "Resurs · {0}",
+  "Зависимость · {0}": "Boğliqlik · {0}"
 }

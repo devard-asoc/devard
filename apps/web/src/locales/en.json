@@ -2703,5 +2703,15 @@
   "· Персональная проверка": "· Personal scan",
   "Проверьте контекст вручную. INFO не исключает риск.": "Review the context manually. An INFO rating does not rule out risk.",
   "У этого наблюдения другая оценка. В заголовке указана общая критичность карточки.": "This observation has a different severity. The heading shows the overall severity of the finding.",
-  "Оценка безопасности по правилу — {0} из 10.": "Rule security score of {0} out of 10."
+  "Оценка безопасности по правилу — {0} из 10.": "Rule security score of {0} out of 10.",
+  "Основание находки": "Detection details",
+  "Нет данных о правиле для выбранного запуска.": "Rule details are unavailable for the selected run.",
+  "Сканер не указан": "Scanner not recorded",
+  "Бюллетень": "Advisory",
+  "Запрос CodeQL": "CodeQL query",
+  "Шаблон проверки": "Scan template",
+  "Набор правил · SHA-256": "Rule set · SHA-256",
+  "Совпадение · {0}": "Match · {0}",
+  "Ресурс · {0}": "Resource · {0}",
+  "Зависимость · {0}": "Dependency · {0}"
 }
