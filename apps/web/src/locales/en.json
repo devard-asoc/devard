@@ -2713,5 +2713,12 @@
   "Набор правил · SHA-256": "Rule set · SHA-256",
   "Совпадение · {0}": "Match · {0}",
   "Ресурс · {0}": "Resource · {0}",
-  "Зависимость · {0}": "Dependency · {0}"
+  "Зависимость · {0}": "Dependency · {0}",
+  "Есть ещё страницы веток": "More branch pages are available",
+  "Загружено веток — {0}. Список неполный.": "Branches loaded — {0}. More are available.",
+  "Загружено веток — {0}.": "Branches loaded — {0}.",
+  "Подключение разрешает только ветку {0}.": "This connection allows only the {0} branch.",
+  "Список ограничен правилами подключения.": "The connection rules limit this list.",
+  "Посмотреть ветки и изменить подключение": "View branches and edit connection",
+  "Загрузите ветки с токеном, чтобы увидеть доступные имена до фильтрации. Подключение изменится только после сохранения.": "Load branches with a token to see available names before applying the connection rules. The connection changes only when you save."
 }

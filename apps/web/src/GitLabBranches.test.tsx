@@ -2,7 +2,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it} from 'vitest';
 import type {RepositoryBranches, RepositoryConnection} from '../../../packages/contracts/client';
-import {BranchMenu, BranchNotice, branchOptions, selectedBranch} from './GitLabBranches';
+import {BranchMenu, BranchNotice, branchOptions, loadBranchBatch, selectedBranch} from './GitLabBranches';
 import {GitLabConnectionForm} from './GitLabConnectionForm';
 import {GitLabImportForm} from './GitLabImportForm';
 
@@ -36,6 +36,66 @@ it('merges pages in order, deduplicates and only preselects a returned default',
   expect(selectedBranch(loaded, null)).toBe('main');
   expect(selectedBranch(loaded, 'release/v2')).toBe('release/v2');
   expect(selectedBranch(branchOptions([{...page, default_branch: 'hidden'}]), null)).toBe('');
+});
+
+it('follows cursors across filtered or short pages to a permitted branch and later default', async () => {
+  const requested: number[] = [];
+  const batch = await loadBranchBatch(1, async n => {
+    requested.push(n);
+    if (n === 1) return {...page, branches: [], default_branch: null, next_page: 6};
+    if (n === 6) return {...page, branches: ['release/v2'], default_branch: null, next_page: 7};
+    return page;
+  }, new AbortController().signal);
+  expect(requested).toEqual([1, 6, 7]);
+  expect(batch.branches).toEqual(['release/v2', 'main']);
+  expect(batch.default_branch).toBe('main');
+  expect(batch.next_page).toBeNull();
+});
+
+it('bounds automatic loading and offers explicit continuation without declaring a branch missing', async () => {
+  const fetch = async (n: number) => ({...page, default_branch: null, branches: ['test/' + n], next_page: n + 5});
+  const batch = await loadBranchBatch(1, fetch, new AbortController().signal);
+  expect(batch.next_page).toBe(16);
+  const html = renderToStaticMarkup(<BranchNotice options={branchOptions([batch])}
+    selected="test/16" error={null} busy={false} loadMore={() => {}}/>);
+  expect(html).toContain('Загружено веток — 3. Список неполный.');
+  expect(html).toContain('Загрузить ещё ветки');
+  expect(html).not.toContain('Выберите ветку заново');
+  const next = await loadBranchBatch(batch.next_page!, fetch, new AbortController().signal);
+  expect(selectedBranch(branchOptions([batch, next]), 'test/16')).toEqual('test/16');
+});
+
+it('does not query subsequent pages after leaving the repository or accept a repeating cursor', async () => {
+  const controller = new AbortController();
+  const visits: number[] = [];
+  await expect(loadBranchBatch(1, async n => {
+    visits.push(n);
+    controller.abort();
+    return {...page, next_page: 2};
+  }, controller.signal)).rejects.toMatchObject({name: 'AbortError'});
+  expect(visits).toEqual([1]);
+  await expect(loadBranchBatch(6, async () => ({...page, next_page: 6}),
+    new AbortController().signal)).rejects.toThrow('Не удалось получить список веток.');
+});
+
+it('keeps reserved defaults for empty previews and distinguishes restricted branch lists', async () => {
+  const empty = {...page, branches: [], empty: true, empty_repo: true};
+  const batch = await loadBranchBatch(1, async () => empty, new AbortController().signal);
+  expect(branchOptions([batch]).reserved).toEqual('main');
+  const render = (allowedRefs: string[]) => renderToStaticMarkup(<BranchNotice allowedRefs={allowedRefs}
+    options={branchOptions([{...page, branches: ['main']}])} busy={false} error={null} loadMore={() => {}}/>);
+  expect(render(['main'])).toContain('Подключение разрешает только ветку main.');
+  expect(render(['main', 'release/*'])).toContain('Список ограничен правилами подключения.');
+  expect(render(['*'])).not.toContain('ограничен');
+});
+
+it('keeps all returned names visible as a read-only list when the setup rule limit is reached', () => {
+  const html = renderToStaticMarkup(<BranchNotice preview full options={branchOptions([page])}
+    busy={false} error={null} loadMore={() => {}}/>);
+  expect(html).toContain('Ветки · 2');
+  expect(html).toContain('<code>main</code>');
+  expect(html).toContain('<code>release/v2</code>');
+  expect(html).not.toMatch(/<(select|input|button)/);
 });
 
 it('does not replace a removed selection with a different default after refresh', () => {

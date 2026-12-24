@@ -50,7 +50,7 @@ def bulk(source, settings, monkeypatch):
     source.errors = {}
     source.missing = set()
 
-    def get(binding, path, *, not_found_code="remote_access_denied"):
+    def get(binding, path, *, not_found_code="remote_access_denied", page_headers=None):
         remote = binding["project_id"]
         names = source.refs[remote]
         source.calls.append((remote, path))

@@ -6,7 +6,7 @@ import os
 import re
 import stat
 import time
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import requests
 from django.conf import settings
@@ -117,7 +117,7 @@ def allowed_ref(value, patterns):
     )
 
 
-def get(b, path, *, not_found_code="remote_access_denied"):
+def get(b, path, *, not_found_code="remote_access_denied", page_headers=None):
     try:
         with requests.Session() as session:
             session.trust_env = False
@@ -147,6 +147,10 @@ def get(b, path, *, not_found_code="remote_access_denied"):
                     if size > 2 * 1024 * 1024:
                         raise FetchError("remote_response_limit")
                     chunks.append(chunk)
+                if page_headers is not None:
+                    for key in ("X-Page", "X-Next-Page", "X-Total-Pages", "X-Per-Page", "Link"):
+                        if key in response.headers:
+                            page_headers[key] = response.headers[key]
                 return json.loads(b"".join(chunks))
     except (requests.RequestException, ValueError):
         raise FetchError("remote_unavailable") from None
@@ -223,16 +227,49 @@ def repository_state(b):
     return info.get("empty_repo"), info.get("default_branch")
 
 
+def _next_branch_page(page, size, headers):
+    """GitLab or its proxy may cap page size below the requested 100."""
+    if headers.get("X-Page", str(page)) != str(page):
+        raise FetchError("remote_metadata_invalid")
+    following = headers.get("X-Next-Page")
+    if following is None and headers.get("Link"):
+        # Never send a credential to a URL supplied by a Link header. Extract
+        # only a sequential page number and rebuild the request from the binding.
+        for link in requests.utils.parse_header_links(headers["Link"]):
+            if link.get("rel") != "next":
+                continue
+            try:
+                query = urlsplit(link["url"]).query
+                (following,) = parse_qs(query, max_num_fields=32)["page"]
+            except (KeyError, ValueError):
+                raise FetchError("remote_metadata_invalid") from None
+            break
+    if following is not None:
+        if not following:
+            return None
+        if following != str(page + 1):
+            raise FetchError("remote_metadata_invalid")
+        return page + 1
+    total = headers.get("X-Total-Pages")
+    if total and re.fullmatch(r"[0-9]{1,10}", total):
+        return page + 1 if page < int(total) else None
+    per_page = headers.get("X-Per-Page", "100")
+    limit = int(per_page) if re.fullmatch(r"[1-9][0-9]?|100", per_page) else 100
+    return page + 1 if size >= limit else None
+
+
 def branch_choices(b, page=1):
     """Read a bounded batch. Never expose GitLab commit or author metadata to the UI."""
     names = {}
     default = None
     start = time.monotonic()
     for _ in range(5):
-        rows = get(b, f"/repository/branches?per_page=100&page={page}")
+        headers = {}
+        rows = get(b, f"/repository/branches?per_page=100&page={page}", page_headers=headers)
         if not isinstance(rows, list) or len(rows) > 100:
             raise FetchError("remote_metadata_invalid")
-        if not rows and page == 1:
+        following = _next_branch_page(page, len(rows), headers)
+        if not rows and page == 1 and following is None:
             # Only preview can reserve the future default. Never offer it for import.
             empty_repo, future = repository_state(b)
             if "allowed_refs" not in b and empty_repo is True and allowed_ref(future, ["*"]):
@@ -257,11 +294,8 @@ def branch_choices(b, page=1):
                 names[name] = None
                 if row.get("default"):
                     default = name
-        if len(rows) < 100:
-            page = None
-            break
-        page += 1
-        if time.monotonic() - start >= 8:
+        page = following
+        if page is None or time.monotonic() - start >= 8:
             break
     return {"branches": list(names), "default_branch": default, "next_page": page, "empty": False}
 

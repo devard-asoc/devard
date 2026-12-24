@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 import {useInfiniteQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {RepositoryBranches, RepositoryCommits, RepositoryConnection, SourceImport} from '../../../packages/contracts/client';
 import {api, ApiError} from './api';
-import {BranchMenu, BranchNotice, branchOptions, selectedBranch} from './GitLabBranches';
+import {BranchMenu, BranchNotice, branchOptions, loadBranchBatch, selectedBranch} from './GitLabBranches';
 import {Icon} from './Icons';
 
 export function GitLabImportForm({projectId, connection, blocked = false}: {
@@ -22,9 +22,9 @@ export function GitLabImportForm({projectId, connection, blocked = false}: {
   const branchMode = template === 'branch' || pinned || historical;
   const branches = useInfiniteQuery({
     queryKey: ['repository-branches', projectId, connection.id, connection.revision, connection.verified_at],
-    queryFn: ({pageParam}) => api<RepositoryBranches>(
-      `/projects/${projectId}/repository/branches?revision=${connection.revision}&page=${pageParam}`
-    ),
+    queryFn: ({pageParam, signal}) => loadBranchBatch(pageParam, page => api<RepositoryBranches>(
+      `/projects/${projectId}/repository/branches?revision=${connection.revision}&page=${page}`
+    ), signal),
     initialPageParam: 1,
     getNextPageParam: page => page.next_page,
     enabled: branchMode,
@@ -157,7 +157,7 @@ export function GitLabImportForm({projectId, connection, blocked = false}: {
           </label>}
     </div>
     {branchMode && <BranchNotice options={options} busy={branches.isFetching} error={branches.error}
-      loadMore={() => void branches.fetchNextPage()} selected={selected}/>}
+      loadMore={() => void branches.fetchNextPage()} selected={selected} allowedRefs={connection.allowed_refs}/>}
     {historical && branchReady && <>
       {history.error && <p role="alert" className="error">{msg("Не удалось загрузить историю.")} {history.error.message}</p>}
       {history.isSuccess && !commits.length && <p className="notice" role="status">{msg("В этой ветке нет доступных коммитов.")}</p>}

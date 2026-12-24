@@ -1,8 +1,8 @@
 import {msg} from './i18n';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useMutation} from '@tanstack/react-query';
 import {api} from './api';
-import {BranchMenu, BranchNotice, branchOptions} from './GitLabBranches';
+import {BranchMenu, BranchNotice, branchOptions, loadBranchBatch} from './GitLabBranches';
 import type {RepositoryBranches, RepositorySettings} from '../../../packages/contracts/client';
 
 type Props = {
@@ -15,7 +15,7 @@ export function GitLabConnectionForm(props: Props) {
   const [open, setOpen] = useState(!props.settings.connection);
   return <div className="gitlab-connection-form">
     <button type="button" className="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? msg("Закрыть настройки") : props.settings.connection ? msg("Изменить подключение / токен") : msg("Добавить GitLab")}
+      {open ? msg("Закрыть настройки") : props.settings.connection ? msg("Посмотреть ветки и изменить подключение") : msg("Добавить GitLab")}
     </button>
     {open && <ConnectionEditor {...props} onConnected={data => {setOpen(false); props.onConnected(data);}}/>}
   </div>;
@@ -41,8 +41,16 @@ function ConnectionEditor({projectId, settings, onConnected}: Props) {
   const choices = options.reserved ? [options.reserved] : options.branches;
   const remaining = choices.filter(name => !refs.includes(name));
   const more = options.more;
+  const previewRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => previewRequest.current?.abort(), []);
   const preview = useMutation({
-    mutationFn: (page: number) => api<RepositoryBranches>(path + '/branches', {...credentials(), page}),
+    mutationFn: (first: number) => {
+      const controller = new AbortController();
+      previewRequest.current = controller;
+      const access = credentials();
+      return loadBranchBatch(first,
+        page => api<RepositoryBranches>(path + '/branches', {...access, page}), controller.signal);
+    },
     onSuccess: (result, page) => {
       const updated = page === 1 ? [result] : [...pages, result];
       const choices = branchOptions(updated);
@@ -100,6 +108,9 @@ function ConnectionEditor({projectId, settings, onConnected}: Props) {
           value={token} onChange={e => {setToken(e.target.value); resetChoices();}} placeholder={msg("Project access token")}/>
       </label>
       <p className="muted footnote">{msg("Нужны права read_api и read_repository. При загрузке веток Devard не сохраняет токен.")}</p>
+      {connection && <p className="muted footnote">
+        {msg("Загрузите ветки с токеном, чтобы увидеть доступные имена до фильтрации. Подключение изменится только после сохранения.")}
+      </p>}
       {unknown && (settings.can_approve_instance
         ? <label className="instance-approval">
             <input type="checkbox" checked={approve} onChange={e => {setApprove(e.target.checked); resetChoices();}}/>
@@ -111,10 +122,10 @@ function ConnectionEditor({projectId, settings, onConnected}: Props) {
       </button>}
       {preview.error && <p role="alert" className="error">{preview.error.message}</p>}
       {pages.length > 0 && <>
-        <BranchMenu adding options={{...options, branches: full ? [] : remaining}} value=""
+        <BranchMenu adding full={full} options={{...options, branches: full ? [] : remaining}} value=""
           change={name => setRefs([...refs, name])} busy={preview.isPending} disabled={save.isPending}
           refresh={() => preview.mutate(1)}/>
-        <BranchNotice preview options={options} busy={preview.isPending} error={null}
+        <BranchNotice preview full={full} options={options} busy={preview.isPending} error={null}
           loadMore={() => {if (more) preview.mutate(more);}}/>
         <div className="gitlab-chosen" aria-live="polite">
           {refs.map(name => <button className="ghost" type="button" key={name}

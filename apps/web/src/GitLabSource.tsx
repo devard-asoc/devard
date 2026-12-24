@@ -109,7 +109,7 @@ export function GitLabSource({project, ci = false, blocked = false}: {project: P
           : (msg("Языки по данным GitLab:") + " ") + (c.languages.join(', ') || msg("не определены")) + '.'} {msg("Правила доступа к веткам:")} {c.allowed_refs.join(', ')}</p>
       </> : <p className="notice">{msg("GitLab ещё не подключён. Укажите адрес сервера, Project ID и токен, затем выберите ветки. Подключение настраивает Maintainer или Owner. Новый сервер разрешает Owner организации.")}</p>}
       {settings.data?.can_manage &&
-        <GitLabConnectionForm key={version} projectId={project.id} settings={settings.data} onConnected={onConnected}/>}
+        <GitLabConnectionForm key={project.id + '/' + version} projectId={project.id} settings={settings.data} onConnected={onConnected}/>}
       {settings.data?.can_manage && settings.data.bindings.length > 0 &&
         <details>
           <summary>{msg("Использовать ранее настроенный доступ")}</summary>

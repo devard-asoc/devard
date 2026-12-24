@@ -2713,5 +2713,12 @@
   "Набор правил · SHA-256": "Qoidalar töplami · SHA-256",
   "Совпадение · {0}": "Moslik · {0}",
   "Ресурс · {0}": "Resurs · {0}",
-  "Зависимость · {0}": "Boğliqlik · {0}"
+  "Зависимость · {0}": "Boğliqlik · {0}",
+  "Есть ещё страницы веток": "Yana tarmoq sahifalari bor",
+  "Загружено веток — {0}. Список неполный.": "Yuklangan tarmoqlar — {0} ta. Röyxat hali töliq emas.",
+  "Загружено веток — {0}.": "Yuklangan tarmoqlar — {0} ta.",
+  "Подключение разрешает только ветку {0}.": "Bu ulanişda faqat {0} tarmoğiga ruxsat berilgan.",
+  "Список ограничен правилами подключения.": "Röyxat ulaniş qoidalari bilan çeklangan.",
+  "Посмотреть ветки и изменить подключение": "Tarmoqlarni köriş va ulanişni özgartiriş",
+  "Загрузите ветки с токеном, чтобы увидеть доступные имена до фильтрации. Подключение изменится только после сохранения.": "Ulaniş qoidalari qöllanişidan oldin mavjud nomlarni köriş uçun token bilan tarmoqlarni yuklang. Ulaniş faqat saqlangandan keyin özgaradi."
 }
