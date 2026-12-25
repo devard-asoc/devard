@@ -46,6 +46,8 @@ def stub_pages(monkeypatch, pages):
         {"X-Total-Pages": "2"},
         {"X-Per-Page": "2"},
         {"Link": '<https://other.invalid/untrusted?page=2&per_page=2>; rel="next"'},
+        {"X-Next-Page": "", "X-Total-Pages": "2"},
+        {"X-Next-Page": "", "Link": '<https://other.invalid/?page=2>; rel="next"'},
     ],
 )
 def test_short_pages_use_gitlab_pagination_and_preserve_saved_scope(monkeypatch, headers):
@@ -89,6 +91,7 @@ def test_batch_cursor_resumes_after_five_fully_filtered_short_pages(monkeypatch)
         {"X-Page": "2"},
         {"Link": '<https://other.invalid/?page=1>; rel="next"'},
         {"Link": '<https://other.invalid/?page=2&page=3>; rel="next"'},
+        {"X-Next-Page": "", "Link": '<https://other.invalid/?page=4>; rel="next"'},
     ],
 )
 def test_unusable_pagination_is_not_treated_as_a_complete_result(monkeypatch, headers):

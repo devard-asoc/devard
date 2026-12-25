@@ -205,7 +205,9 @@ def project(b, *, verify_visibility=False):
             "repository_path": path,
             "web_url": b["url"] + "/" + path,
             "default_branch": branch,
-            "repository_empty": data["empty_repo"] if type(data.get("empty_repo")) is bool else None,
+            "repository_empty": data["empty_repo"]
+            if type(data.get("empty_repo")) is bool
+            else None,
             **language_metadata(b),
         }
     except (KeyError, TypeError, ValueError):
@@ -232,7 +234,9 @@ def _next_branch_page(page, size, headers):
     if headers.get("X-Page", str(page)) != str(page):
         raise FetchError("remote_metadata_invalid")
     following = headers.get("X-Next-Page")
-    if following is None and headers.get("Link"):
+    # A proxy can leave X-Next-Page blank even when GitLab reports more pages.
+    # Check explicit pagination metadata before treating a blank as the end.
+    if not following and headers.get("Link"):
         # Never send a credential to a URL supplied by a Link header. Extract
         # only a sequential page number and rebuild the request from the binding.
         for link in requests.utils.parse_header_links(headers["Link"]):
@@ -244,15 +248,15 @@ def _next_branch_page(page, size, headers):
             except (KeyError, ValueError):
                 raise FetchError("remote_metadata_invalid") from None
             break
-    if following is not None:
-        if not following:
-            return None
+    if following:
         if following != str(page + 1):
             raise FetchError("remote_metadata_invalid")
         return page + 1
     total = headers.get("X-Total-Pages")
     if total and re.fullmatch(r"[0-9]{1,10}", total):
         return page + 1 if page < int(total) else None
+    if following == "":
+        return None
     per_page = headers.get("X-Per-Page", "100")
     limit = int(per_page) if re.fullmatch(r"[1-9][0-9]?|100", per_page) else 100
     return page + 1 if size >= limit else None
